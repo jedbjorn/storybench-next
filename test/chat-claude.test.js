@@ -1,0 +1,413 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { claudeModels, runClaude } from '../lib/chat-claude.js'
+
+async function workspace(t) {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), 'storybench claude-')))
+  t.after(() => rm(cwd, { force: true, recursive: true }))
+  return cwd
+}
+
+const mcp = {
+  command: '/some path/storybench',
+  args: ['mcp', '--root', '/library'],
+  env: { KEY: 'value' }
+}
+const prompt = '--this is not an option\n"hello"'
+async function fixture(t, script) {
+  const cwd = await workspace(t)
+  const executable = join(cwd, 'fake claude')
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
+const {appendFileSync} = require('node:fs')
+const record = value => appendFileSync('wire', JSON.stringify(value) + '\\n')
+record({ args:process.argv.slice(2), cwd:process.cwd(), test:process.env.TEST })
+const send = value => console.log(JSON.stringify(value))
+const done = (result='') => send({type:'result',subtype:'success',result,session_id:'sid'})
+const ask = (id, input = { command: 'echo hello' }) => send({type:'control_request', request_id:id,
+  request:{subtype:'can_use_tool',tool_name:'Bash',input,permission_suggestions:[{type:'setMode',mode:'acceptEdits'}]}})
+const lines = require('node:readline').createInterface({input:process.stdin})
+lines.on('line', line => {
+  const frame = JSON.parse(line)
+  record(frame)
+  ${script}
+})
+`,
+    { mode: 0o700 }
+  )
+  const events = []
+  const run = (extra = {}) =>
+    runClaude({
+      executable,
+      cwd,
+      env: { PATH: dirname(process.execPath), TEST: 'present' },
+      prompt,
+      mcp,
+      signal: AbortSignal.timeout(6000),
+      onSession: (id) => events.push(['session', id]),
+      onStatus: (text) => events.push(['status', text]),
+      onText: (text) => events.push(['text', text]),
+      ...extra
+    })
+  const wire = async () =>
+    (await readFile(join(cwd, 'wire'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+  return { run, wire, cwd, events, executable }
+}
+
+test('Claude model discovery reads only the installed catalog and per-model capabilities', async (t) => {
+  const { executable, cwd, wire } = await fixture(
+    t,
+    `
+    send({type:'system',subtype:'ui_invalidate'})
+    send({type:'control_response',response:{request_id:'other', subtype:'success',response:{models:[]}}})
+    send({type:'control_response',response:{request_id:frame.request_id,subtype:'success',response:{
+      account:{email:'private'},models:[
+        {value:'default',displayName:'Recommended',resolvedModel:'claude-new-7',supportedEffortLevels:['quick','deep','deep'],defaultEffort:'quick'},
+        {value:'fast',displayName:'Fast',supportsEffort:false,supportedEffortLevels:['high']},
+        {value:'--invalid'},
+        {value:'newest',supportedEffortLevels:['future','-bad',null]}
+      ]
+    }}})
+  `
+  )
+  const options = { executable, cwd, env: { PATH: dirname(process.execPath) } }
+  const models = await claudeModels(options)
+  assert.deepEqual(models, [
+    {
+      id: 'default',
+      name: 'Recommended · claude-new-7',
+      efforts: ['quick', 'deep'],
+      defaultEffort: 'quick',
+      default: true
+    },
+    { id: 'fast', name: 'Fast', efforts: [] },
+    { id: 'newest', name: 'newest', efforts: ['future'] }
+  ])
+  const frames = await wire()
+  assert.equal(frames.length, 2)
+  assert.ok(frames[0].args.includes('--no-session-persistence'))
+  assert.ok(frames[0].args.includes('--safe-mode'))
+  assert.ok(frames[0].args.includes('--strict-mcp-config'))
+  assert.equal(frames[1].type, 'control_request')
+  assert.equal(frames[1].request.subtype, 'initialize')
+  await assert.rejects(claudeModels({ ...options, signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('Claude applies model and effort per resumed turn, including reset', async (t) => {
+  const { run, wire } = await fixture(t, `done('ok')`)
+  await run({ model: 'one', effort: 'low' })
+  await run({ model: 'two', effort: 'extreme', sessionId: 'sid' })
+  await run({ sessionId: 'sid' })
+  const commands = (await wire()).filter((row) => row.args).map((row) => row.args)
+  function values(flag) {
+    return commands.map((args) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null))
+  }
+  assert.deepEqual(values('--model'), ['one', 'two', 'default'])
+  assert.deepEqual(values('--effort'), ['low', 'extreme', null])
+  assert.deepEqual(values('--resume'), [null, 'sid', 'sid'])
+})
+
+test('Claude streams once, leaves delegated work out of the transcript and resumes the native session', async (t) => {
+  const { run, wire, cwd, events } = await fixture(
+    t,
+    `
+    send({type:'system', subtype:'init', permissionMode:'default', session_id:'sid'})
+    const event = data=>send({type:'stream_event',event:data})
+    event({type:'message_start'})
+    for(const text of ['one',' two']) event({type:'content_block_delta',delta:{type:'text_delta',text}})
+    send({type:'assistant',message:{content:[{type:'text',text:'one two'}]}})
+    event({type:'content_block_start',content_block:{type:'tool_use',name:'Read'}})
+    event({type:'message_start'})
+    send({type:'assistant',parent_tool_use_id:'sub',message:{content:[{type:'text',text:'private'}]}})
+    send({type:'assistant',message:{content:[{type:'text',text:' done'}]}})
+    done('one two done')
+  `
+  )
+  await run({ model: 'sonnet', effort: 'medium', sessionId: 'sid' })
+  assert.deepEqual(events, [
+    ['session', 'sid'],
+    ['text', 'one'],
+    ['text', ' two'],
+    ['status', 'Using Read'],
+    ['text', ' done']
+  ])
+  const [launch, input] = await wire()
+  assert.equal(launch.cwd, cwd)
+  assert.equal(launch.test, 'present')
+  assert.deepEqual(launch.args, [
+    '--print',
+    '--verbose',
+    '--input-format',
+    'stream-json',
+    '--output-format',
+    'stream-json',
+    '--include-partial-messages',
+    '--permission-mode',
+    'manual',
+    '--permission-prompt-tool',
+    'stdio',
+    '--model',
+    'sonnet',
+    '--effort',
+    'medium',
+    '--resume',
+    'sid',
+    '--mcp-config',
+    JSON.stringify({ mcpServers: { storybench: mcp } })
+  ])
+  assert.deepEqual(input, {
+    type: 'user',
+    session_id: 'sid',
+    parent_tool_use_id: null,
+    message: { role: 'user', content: prompt }
+  })
+})
+
+test('Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions', async (t) => {
+  const { run, wire, events } = await fixture(
+    t,
+    `
+    if(frame.type==='user') ask('a')
+    else if(frame.response.request_id==='a') ask('b')
+    else if(frame.response.request_id==='b') ask('c', {command:'x'.repeat(24000)})
+    else if(frame.response.request_id==='c') send({type:'control_request',request_id:'d',request:{subtype:'unknown'}})
+    else done('finished')
+  `
+  )
+  const requests = []
+  await run({
+    approve: async (request) => {
+      requests.push(request)
+      return requests.length === 1
+    }
+  })
+  assert.equal(requests.length, 2)
+  assert.match(requests[0].title, /Bash/)
+  assert.deepEqual(JSON.parse(requests[0].detail), { command: 'echo hello' })
+  const [allow, deny, oversize, unsupported] = (await wire()).slice(2)
+  assert.deepEqual(allow, {
+    type: 'control_response',
+    response: {
+      request_id: 'a',
+      subtype: 'success',
+      response: { behavior: 'allow', updatedInput: { command: 'echo hello' } }
+    }
+  })
+  for (const frame of [deny, oversize]) assert.equal(frame.response.response.behavior, 'deny')
+  assert.equal(unsupported.response.subtype, 'error')
+  assert.deepEqual(events, [
+    ['session', 'sid'],
+    ['text', 'finished']
+  ])
+})
+
+test('Claude fails closed with no reviewer and discards late answers to cancelled requests', async (t) => {
+  const { run, wire } = await fixture(
+    t,
+    `
+    if(frame.type==='user'){
+      ask('withdrawn')
+      send({type:'control_cancel_request',request_id:'withdrawn'})
+      ask('current')
+    } else done()
+  `
+  )
+  const delayed = Promise.withResolvers()
+  let first = true
+  await run({
+    approve: async () => {
+      if (first) {
+        first = false
+        return delayed.promise
+      }
+      delayed.resolve(true)
+      return false
+    }
+  })
+  const unavailable = await fixture(t, `if(frame.type === 'user') ask('x'); else done()`)
+  await unavailable.run()
+  assert.equal((await unavailable.wire())[2].response.response.behavior, 'deny')
+  const answers = (await wire()).slice(2)
+  assert.equal(answers.length, 1)
+  assert.equal(answers[0].response.request_id, 'current')
+  assert.equal(answers[0].response.response.behavior, 'deny')
+})
+
+test('Claude stop interrupts even an outstanding permission request', async (t) => {
+  const { run } = await fixture(t, `ask('pending');setInterval(()=>{},1000)`)
+  const controller = new AbortController()
+  await assert.rejects(
+    run({
+      signal: controller.signal,
+      approve: () => {
+        controller.abort()
+        return new Promise(() => {})
+      }
+    }),
+    { name: 'AbortError' }
+  )
+})
+
+test('Claude reports native and protocol failures, rejects mismatched sessions and unsafe flags', async (t) => {
+  const { run } = await fixture(
+    t,
+    `send({type:'result',is_error:true,subtype:'error_during_execution',result:'Sign in first'})`
+  )
+  await assert.rejects(run(), /Sign in first/)
+  await assert.rejects(run({ effort: '--permission-mode' }), /Invalid/)
+  await assert.rejects(run({ model: '--dangerously-skip-permissions' }), /Invalid/)
+  await assert.rejects(run({ sessionId: '--continue' }), /Invalid/)
+  const interrupted = await fixture(t, `process.exit(0)`)
+  await assert.rejects(interrupted.run(), /No final response/)
+  const wrong = await fixture(t, `done('wrong')`)
+  await assert.rejects(wrong.run({ sessionId: 'expected' }), /unexpected session/)
+  const bypass = await fixture(
+    t,
+    `send({type:'system',subtype:'init',permissionMode:'bypassPermissions'})`
+  )
+  await assert.rejects(bypass.run(), /manual approval/)
+})
+
+// Opt in with STORYBENCH_TEST_CLAUDE=/absolute/path/to/claude. Use the actual
+// installed protocol against a loopback-only model in an isolated empty home.
+test(
+  'native Claude Code discovers models and switches effort and model while preserving approvals',
+  {
+    skip: !process.env.STORYBENCH_TEST_CLAUDE,
+    timeout: 30000
+  },
+  async (t) => {
+    const cwd = await workspace(t)
+    const approved = join(cwd, 'approved.txt')
+    const denied = join(cwd, 'denied.txt')
+    const sessionIds = [],
+      approvals = [],
+      deltas = []
+    const turns = []
+    let count = 0
+    const server = createServer(async (req, res) => {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      if (!req.url.startsWith('/v1/messages')) return res.writeHead(404).end()
+      const data = JSON.parse(body)
+      if (!data.stream) return res.writeHead(404).end()
+      count++
+      turns.push([data.model, data.output_config?.effort])
+      const write = count <= 4 && count % 2 === 1
+      const block = write
+        ? { type: 'tool_use', id: 'toolu_' + count, name: 'Write', input: {} }
+        : { type: 'text', text: '' }
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const send = (type, event) =>
+        res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...event }) + '\n\n')
+      send('message_start', {
+        message: {
+          id: 'msg_' + count,
+          type: 'message',
+          role: 'assistant',
+          content: [],
+          model: data.model,
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 1 }
+        }
+      })
+      send('content_block_start', { index: 0, content_block: block })
+      const parts = write
+        ? [
+            {
+              type: 'input_json_delta',
+              partial_json: JSON.stringify({
+                file_path: count === 1 ? approved : denied,
+                content: 'checked'
+              })
+            }
+          ]
+        : ['one', ' two'].map((text) => ({ type: 'text_delta', text }))
+      for (const delta of parts) send('content_block_delta', { index: 0, delta })
+      send('content_block_stop', { index: 0 })
+      send('message_delta', {
+        delta: { stop_reason: write ? 'tool_use' : 'end_turn', stop_sequence: null },
+        usage: { output_tokens: 12 }
+      })
+      send('message_stop', {})
+      res.end()
+    })
+    t.after(() => server.close())
+    await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+    const bridge = join(cwd, 'bridge.mjs')
+    const entry = new URL('../bin/storybench.js', import.meta.url).href
+    await writeFile(
+      bridge,
+      `
+      import { appendFileSync } from 'node:fs'
+      appendFileSync(process.env.LAUNCH_LOG, process.cwd() + '\\n')
+      await import(${JSON.stringify(entry)})
+    `
+    )
+    const run = (sessionId, model, effort) =>
+      runClaude({
+        model,
+        effort,
+        mcp: {
+          command: process.execPath,
+          args: [bridge, 'mcp', '--root', cwd],
+          env: { LAUNCH_LOG: join(cwd, sessionId ? 'resume' : 'new') }
+        },
+        executable: process.env.STORYBENCH_TEST_CLAUDE,
+        cwd,
+        sessionId,
+        prompt: 'Local fixture',
+        signal: AbortSignal.timeout(10000),
+        env,
+        onSession: (id) => sessionIds.push(id),
+        onText: (delta) => deltas.push(delta),
+        approve: async (request) => {
+          const { file_path, content } = JSON.parse(request.detail)
+          approvals.push(file_path)
+          return request.title.includes('Write') && file_path === approved && content === 'checked'
+        }
+      })
+    const env = {
+      HOME: cwd,
+      PATH: '/usr/bin:/bin',
+      ANTHROPIC_BASE_URL: 'http://127.0.0.1:' + server.address().port,
+      ANTHROPIC_API_KEY: 'local-test-only',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      DISABLE_AUTOUPDATER: '1'
+    }
+
+    const models = await claudeModels({ executable: process.env.STORYBENCH_TEST_CLAUDE, env, cwd })
+    assert.equal(count, 0)
+    assert.ok(models.some((m) => m.id === 'sonnet' && m.efforts.includes('high')))
+    assert.ok(models.some((m) => m.id === 'opus' && m.efforts.includes('low')))
+    await run(undefined, 'opus', 'low')
+    assert.equal(await readFile(approved, 'utf8'), 'checked')
+    assert.ok(sessionIds[0])
+    await run(sessionIds[0], 'sonnet', 'high')
+    await run(sessionIds[0])
+    await run(sessionIds[0], 'default')
+    assert.match(turns[0][0], /opus/)
+    assert.equal(turns[0][1], 'low')
+    assert.match(turns[2][0], /sonnet/)
+    assert.equal(turns[2][1], 'high')
+    assert.deepEqual(turns[4], turns[5])
+    assert.deepEqual(sessionIds, Array(4).fill(sessionIds[0]))
+    assert.deepEqual(approvals, [approved, denied])
+    await assert.rejects(readFile(denied), { code: 'ENOENT' })
+    assert.equal(deltas.join(''), 'one two'.repeat(4))
+    assert.equal(count, 6)
+    for (const log of ['new', 'resume']) {
+      const starts = (await readFile(join(cwd, log), 'utf8')).trim().split('\n')
+      for (const dir of starts) assert.equal(dir, cwd)
+    }
+  }
+)

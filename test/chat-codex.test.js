@@ -1,0 +1,405 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { writeFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { codexModels, runCodex } from '../lib/chat-codex.js'
+
+function workspace(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'Codex isolated ')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const home = join(root, 'home')
+  const cwd = join(root, 'Story project')
+  mkdirSync(home)
+  mkdirSync(cwd)
+  return {
+    cwd,
+    env: { HOME: home, CODEX_HOME: home, PATH: process.env.PATH, TMPDIR: root },
+    mcp: {
+      command: process.execPath,
+      args: [resolve('bin/storybench.js'), 'mcp', '--root', join(root, 'Studio')],
+      env: { STORYBENCH_PLUGINS: join(root, 'My plugins') }
+    },
+    prompt: 'Review this deck.',
+    onText: () => {},
+    onStatus: () => {},
+    onSession: () => {},
+    signal: AbortSignal.timeout(45000)
+  }
+}
+
+const native = process.env.STORYBENCH_TEST_CODEX
+test(
+  'real Codex uses a loopback provider, refreshes MCP and changes model and effort within one thread',
+  { skip: native ? false : 'Set STORYBENCH_TEST_CODEX to a Codex executable' },
+  async (t) => {
+    const options = workspace(t)
+    const requests = []
+    const server = createServer(async (req, res) => {
+      if (!req.url.endsWith('/responses')) {
+        res.writeHead(404).end()
+        return
+      }
+      let body = ''
+      for await (const part of req) body += part
+      requests.push(JSON.parse(body))
+      const turn = requests.length
+      const id = 'r' + turn
+      const text = 'Local response ' + Math.ceil(turn / 2)
+      const item = {
+        type: 'message',
+        id: 'msg' + turn,
+        role: 'assistant',
+        status: 'completed',
+        content: [{ type: 'output_text', text, annotations: [] }]
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+      const event = (payload) =>
+        res.write('event: ' + payload.type + '\ndata: ' + JSON.stringify(payload) + '\n\n')
+      event({ type: 'response.created', response: { id, status: 'in_progress' } })
+      if (turn === 1 || turn === 3) {
+        const ns = requests[0].tools.find(
+          (tool) => tool.type === 'namespace' && tool.name === 'mcp__storybench'
+        )
+        const invocation = {
+          type: 'function_call',
+          id: 'fc_storybench' + turn,
+          call_id: 'storybench_call' + turn,
+          ...(ns
+            ? { namespace: ns.name, name: 'workspace_overview' }
+            : { name: 'mcp__storybench__workspace_overview' }),
+          arguments: '{}',
+          status: 'completed'
+        }
+        event({ type: 'response.output_item.done', output_index: 0, item: invocation })
+        event({
+          type: 'response.completed',
+          response: { id, status: 'completed', output: [invocation] }
+        })
+        res.end()
+        return
+      }
+      event({
+        type: 'response.output_item.added',
+        output_index: 0,
+        item: { ...item, status: 'in_progress', content: [] }
+      })
+      event({
+        type: 'response.output_text.delta',
+        item_id: item.id,
+        output_index: 0,
+        content_index: 0,
+        delta: text
+      })
+      event({ type: 'response.output_item.done', output_index: 0, item })
+      event({ type: 'response.completed', response: { id, status: 'completed', output: [item] } })
+      res.end()
+    })
+    await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+    t.after(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    options.env.NO_PROXY = '127.0.0.1,localhost'
+    options.env.HTTPS_PROXY = options.env.HTTP_PROXY = 'http://127.0.0.1:1'
+    const catalog = await codexModels({ ...options, executable: native })
+    const [first, second] = catalog.filter(
+      (m) => m.efforts.includes('low') && m.efforts.includes('high')
+    )
+    assert(first && second)
+    assert.equal(requests.length, 0)
+    writeFileSync(
+      join(options.env.CODEX_HOME, 'config.toml'),
+      `
+model = "local-test"
+model_reasoning_effort = "medium"
+model_provider = "local_test"
+check_for_update_on_startup = false
+[mcp_servers.storybench]
+command = "unavailable-prior-registration"
+args = ["--old-library"]
+[model_providers.local_test]
+name = "Storybench local test"
+base_url = "http://127.0.0.1:${server.address().port}/v1"
+wire_api = "responses"
+requires_openai_auth = false
+request_max_retries = 0
+stream_max_retries = 0
+`
+    )
+    const configured = (await codexModels({ ...options, executable: native })).find((m) => m.default)
+    assert.equal(configured.id, 'local-test')
+    assert.equal(configured.defaultEffort, 'medium')
+    const ids = []
+    let output = ''
+    const run = (sessionId, model, effort) =>
+      runCodex({
+        ...options,
+        executable: native,
+        sessionId,
+        model,
+        effort,
+        onSession: (id) => ids.push(id),
+        onText: (delta) => {
+          output += delta
+        }
+      })
+    await run()
+    assert.equal(output, 'Local response 1')
+    assert.match(JSON.stringify(requests[0].tools), /storybench/i)
+    const outputItem = requests[1].input.find((item) => item.type === 'function_call_output')
+    assert.match(JSON.stringify(outputItem), /pipelinesAvailable/)
+    assert.match(JSON.stringify(outputItem), /Studio/)
+    options.mcp.args[3] += ' resumed'
+    await run(ids[0])
+    assert.equal(ids.length, 2)
+    assert.equal(ids[0], ids[1])
+    assert.equal(output, 'Local response 1Local response 2')
+    assert.match(JSON.stringify(requests[2].input), /Local response 1/)
+    const refreshed = requests[3].input.findLast((item) => item.type === 'function_call_output')
+    assert.match(JSON.stringify(refreshed), /Studio resumed/)
+    await run(ids[0], first.id, 'high')
+    await run(ids[0], second.id, 'low')
+    await run(ids[0], '', '')
+    assert.deepEqual(
+      requests.slice(4).map((r) => [r.model, r.reasoning?.effort]),
+      [
+        [first.id, 'high'],
+        [second.id, 'low'],
+        ['local-test', 'medium']
+      ]
+    )
+    assert.equal(new Set(ids).size, 1)
+    assert.match(
+      readFileSync(join(options.env.CODEX_HOME, 'config.toml'), 'utf8'),
+      /unavailable-prior-registration/
+    )
+  }
+)
+
+// Scripted app-server sends interleaved turns, old notifications and approval
+// requests. It never executes a requested command or applies a change.
+function fixture(t, scenario) {
+  const options = workspace(t)
+  const executable = join(options.cwd, 'fake-codex')
+  writeFileSync(
+    executable,
+    `#!/usr/bin/env node
+const {appendFileSync}=require('node:fs')
+const {createInterface}=require('node:readline')
+const log=m=>appendFileSync('requests',JSON.stringify(m)+'\\n')
+const send=m=>console.log(JSON.stringify(m))
+const scenario=process.env.SCENARIO
+const ids={threadId:'thread',turnId:'turn'}
+const note=(method,p={},id)=>send({id,method,params:{...ids,...p}})
+const command='item/commandExecution/requestApproval'
+const finish=(status='completed')=>note('turn/completed',{turn:{id:'turn',status,error:{message:'model unavailable'}}})
+log(process.argv.slice(2))
+createInterface({input:process.stdin}).on('line',line=>{
+ const m=JSON.parse(line)
+ log(m)
+ const reply=result=>send({id:m.id,result})
+ switch(m.method){
+   case 'initialize': return reply({})
+   case 'initialized': return
+   case 'config/read':
+     if(scenario==='private') return send({id:m.id,error:{code:-1,message:'secret-value'}})
+     return reply({config:{
+       model:scenario==='alias'?'custom-alias[1m]':null,
+       model_provider:'account',
+       model_reasoning_effort:scenario==='alias'?'high':null,
+       mcp_servers:{example:{env:{PRIVATE:'secret-value'}}}
+     }})
+   case 'model/list': {
+     if(m.params.cursor) return reply({data:[{id:'other'}],nextCursor:scenario==='repeat'?'more':null})
+     return reply({data:[
+       {id:'hidden',hidden:true},
+       {id:'display-id',model:'new-model',displayName:'New model',isDefault:true,
+        supportedReasoningEfforts:[{reasoningEffort:'low'},{reasoningEffort:'persistent'}],
+        defaultReasoningEffort:'low'}
+     ],nextCursor:'more'})
+   }
+   case 'thread/resume':
+   case 'thread/start':
+     if(scenario==='bad') return send({id:m.id,error:{code:-1,message:'Account login required'}})
+     return reply({thread:{id:'thread'}})
+   case 'turn/start': {
+     note('item/agentMessage/delta',{itemId:'msg',delta:'old',threadId:'elsewhere'})
+     note('item/agentMessage/delta',{itemId:'msg',delta:'previous',turnId:'previous'})
+     note('item/agentMessage/delta',{itemId:'msg',delta:'Hello'})
+     reply({turn:{id:'turn'}})
+     if(scenario==='error')return finish('failed')
+     if(scenario==='stop')return note(command,{itemId:'cmd',command:'date'},80)
+     if(scenario==='exit')return process.exit(1)
+     note('item/agentMessage/delta',{itemId:'msg',delta:' there'})
+     note('item/completed',{item:{id:'msg',type:'agentMessage',text:'Hello there!'}})
+     note('item/completed',{item:{id:'msg',type:'agentMessage',text:'Hello there!'}})
+     note('item/started',{item:{id:'cmd',type:'commandExecution',command:'echo sample'}})
+     note(command,{itemId:'cmd',cwd:process.cwd()},'a')
+     note('item/started',{item:{id:'edit',type:'fileChange',changes:[{path:'deck.txt',kind:{type:'update'},diff:'+Story'}]}})
+     note('item/fileChange/requestApproval',{itemId:'edit'},'b')
+     note(command,{itemId:'cmd',command:'never',turnId:'stale'},'c')
+     note(command,{command:'x'.repeat(24001)},'d')
+     note('item/permissions/requestApproval',{permissions:{network:{enabled:true}}},'e')
+     note('mcpServer/elicitation/request',{mode:'url',url:'https://example.org'},'f')
+     note('mcpServer/elicitation/request',{mode:'form',serverName:'storybench',message:'Save this proof?',requestedSchema:{type:'object',properties:{}}},'g')
+     note('item/fileChange/requestApproval',{itemId:'edit',grantRoot:'/anywhere'},'h')
+     note('item/tool/requestUserInput',{questions:[]},'i')
+     note('unknown/request',{},'last')
+     return
+   }
+   case 'turn/interrupt':return finish('interrupted')
+   default: if(m.id==='last')finish()
+ }
+})
+`,
+    { mode: 0o700 }
+  )
+  options.env.SCENARIO = scenario
+  return {
+    ...options,
+    executable,
+    log: () =>
+      readFileSync(join(options.cwd, 'requests'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+  }
+}
+
+test('Codex discovers current models and new efforts across pages without starting a thread', async (t) => {
+  const options = fixture(t, 'list')
+  assert.deepEqual(await codexModels(options), [
+    {
+      id: 'new-model',
+      name: 'New model',
+      efforts: ['low', 'persistent'],
+      defaultEffort: 'low',
+      default: true
+    },
+    { id: 'other', name: 'other', efforts: [] }
+  ])
+  const [argv, ...messages] = options.log()
+  assert.deepEqual(argv, ['app-server', '--stdio'])
+  assert.deepEqual(
+    messages.map((m) => m.method),
+    ['initialize', 'initialized', 'config/read', 'model/list', 'model/list']
+  )
+  assert.equal(messages[2].params.cwd, options.cwd)
+  assert.equal(messages[3].params.modelProvider, 'account')
+  assert.equal(messages.at(-1).params.cursor, 'more')
+  await assert.rejects(codexModels(fixture(t, 'repeat')), /repeated/)
+  await assert.rejects(codexModels({ ...options, signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('Configured alias and effort remain scoped to that model, with no other config values exposed', async (t) => {
+  const entries = await codexModels(fixture(t, 'alias'))
+  assert.deepEqual(
+    entries.filter((m) => m.default),
+    [
+      {
+        id: 'custom-alias[1m]',
+        name: 'custom-alias[1m]',
+        efforts: [],
+        default: true,
+        defaultEffort: 'high'
+      }
+    ]
+  )
+  assert.equal(entries[0].defaultEffort, 'low')
+  assert.doesNotMatch(JSON.stringify(entries), /secret-value|account/)
+  await assert.rejects(
+    codexModels(fixture(t, 'private')),
+    (error) => !error.message.includes('secret-value')
+  )
+  const options = fixture(t, 'alias')
+  await runCodex({ ...options, sessionId: 'thread', model: 'new-model', effort: '' })
+  const params = options.log().find((msg) => msg.method === 'turn/start').params
+  assert.equal(params.effort, 'low')
+  assert.equal(params.model, 'new-model')
+})
+
+test('Codex streams only the current thread and turn, preserves settings and asks once per action', async (t) => {
+  const options = fixture(t, 'approve')
+  const prompts = [],
+    statuses = [],
+    ids = [],
+    deltas = []
+  await runCodex({
+    ...options,
+    model: 'chosen-model',
+    effort: 'persistent',
+    onText: (d) => deltas.push(d),
+    onSession: (id) => ids.push(id),
+    onStatus: (s) => statuses.push(s),
+    approve: async (prompt) => {
+      prompts.push(prompt)
+      return prompts.length !== 2
+    }
+  })
+  assert.deepEqual(ids, ['thread'])
+  assert.deepEqual(deltas, ['Hello', ' there', '!'])
+  assert(statuses.includes('Editing files'))
+  assert.equal(prompts.length, 3)
+  assert.match(prompts[0].detail, /echo sample/)
+  assert.match(prompts[1].detail, /deck.txt\n\+Story/)
+  assert.match(prompts[2].detail, /Save this proof/)
+  const [argv, ...messages] = options.log()
+  assert.deepEqual(argv.slice(0, 3), ['app-server', '--stdio', '-c'])
+  assert.match(argv[3], /^mcp_servers\.storybench/)
+  assert(argv[3].includes(JSON.stringify(options.cwd)))
+  assert(argv[3].includes(JSON.stringify(options.mcp.env.STORYBENCH_PLUGINS)))
+  assert.deepEqual(
+    messages.slice(0, 4).map((m) => m.method),
+    ['initialize', 'initialized', 'thread/start', 'turn/start']
+  )
+  assert.deepEqual(messages[2].params, { cwd: options.cwd, model: 'chosen-model' })
+  assert.equal(messages[3].params.input[0].text, options.prompt)
+  assert.equal(messages[3].params.effort, 'persistent')
+  const answer = (id) => messages.find((m) => m.id === id).result
+  assert.deepEqual(answer('a'), { decision: 'accept' })
+  for (const id of ['b', 'c', 'd', 'h']) assert.deepEqual(answer(id), { decision: 'decline' })
+  assert.deepEqual(answer('e'), { permissions: {}, scope: 'turn' })
+  assert.equal(answer('f').action, 'decline')
+  assert.equal(answer('g').action, 'accept')
+  assert.deepEqual(answer('i'), { answers: {} })
+  assert.equal(messages.at(-1).error.code, -32601)
+})
+test('Codex noninteractive mode denies approvals and refuses thread substitution', async (t) => {
+  const options = fixture(t, 'default')
+  await runCodex({ ...options, sessionId: 'thread' })
+  const messages = options.log()
+  assert.equal(messages[3].method, 'thread/resume')
+  assert.equal(messages[3].params.threadId, 'thread')
+  for (const m of messages.filter((m) => m.result?.decision)) assert.equal(m.result.decision, 'decline')
+  assert.equal(messages.find((m) => m.id === 'g').result.action, 'decline')
+  await assert.rejects(runCodex({ ...fixture(t, 'default'), sessionId: 'another' }), /requested thread/)
+})
+test('Codex stop interrupts the exact turn while approval is pending', async (t) => {
+  const options = fixture(t, 'stop')
+  const abort = new AbortController()
+  await assert.rejects(
+    runCodex({
+      ...options,
+      signal: abort.signal,
+      approve: () => {
+        abort.abort()
+        return new Promise(() => {})
+      }
+    }),
+    { name: 'AbortError' }
+  )
+  const stop = options.log().at(-1)
+  assert.equal(stop.method, 'turn/interrupt')
+  assert.deepEqual(stop.params, { threadId: 'thread', turnId: 'turn' })
+  await assert.rejects(runCodex({ ...options, signal: abort.signal }), { name: 'AbortError' })
+})
+test('Codex reports RPC errors, provider failures and premature exits', async (t) => {
+  await assert.rejects(runCodex(fixture(t, 'bad')), /login required/)
+  await assert.rejects(runCodex(fixture(t, 'error')), /model unavailable/)
+  await assert.rejects(runCodex(fixture(t, 'exit')), /exited before/)
+  await assert.rejects(runCodex({ ...fixture(t, 'missing'), executable: '/no/such/executable' }), {
+    code: 'ENOENT'
+  })
+})
