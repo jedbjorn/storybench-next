@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
@@ -6,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcp } from '../lib/mcp.js'
+import { pluginDirectory } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 
 async function session(t) {
@@ -74,7 +76,7 @@ test('Live deck registration retains the original directory and rejects arbitrar
   const register = (path) => call('register_artifact', { projectId, path })
   const entry = await register(relative)
   assert.equal(entry.path, relative)
-  assert.equal(await store.path(projectId, entry.fileId), deck)
+  assert.equal(await store.path(projectId, entry.fileId), realpathSync.native(deck))
   assert.deepEqual(await register(relative), entry)
   const target = { fileId: entry.fileId, slide: 3, slideKey: 'route', stage: 2, stageLabel: 'The coast' }
   await store.update(projectId, { notes: [{ ...target, text: 'Hold this map a second longer.' }] })
@@ -106,7 +108,7 @@ test('Creative pipeline guidance is scoped to production steps', async (t) => {
     ['video', 'video-pipeline', 'channel.py', 'draft'],
     ['slides', 'presentation-pipeline', 'deck.py', 'build']
   ]) {
-    const base = join(checkout, 'plugins', 'arch-linux', plugin)
+    const base = join(pluginDirectory(checkout), plugin)
     for (const relative of [
       'delegation.md',
       'tools/' + entry,

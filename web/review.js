@@ -96,7 +96,7 @@ export function mountReview(el, ctx) {
         <h3>Feedback</h3>
         <div class="rv-anchor"><span></span>${tool('clear', 'Clear mark', 'x')}</div>
         <textarea rows="3" maxlength="4000" aria-label="Feedback" placeholder="Leave a note for your agent…"></textarea>
-        <div class="rv-submit"><span>Ctrl + Enter</span>
+        <div class="rv-submit"><span>${/^Mac/i.test(navigator.userAgentData?.platform || navigator.platform) ? '⌘' : 'Ctrl'} + Enter</span>
           <button data-rv="send" class="btn primary" disabled>${icon('plus', 15)} Add note</button>
         </div>
       </div>

@@ -1,4 +1,5 @@
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser-driver.js'
+import { runtimeEnv } from '../lib/platform.js'
 import { existsSync } from 'node:fs'
 import { mkdtemp, mkdir, rm, readFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
@@ -9,16 +10,17 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
-import { pluginCheckout } from '../lib/agents.js'
+import { pluginCheckout, pluginDirectory } from '../lib/agents.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(checkout, 'plugins/arch-linux/presentation-pipeline')
+const plugin = checkout && resolve(pluginDirectory(checkout), 'presentation-pipeline')
 if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
   console.log('SKIP live deck browser test. Set STORYBENCH_TEST_PLUGINS to an ai-plugins checkout.')
   process.exit(0)
 }
 
-const run = promisify(execFile)
+const exec = promisify(execFile)
+const run = (tool, args, options) => exec(tool, args, { env: runtimeEnv(), ...options })
 const tmp = await mkdtemp(join(tmpdir(), 'storybench-deck-'))
 const root = join(tmp, 'Library')
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
@@ -64,10 +66,7 @@ try {
   const path = version + '/index.html'
   const { fileId } = await ask('register_artifact', { path })
   assert(fileId)
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-    headless: !process.env.HEADED
-  })
+  browser = await launchBrowser()
   const context = await browser.newContext({
     viewport: { width: 1440, height: 940 },
     serviceWorkers: 'block'

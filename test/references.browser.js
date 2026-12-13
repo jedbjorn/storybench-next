@@ -1,4 +1,5 @@
-import { chromium } from 'playwright-core'
+import { fixturePDF, launchBrowser } from './browser-driver.js'
+import { runtimeEnv } from '../lib/platform.js'
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
@@ -37,7 +38,7 @@ async function fixtures(context) {
     'Writing for customers',
     'Use short headings and sentence case. Define acronyms on first use.'
   )
-  const guide = await frame.pdf({ preferCSSPageSize: true, printBackground: true })
+  const guide = await fixturePDF(frame, { preferCSSPageSize: true, printBackground: true })
   await card('PRODUCT EDUCATION    /    01', 'Working together', 'Give each step room to breathe.')
   const example = await frame.screenshot()
   await card(
@@ -64,10 +65,7 @@ async function shot(name) {
 }
 
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-    headless: !process.env.HEADED
-  })
+  browser = await launchBrowser()
   const context = await browser.newContext({
     viewport: { width: 1440, height: 940 },
     serviceWorkers: 'block'
@@ -187,7 +185,7 @@ try {
   assert.equal(pdf.instructions, instruction)
   assert.deepEqual(await readFile(pdf.path), guide)
   // Only process the local PDF. The link remains prepared but is never fetched.
-  const { stdout: text } = await promisify(execFile)('pdftotext', [pdf.path, '-'])
+  const { stdout: text } = await promisify(execFile)('pdftotext', [pdf.path, '-'], { env: runtimeEnv() })
   assert.match(text.replace(/\s+/g, ' '), /Define acronyms on first use/)
   const finding = 'The guide asks for short sentence-case headings and expanded acronyms.'
   const globalSource = await analyze(null, pdf, finding)

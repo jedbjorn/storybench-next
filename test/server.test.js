@@ -43,7 +43,11 @@ async function localServer(t) {
 }
 
 test('Loopback app restricts the host, origin, methods and mutation headers', async (t) => {
-  const { get, post, url } = await localServer(t)
+  const { get, post, url, store } = await localServer(t)
+  assert.deepEqual(await (await get('/api/identity')).json(), {
+    app: 'storybench-next',
+    root: store.root
+  })
   const index = await get('/')
   assert.equal(index.status, 200)
   assert.match(index.headers.get('content-type'), /text\/html/)

@@ -140,8 +140,8 @@ function project() {
  <div id="view"></div>`
 }
 function agents() {
-  return `<h1>Connect agents</h1><p>Run a setup command once. Your agent can use this library even with Storybench closed.</p>
- <div class="stack">${data.connections.map((c) => `<article class="panel"><div class="bar"><h2>${esc(c.name)}</h2><button class="btn" data-do="copy" data-id="${c.id}">${icon('copy', 15)} Copy setup</button></div><p>${esc(c.instructions)}</p><pre>${esc(c.config)}</pre></article>`).join('')}</div><p>Try asking your agent to open your production and summarize outstanding feedback. For the Arch pipelines, ask it to call pipeline_skill.</p>`
+  return `<h1>Connect agents</h1><p>Choose your client and copy its setup. Your agent can use this library even with Storybench closed.</p>
+ <div class="stack">${data.connections.map((c) => `<article class="panel"><div class="bar"><h2>${esc(c.name)}</h2><button class="btn" data-do="copy" data-id="${c.id}">${icon('copy', 15)} Copy setup</button></div><p>${esc(c.instructions)}</p><pre>${esc(c.config)}</pre></article>`).join('')}</div><p>Try asking your agent to open your production and summarize outstanding feedback. For the video or slide pipelines, ask it to call pipeline_skill.</p>`
 }
 function show(html, wide = false) {
   modal.className = wide ? 'wide' : ''

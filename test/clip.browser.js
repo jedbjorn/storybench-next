@@ -1,4 +1,5 @@
-import { chromium } from 'playwright-core'
+import { launchBrowser, codec, movieType } from './browser-driver.js'
+import { runtimeEnv } from '../lib/platform.js'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -7,16 +8,17 @@ import { tmpdir } from 'node:os'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 import { start } from '../lib/server.js'
-import { pluginCheckout } from '../lib/agents.js'
+import { pluginCheckout, pluginDirectory } from '../lib/agents.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(checkout, 'plugins/arch-linux/presentation-pipeline')
+const plugin = checkout && resolve(pluginDirectory(checkout), 'presentation-pipeline')
 if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
   console.log('SKIP clip review. Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout.')
   process.exit(0)
 }
 
-const run = promisify(execFile)
+const exec = promisify(execFile)
+const run = (tool, args, options) => exec(tool, args, { env: runtimeEnv(), ...options })
 const tmp = await mkdtemp(join(tmpdir(), 'storybench-clip-'))
 const root = join(tmp, 'Library')
 const { url, store, server, deckOrigin } = await start(root)
@@ -39,10 +41,8 @@ try {
     '-filter_complex',
     '[0:v][1:v]concat=n=2:v=1:a=0',
     '-c:v',
-    'libvpx',
-    '-speed',
-    '8',
-    join(tmp, 'sample.webm')
+    ...codec,
+    join(tmp, 'sample.' + movieType)
   ])
   const deck = {
     title: 'Review training clips',
@@ -61,7 +61,7 @@ try {
         heading: 'Using the editor',
         tabs: [
           { label: 'Overview', placeholder: 'Example' },
-          { label: 'Playback', video: 'sample.webm', alt: 'Recording playback', poster_at: 0.1 }
+          { label: 'Playback', video: 'sample.' + movieType, alt: 'Recording playback', poster_at: 0.1 }
         ],
         notes: ['Check the transition to blue.']
       }
@@ -77,10 +77,7 @@ try {
     '--out',
     join(root, folder, 'Drafts/Slides/Tour')
   ])
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-    headless: !process.env.HEADED
-  })
+  browser = await launchBrowser()
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block' })
   page.setDefaultTimeout(7500)
   const errors = []

@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser-driver.js'
 import { mkdtemp, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
@@ -11,13 +11,9 @@ await mkdir(out, { recursive: true })
 const { url, store, server, deckOrigin } = await start(root)
 let browser
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-    headless: !process.env.HEADED
-  })
+  browser = await launchBrowser()
   const context = await browser.newContext({
-    viewport: { width: 1580, height: 1040 },
-    permissions: ['clipboard-read', 'clipboard-write']
+    viewport: { width: 1580, height: 1040 }
   })
   const blocked = [],
     errors = []

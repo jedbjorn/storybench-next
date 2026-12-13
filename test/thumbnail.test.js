@@ -5,13 +5,14 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { pluginDirectory } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS
 const run = promisify(execFile)
 
 test(
-  'Arch thumbnail pipeline produces local proofs, a saved choice and a two-page editable Canva ZIP',
+  'Thumbnail pipeline produces local proofs, a saved choice and a two-page editable Canva ZIP',
   {
     skip: checkout ? false : 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout',
     timeout: 30000
@@ -21,17 +22,18 @@ test(
     t.after(() => rm(temp, { recursive: true, force: true }))
     const store = new Store(join(temp, 'Library'))
     const { id } = await store.create({ name: 'Feature tour', template: 'walkthrough' })
-    const tool = resolve(checkout, 'plugins/arch-linux/video-pipeline/tools/thumbnail_set.py')
+    const tool = resolve(pluginDirectory(checkout), 'video-pipeline/tools/thumbnail_set.py')
     const options = {
       cwd: temp,
       env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp },
       timeout: 15000
     }
+    const face = process.platform === 'darwin' ? 'Arial' : 'DejaVu Sans'
     const brand = {
       name: 'Example',
       colors: {},
       roles: { background: '#153254', text: '#ffffff', accent: '#55ccaa' },
-      fonts: { display: 'DejaVu Sans', body: 'DejaVu Sans', label: 'DejaVu Sans' }
+      fonts: { display: face, body: face, label: face }
     }
     await writeFile(join(temp, 'brand.json'), JSON.stringify(brand))
     await mkdir(join(temp, 'thumbnail-templates'))

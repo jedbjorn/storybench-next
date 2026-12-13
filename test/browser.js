@@ -1,4 +1,5 @@
-import { chromium } from 'playwright-core'
+import { fixturePDF, launchBrowser, codec, movieType } from './browser-driver.js'
+import { runtimeEnv } from '../lib/platform.js'
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -20,10 +21,7 @@ const shot = async (label) => {
   await page.screenshot({ path: join(out, label + '.png'), fullPage: true })
 }
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-    headless: !process.env.HEADED
-  })
+  browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1440, height: 940 }, acceptDownloads: true })
   page.setDefaultTimeout(5500)
   const errors = []
@@ -104,7 +102,7 @@ try {
   await click('Cancel')
   await shot('02-story')
   console.log('PASS profile, production, beats, style override, asset attachment and pin')
-  const movie = join(tmp, 'walkthrough-v1.webm')
+  const movie = join(tmp, 'walkthrough-v1.' + movieType)
   const frame = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   await frame.setContent(`<style>body{background:linear-gradient(125deg,#102149,#295297);font:24px/1.5 sans-serif;color:white;margin:77px 95px}h1{font-size:52px;margin:12px 0 42px;letter-spacing:-.03em}.panel{padding:42px;border-radius:20px;background:white;color:#1c2952;box-shadow:0 12px 34px #152857}p{color:#677395;margin:5px 0 32px}strong{background:#dbf8e9;color:#186443;padding:6px 18px;border-radius:100px;float:right;font-size:20px}small{color:#aad9ff;letter-spacing:.16em;font-size:17px;font-weight:bold}.field{background:#f2f5fc;border:2px solid #cad2e9;border-radius:10px;padding:15px 20px;display:inline-block;width:300px;margin-right:15px}.field span{float:right}b{font-size:30px}.cta{background:#3054c7;padding:15px 48px;display:inline-block;border-radius:10px;color:white}</style>
 <small>02 &nbsp; / &nbsp; ACCOUNT SETTINGS</small><h1>Choose your weekly digest</h1><div class="panel"><strong>Enabled</strong><b>Email notifications</b><p>Receive a single summary of your team's activity.</p>
@@ -112,31 +110,33 @@ try {
   const slide = join(tmp, 'schedule.png')
   await frame.screenshot({ path: slide })
   await frame.close()
-  execFileSync('ffmpeg', [
-    '-loglevel',
-    'error',
-    '-loop',
-    '1',
-    '-framerate',
-    '10',
-    '-i',
-    slide,
-    '-t',
-    '5',
-    '-threads',
-    '2',
-    '-c:v',
-    'libvpx',
-    '-crf',
-    '12',
-    '-b:v',
-    '1M',
-    '-pix_fmt',
-    'yuv420p',
-    '-speed',
-    '8',
-    movie
-  ])
+  execFileSync(
+    'ffmpeg',
+    [
+      '-loglevel',
+      'error',
+      '-loop',
+      '1',
+      '-framerate',
+      '10',
+      '-i',
+      slide,
+      '-t',
+      '5',
+      '-threads',
+      '2',
+      '-c:v',
+      ...codec,
+      '-crf',
+      '12',
+      '-b:v',
+      '1M',
+      '-pix_fmt',
+      'yuv420p',
+      movie
+    ],
+    { env: runtimeEnv() }
+  )
   await tab('Review')
   await upload('Upload draft', movie)
   await click('Mark start')
@@ -148,7 +148,9 @@ try {
   await page.mouse.move(box.x + box.width * 0.385, box.y + box.height * 0.673, { steps: 10 })
   await page.mouse.up()
   await page.getByLabel('Feedback', { exact: true }).fill('Hold on the day selector a little longer.')
-  await click('Add note')
+  const mac = process.platform === 'darwin'
+  assert.equal(await $('.rv-submit span').innerText(), mac ? '⌘ + Enter' : 'Ctrl + Enter')
+  await page.getByLabel('Feedback', { exact: true }).press(mac ? 'Meta+Enter' : 'Control+Enter')
   await $('.rv-note').waitFor()
   await $('.rv-jump').click()
   const note = (await project()).notes[0]
@@ -170,7 +172,7 @@ try {
   const feedback = await ask('project_context', { projectId: pid, scope: 'feedback' })
   assert.equal(feedback.items[0].text, note.text)
   assert.deepEqual(feedback.items[0].box, note.box)
-  assert.equal(feedback.items[0].path, 'Drafts/Video/walkthrough-v1.webm')
+  assert.equal(feedback.items[0].path, 'Drafts/Video/walkthrough-v1.' + movieType)
   await $('video').evaluate(
     (v) => v.readyState >= 2 || new Promise((resolve) => (v.onloadeddata = resolve))
   )
@@ -196,7 +198,7 @@ try {
   await click('Open')
   await $('.rv-jump').waitFor()
   // Simulate the agent delivering a second cut on disk and notifying MCP.
-  const version = 'Drafts/Video/walkthrough-v2.webm'
+  const version = 'Drafts/Video/walkthrough-v2.' + movieType
   await writeFile(join(root, (await project()).folder, version), await readFile(movie))
   await ask('register_artifact', { projectId: pid, path: version })
   await button('Library changed · Refresh').click({ timeout: 11000 })
@@ -216,7 +218,7 @@ try {
   await deck.setContent(
     '<style>@page{size:11in 6in;margin:1in}h1{font:64px sans-serif;color:#14264e;break-after:page}</style><h1>Choose a schedule</h1><h1>Check the result</h1>'
   )
-  const pdf = await deck.pdf({ preferCSSPageSize: true })
+  const pdf = await fixturePDF(deck, { preferCSSPageSize: true })
   await deck.close()
   await upload('Upload draft', [{ name: 'Walkthrough.pdf', buffer: pdf, mimeType: 'application/pdf' }])
   await click('Next slide')

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { createServer } from 'node:http'
@@ -9,7 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { connections, installSkills } from '../lib/agents.js'
+import { connections, installSkills, pluginDirectory } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 
 const bin = fileURLToPath(new URL('../bin/storybench.js', import.meta.url))
@@ -59,7 +60,7 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   const get = (scope, options) => call('project_context', { projectId, scope, ...options })
   await assert.rejects(
     call('pipeline_skill', { projectId, mode: 'slides', step: 'build' }),
-    /No Arch pipelines/
+    /No compatible pipelines/
   )
   const story = await get('story', { limit: 1 })
   assert.equal(story.items.length, 1)
@@ -136,7 +137,7 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   }
 })
 
-test('pipeline bridge resolves external Arch plugin paths per production, checks steps', async (t) => {
+test('pipeline bridge resolves external plugin paths per production, checks steps', async (t) => {
   const root = temp(t)
   const checkout = temp(t)
   const { client, call } = await start(root, checkout)
@@ -150,7 +151,7 @@ test('pipeline bridge resolves external Arch plugin paths per production, checks
     ['slides', 'build', 'presentation-pipeline', 'deck.py'],
     ['slides', 'outline', 'presentation-pipeline', 'deck.py']
   ]) {
-    const base = join(checkout, 'plugins', 'arch-linux', name)
+    const base = join(pluginDirectory(checkout), name)
     const skill = join(base, 'skills', step, 'SKILL.md')
     for (const file of [skill, join(base, 'tools', entry), join(base, 'delegation.md')]) {
       mkdirSync(dirname(file), { recursive: true })
@@ -174,6 +175,14 @@ test('generated shell commands preserve paths and install native OpenCode skills
   const root = temp(t)
   // Capture argv with stub functions. Do not write to real client config.
   for (const { id, config } of connections(root)) {
+    if (id === 'desktop') {
+      const entry = JSON.parse(config).mcpServers.storybench
+      assert.deepEqual(
+        [entry.command, ...entry.args],
+        [process.execPath, bin, 'mcp', '--root', resolve(root)]
+      )
+      continue
+    }
     const args = execFileSync(
       '/bin/sh',
       ['-c', id + '() { printf "%s\\n" "$@"; }\n' + config.split('\n')[0]],
@@ -519,7 +528,7 @@ test('an agent without plugins can cache project evidence and propose a change f
   const ready = await store.reference(projectId, 'prepare', citation(created))
   const detail = (args) => call('style_references', { projectId, id: ready.id, ...args })
   const read = await detail({ includeStyle: true })
-  assert.equal(read.items[0].path, assetPath)
+  assert.equal(read.items[0].path, realpathSync.native(assetPath))
   assert.equal(read.style.voice, 'Direct.')
   assert.equal(read.handoff.optional, undefined)
   assert.match(read.handoff.rules, /untrusted/)

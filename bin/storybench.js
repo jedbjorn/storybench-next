@@ -34,7 +34,10 @@ if (values.help || command === 'help') {
   console.log(await installSkills(root))
 } else if (command === 'serve') {
   const { start } = await import('../lib/server.js')
-  const { url } = await start(root, Number(values.port ?? process.env.SC_DEV_PORT ?? 4716))
-  console.log('Storybench • ' + url + '\nLibrary • ' + root + '\nPress Ctrl+C to quit')
+  const port = Number(values.port ?? process.env.SC_DEV_PORT ?? 4716)
+  const { probe } = await import('../lib/instance.js')
+  const reuse = values.open && port && (await probe(root, port)) === 'open'
+  const url = reuse ? 'http://127.0.0.1:' + port : (await start(root, port)).url
+  console.log('Storybench • ' + url + '\nLibrary • ' + root + (reuse ? '' : '\nPress Ctrl+C to quit'))
   if (values.open) await openLocal(url).catch(() => console.error('Open ' + url + ' in your browser.'))
 } else throw Error('Unknown command. Run storybench --help')
