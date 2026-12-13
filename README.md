@@ -1,15 +1,15 @@
 # Storybench 2.0
 
-A private macOS and Arch Linux alpha for planning, reviewing and delivering videos and presentations with your own coding agent. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
+Storybench is a desktop workspace for planning, reviewing and delivering videos and presentations with your own coding agent. The public alpha supports macOS and Arch Linux. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
 
 ![Video review with a rectangle on a specific control and a time range](docs/review.png)
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account with access to this private repository. On macOS have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
+You need Git and a regular desktop account. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
 
 ```sh
-gh repo clone jedbjorn/storybench-next
+git clone https://github.com/jedbjorn/storybench-next.git
 cd storybench-next
 ./install.sh --deps --plugins
 ```
@@ -19,6 +19,10 @@ This installs dependencies with Homebrew or pacman, connects the local video and
 Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. The original Storybench application and data are independent. There is no automatic migration.
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
+
+## Share feedback
+
+[Report a bug or suggest an improvement](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md). A short description of what you tried and what got in the way is enough. Issues are public. Use the sample production to reproduce a problem if your own project contains confidential material.
 
 ## Talk to your agent beside the draft
 

@@ -1,13 +1,13 @@
 # Desktop installation
 
-Storybench Next is a private source install for macOS and Arch Linux. The desktop launcher runs a local server and opens your default browser. Drafts stay on disk. Agents start their own stdio processes, so you can quit the desktop app and leave a handoff running.
+Install Storybench Next from source on macOS or Arch Linux. The desktop launcher runs a local server and opens your default browser. Drafts stay on disk. Agents start their own stdio processes, so you can quit the desktop app and leave a handoff running.
 
 ## First install
 
-Use a regular desktop account with access to the private repository. You need Git, authenticated GitHub CLI for the clone below, and network access to the package registries. On macOS, install Homebrew first if using `--deps`. Have a Chromium-family browser available for marked slide captures and presentation tooling. The Mac app looks for Chrome, Chromium, Brave or Edge under Applications and ~/Applications. Set `CHROMIUM` to an absolute executable when launching from Terminal to override detection.
+Use a regular desktop account. You need Git and network access to GitHub and the package registries. You can clone the public repository without signing in. On macOS, install Homebrew first if using `--deps`. Have a Chromium-family browser available for marked slide captures and presentation tooling. The Mac app looks for Chrome, Chromium, Brave or Edge under Applications and ~/Applications. Set `CHROMIUM` to an absolute executable when launching from Terminal to override detection.
 
 ```sh
-gh repo clone jedbjorn/storybench-next
+git clone https://github.com/jedbjorn/storybench-next.git
 cd storybench-next
 ./install.sh --deps --plugins
 ```
@@ -68,7 +68,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## Release roadmap
 
-The private alpha uses manual updates. There is no background update check yet.
+The alpha uses manual updates. There is no background update check yet.
 
 1. Publish versioned, signed artifacts and a signed manifest with version, platform, architecture, digest and release notes. Keep private builds behind authenticated access. Check from the app without transmitting library data.
 2. Show availability in the workspace and tray, offer **Update now** and **Later**, and let users check manually. Verify signatures and digests before activating the staged build. Defer restarts during writes and exports, preserve libraries and agent paths, and roll back if startup fails.
