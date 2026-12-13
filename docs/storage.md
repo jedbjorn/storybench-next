@@ -97,3 +97,38 @@ the project can actually be rebuilt.
 No nested directory, transcript, JSON, edit script or release output qualifies
 for this registration. Plugin cleanup tools operate separately and cannot see
 Storybench pins. Avoid running them on a managed workspace.
+
+## Style evidence and proposals
+
+Workspace-level uploads live in the visible **Style references** folder. New
+productions reserve this name and uploads never overwrite existing files.
+A production reference can point to an existing project file. A new upload
+becomes an ordinary file under **Assets**. Removing a reference removes its
+association and cached findings, leaving its file in place. Files without
+an association in the global reference folder can be managed directly from
+your file manager. **Storage** includes these visible, unlinked files in the
+global reference total and reports their size separately.
+
+Workspace references and pending proposals live with your settings. Project
+references and proposals live in the production manifest. Back up these files
+along with your originals. Reference addresses and notes are stored as plain
+text. Avoid signed links, tokens and sensitive material. Storybench accepts
+HTTP and HTTPS links without embedded login credentials. It does not retrieve
+them. Only ask an agent to inspect material you can share with that provider.
+Preparing a reference for analysis does not grant rights to reuse its contents.
+
+Preparing or editing a reference resets its analysis. A changed or missing
+local file also invalidates cached findings. Restoring it to the same location
+allows a new analysis. Use Prepare again if a linked site changes. Findings
+are limited to 4,000 characters per reference.
+
+A proposal cites analyzed reference versions in its own scope. Draft specimens
+may come from any production for a workspace proposal or the same production
+for a project proposal. Changing the cited evidence, specimen files or the
+underlying style can make the proposal stale. Dismiss it or request a new
+proposal. Approval merges proposed fields and preserves existing privacy
+instructions. It never silently reapplies changes after a later edit.
+
+A project reference protects its local file from cleanup. A pending proposal
+protects its specimens until approval, dismissal or replacement. Pin any draft
+you want to keep after these protections end.
