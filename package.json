@@ -1,6 +1,6 @@
 {
   "name": "storybench-next",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0-alpha.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,18 +12,18 @@
   "scripts": {
     "start": "node bin/storybench.js",
     "test": "node --test test/*.test.js",
-    "test:browser": "node test/browser.js && node test/references.browser.js"
+    "test:browser": "node test/browser.js && node test/references.browser.js && node test/deck.browser.js && node test/clip.browser.js && node test/sample.browser.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/manrope": "^5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "lucide": "^1.91.0",
+    "playwright-core": "^1.66.0",
     "yazl": "^3.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.0",
     "prettier": "^3.10.2"
   }
 }

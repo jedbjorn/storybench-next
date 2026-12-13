@@ -58,7 +58,7 @@ release=$(mktemp -d "$base/release-$version.XXXXXXXX")
 trap 'rm -rf -- "$release"' EXIT
 (
   cd "$src"
-  cp -R bin lib web plugins package.json package-lock.json "$release/"
+  cp -R bin lib web plugins examples package.json package-lock.json "$release/"
   mkdir "$release/scripts" "$release/docs"
   cp scripts/install-arch.sh "$release/scripts/"
   cp docs/agents.md "$release/docs/"

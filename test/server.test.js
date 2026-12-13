@@ -245,3 +245,68 @@ test('Decisions follow proposal versions even if an agent and the browser overla
   assert.equal((await post('decision', { proposalId: proposal.id, action: 'dismiss' })).status, 200)
   assert.equal((await changes()).proposalId, undefined)
 })
+
+test('Sample deck playback has its own origin, exact runtime and only the draft resources', async (t) => {
+  const { root, get, post, url } = await localServer(t)
+  const p = await (await post('sample', {})).json()
+  assert.equal(p.beats.length, 3)
+  assert.ok(p.beats.every((b) => b.speakerNotes && b.visualIdea))
+  const f = p.files.find((f) => f.name === 'index.html')
+  assert.equal(f.mode, 'slides')
+  const dir = root + '/' + p.folder + '/' + f.path.slice(0, -10)
+  const endpoint = '/api/deck/' + p.id + '/' + f.id
+  const view = await (await get(endpoint)).json()
+  const origin = new URL(view.url).origin
+  assert.notEqual(origin, url)
+  const deck = await fetch(view.url)
+  assert.equal(deck.status, 200)
+  assert.ok(deck.headers.get('content-security-policy').includes("script-src 'self';"))
+  assert.match(await deck.text(), /storybench-bridge.js/)
+  assert.equal((await fetch(origin + '/api/state')).status, 404)
+  assert.equal((await fetch(new URL('presenter.html', view.url))).status, 200)
+  assert.equal((await fetch(new URL('README.txt', view.url))).status, 404)
+  assert.equal((await fetch(new URL('deck.css', view.url), { method: 'POST' })).status, 404)
+  const asset = new URL('deck.css', view.url)
+  assert.equal((await fetch(asset)).status, 200)
+  await fs.unlink(dir + 'deck.css')
+  await fs.symlink(root + '/' + p.folder + '/.storybench.json', dir + 'deck.css')
+  assert.equal((await fetch(asset)).status, 404)
+  const raw = await get('/media/' + p.id + '/' + f.id)
+  assert.equal(raw.headers.get('content-type'), 'application/octet-stream')
+  await fs.writeFile(dir + 'deck.js', '// modified engine')
+  assert.equal((await get(endpoint)).status, 400)
+  const prior = await (await fetch(new URL('deck.js', view.url))).text()
+  assert.match(prior, /window.Deck/)
+})
+
+test('Deck membership, stage metadata and dependency freshness survive ordinary project updates', async (t) => {
+  const { post, get, root, store } = await localServer(t)
+  const p = await (await post('sample', {})).json()
+  const f = p.files.find((f) => f.name === 'index.html')
+  const note = {
+    slide: 2,
+    slideKey: 'route',
+    stage: 2,
+    stageLabel: 'Fern Pass',
+    fileId: f.id,
+    text: 'Hold a moment longer.'
+  }
+  for (const patch of [{ stage: 0 }, { stage: 2.5 }, { slide: undefined }, { slideKey: '' }]) {
+    await assert.rejects(store.update(p.id, { notes: [{ ...note, ...patch }] }))
+  }
+  const saved = await store.update(p.id, { notes: [note] })
+  const link = '/api/zip/' + p.id + '?deck=' + f.id + '&revision=' + saved.revision
+  const first = await get(link)
+  assert.equal(first.status, 200)
+  const zip = Buffer.from(await first.arrayBuffer())
+  assert.ok(zip.includes('presenter.html'))
+  assert.ok(!zip.includes('deck.json'))
+  const css = p.files.find((x) => x.name === 'deck.css')
+  await fs.appendFile(root + '/' + p.folder + '/' + css.path, '\n/* layout changed */')
+  const after = await store.get(p.id)
+  assert.ok(after.files.find((r) => r.id === f.id).changedAt)
+  assert.equal(after.notes[0].stage, 2)
+  assert.equal((await get(link)).status, 409)
+  const second = await store.createSample()
+  assert.notEqual(second.folder, p.folder)
+})
