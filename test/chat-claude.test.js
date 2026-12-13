@@ -154,6 +154,9 @@ test('Claude streams once, leaves delegated work out of the transcript and resum
     'manual',
     '--permission-prompt-tool',
     'stdio',
+    '--disallowedTools',
+    'AskUserQuestion',
+    'Skill(question)',
     '--model',
     'sonnet',
     '--effort',
@@ -207,6 +210,66 @@ test('Claude authorizes exactly the reviewed input once and refuses unsupported 
     ['session', 'sid'],
     ['text', 'finished']
   ])
+})
+
+test('Claude rejects interactive questions without waiting for an approval', async (t) => {
+  const { run, wire } = await fixture(
+    t,
+    `
+    if(frame.type==='user') send({type:'control_request',request_id:'question',request:{
+      subtype:'can_use_tool',tool_name:'AskUserQuestion',input:{questions:[]}}})
+    else if(frame.response.request_id==='question')send({type:'control_request',request_id:'skill',request:{
+      subtype:'can_use_tool',tool_name:'Skill',input:{skill:'question'}}})
+    else done('What should the title be?')
+  `
+  )
+  let asks = 0
+  await run({
+    approve: async () => {
+      asks++
+      return true
+    }
+  })
+  assert.equal(asks, 0)
+  const replies = (await wire()).slice(2)
+  assert.equal(replies.length, 2)
+  for (const frame of replies) {
+    assert.equal(frame.response.response.behavior, 'deny')
+    assert.match(frame.response.response.message, /plain text.*finish this turn/)
+  }
+})
+
+test('Claude sends multi-select answers in order and cancels skipped questionnaires', async (t) => {
+  const { run, wire } = await fixture(
+    t,
+    `
+    const request={subtype:'can_use_tool',tool_name:'AskUserQuestion',input:{questions:[
+      {header:'Output',question:'Which formats?',options:[{label:'Slides'},{label:'Video'}],multiSelect:true},
+      {header:'Heading',question:'What title?',options:[]}
+    ]}}
+    if(frame.type==='user')send({type:'control_request',request_id:'first',request})
+    else if(frame.response.request_id==='first')send({type:'control_request',request_id:'skip',request})
+    else done()
+  `
+  )
+  const values = [['Slides', 'Video'], ['A small title'], null]
+  const prompts = []
+  await run({
+    ask: async (q) => {
+      prompts.push(q)
+      return values.shift()
+    }
+  })
+  assert.deepEqual(
+    prompts.map((q) => q.multiple),
+    [true, false, true]
+  )
+  const [first, skip] = (await wire()).slice(2)
+  assert.deepEqual(first.response.response.updatedInput.answers, {
+    'Which formats?': 'Slides, Video',
+    'What title?': 'A small title'
+  })
+  assert.equal(skip.response.response.behavior, 'deny')
 })
 
 test('Claude fails closed with no reviewer and discards late answers to cancelled requests', async (t) => {
@@ -292,6 +355,9 @@ test(
       approvals = [],
       deltas = []
     const turns = []
+    const tools = []
+    const prompts = []
+    let response
     let count = 0
     const server = createServer(async (req, res) => {
       let body = ''
@@ -300,10 +366,17 @@ test(
       const data = JSON.parse(body)
       if (!data.stream) return res.writeHead(404).end()
       count++
+      tools.push(data.tools?.map((tool) => tool.name) ?? [])
       turns.push([data.model, data.output_config?.effort])
-      const write = count <= 4 && count % 2 === 1
-      const block = write
-        ? { type: 'tool_use', id: 'toolu_' + count, name: 'Write', input: {} }
+      if (count === 6) response = JSON.stringify(data.messages)
+      const useTool = count <= 5 && count % 2 === 1
+      const block = useTool
+        ? {
+            type: 'tool_use',
+            id: 'toolu_' + count,
+            name: count === 5 ? 'AskUserQuestion' : 'Write',
+            input: {}
+          }
         : { type: 'text', text: '' }
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const send = (type, event) =>
@@ -321,21 +394,37 @@ test(
         }
       })
       send('content_block_start', { index: 0, content_block: block })
-      const parts = write
+      const parts = useTool
         ? [
             {
               type: 'input_json_delta',
-              partial_json: JSON.stringify({
-                file_path: count === 1 ? approved : denied,
-                content: 'checked'
-              })
+              partial_json: JSON.stringify(
+                count === 5
+                  ? {
+                      questions: [
+                        {
+                          header: 'Tempo',
+                          question: 'Which pace?',
+                          multiSelect: false,
+                          options: [
+                            { label: 'Quick', description: 'Fast cuts' },
+                            { label: 'Slow', description: 'Long takes' }
+                          ]
+                        }
+                      ]
+                    }
+                  : {
+                      file_path: count === 1 ? approved : denied,
+                      content: 'checked'
+                    }
+              )
             }
           ]
         : ['one', ' two'].map((text) => ({ type: 'text_delta', text }))
       for (const delta of parts) send('content_block_delta', { index: 0, delta })
       send('content_block_stop', { index: 0 })
       send('message_delta', {
-        delta: { stop_reason: write ? 'tool_use' : 'end_turn', stop_sequence: null },
+        delta: { stop_reason: useTool ? 'tool_use' : 'end_turn', stop_sequence: null },
         usage: { output_tokens: 12 }
       })
       send('message_stop', {})
@@ -370,6 +459,10 @@ test(
         env,
         onSession: (id) => sessionIds.push(id),
         onText: (delta) => deltas.push(delta),
+        ask: async (q) => {
+          prompts.push(q)
+          return ['At walking speed']
+        },
         approve: async (request) => {
           const { file_path, content } = JSON.parse(request.detail)
           approvals.push(file_path)
@@ -390,6 +483,8 @@ test(
     assert.ok(models.some((m) => m.id === 'sonnet' && m.efforts.includes('high')))
     assert.ok(models.some((m) => m.id === 'opus' && m.efforts.includes('low')))
     await run(undefined, 'opus', 'low')
+    assert(tools[0].includes('Write'))
+    assert(tools[0].includes('AskUserQuestion'))
     assert.equal(await readFile(approved, 'utf8'), 'checked')
     assert.ok(sessionIds[0])
     await run(sessionIds[0], 'sonnet', 'high')
@@ -399,12 +494,14 @@ test(
     assert.equal(turns[0][1], 'low')
     assert.match(turns[2][0], /sonnet/)
     assert.equal(turns[2][1], 'high')
-    assert.deepEqual(turns[4], turns[5])
+    assert.deepEqual(turns[4], turns[6])
+    assert.equal(prompts[0]?.prompt, 'Which pace?')
+    assert.match(response, /At walking speed/)
     assert.deepEqual(sessionIds, Array(4).fill(sessionIds[0]))
     assert.deepEqual(approvals, [approved, denied])
     await assert.rejects(readFile(denied), { code: 'ENOENT' })
     assert.equal(deltas.join(''), 'one two'.repeat(4))
-    assert.equal(count, 6)
+    assert.equal(count, 7)
     for (const log of ['new', 'resume']) {
       const starts = (await readFile(join(cwd, log), 'utf8')).trim().split('\n')
       for (const dir of starts) assert.equal(dir, cwd)

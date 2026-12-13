@@ -27,7 +27,9 @@ or edits to a plugin profile. A local reader works even without the plugins.
 Call pipeline_skill with the project ID, mode slides, and only the step you need
 (setup, brand, outline, footage, build, export). Follow the returned skill file and
 handoff guidance. Resolve CLAUDE_SKILL_DIR as the directory of the returned file.
-Use the equivalent OpenCode subagent only when authorized by the user and profile.
+Use Storybench delegation_plan when available. Follow the creator’s settings
+through delegate_task and collect agent_status. Use native workers only when authorized
+and no Storybench policy applies.
 Keep design decisions distinct from bulk build and check loops. Respect privacy
 settings. Register review images or the draft deck and the requested exports.
 Leave approvals and delivery to the creator.

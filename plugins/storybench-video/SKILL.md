@@ -26,8 +26,9 @@ or edits to a plugin profile. A local reader works even without the plugins.
 
 Call pipeline_skill with the project ID, mode video, and only the step you need
 (setup, draft, redact, clips, headshot, thumbnails, publish). Follow the returned
-skill file and handoff guidance. Use OpenCode subagents if authorized by the user
-and profile. Keep the main session for editorial decisions and short reports.
+skill file and handoff guidance. Use Storybench delegation_plan when available. Follow the creator’s settings
+through delegate_task and collect agent_status. Use native workers only when authorized
+and no Storybench policy applies. Keep the main session for editorial decisions and short reports.
 Confirm the intended channels and outputs. A corporate walkthrough may need no
 hook, Short or thumbnail. Preserve the creator's privacy choices and source files.
 Register each new draft for review. Leave approvals and publication to the creator.

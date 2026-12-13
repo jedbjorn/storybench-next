@@ -145,3 +145,69 @@ test('approvals are single-use, cancel clears pending requests, chat never accep
   })
   assert.equal(response.status, 403)
 })
+
+test('queued follow-ups persist across restarts without running on startup, and belong to one chat', async (t) => {
+  const calls = []
+  const { chat, store, options, p, other, input, call } = await setup(t, async (x) => {
+    calls.push(x.prompt)
+    if (calls.length === 1) return delay(60000, null, { signal: x.signal })
+    x.onText('Completed')
+  })
+  const start = await call(input)
+  const id = start.current
+  const queue = { action: 'queue', id, text: 'Next', surface: input.surface }
+  await assert.rejects(chat.action(other.id, queue), /not found/)
+  for (let i = 0; i < 12; i++) await call({ ...queue, text: 'Next ' + i })
+  await assert.rejects(call(queue), /full/)
+  await call({ action: 'stop', turn: start.live.id })
+  await delay(15)
+  chat.close()
+  const restarted = chatService(store, options)
+  t.after(() => restarted.close())
+  const act = (data) => restarted.action(p.id, data)
+  const after = await act({ action: 'read' })
+  assert.equal(after.queue.length, 12)
+  assert.equal(calls.length, 1)
+  await act({ action: 'dequeue', id, queueId: after.queue[0].id })
+  await act({ action: 'resume-queue', id })
+  for (let tries = 0; tries < 50 && (await act({ action: 'read' })).live; tries++) await delay(10)
+  const final = await act({ action: 'read' })
+  assert.equal(final.queue.length, 0)
+  assert.equal(final.turns.length, 12)
+  assert.deepEqual(
+    calls.slice(1).map((s) => s.split('\n').at(-1)),
+    Array.from({ length: 11 }, (_, i) => 'Next ' + (i + 1))
+  )
+})
+
+test('questions expire without approval and accept one reply only from the active turn', async (t) => {
+  const { ask } = await import('../lib/questions.js')
+  const run = { controller: new AbortController(), pending: [], version: 0, questions: [] }
+  assert.equal(await ask(run, { prompt: 'Timed prompt' }, undefined, '', 10), null)
+  assert.equal(run.pending.length, 0)
+  const { call, input } = await setup(t, async (x) => {
+    const a = await x.ask({
+      prompt: 'Which one?',
+      choices: [{ label: 'A' }, { label: 'B' }],
+      custom: false
+    })
+    x.onText(a?.join() || 'Nothing')
+  })
+  const start = await call(input)
+  const answer = {
+    action: 'answer',
+    turn: start.live.id,
+    request: start.live.question.id,
+    answers: ['A']
+  }
+  assert.equal(start.live.approval, undefined)
+  await assert.rejects(call({ ...answer, action: 'approve', allow: true }), /expired/)
+  await assert.rejects(call({ ...answer, turn: 'stale' }), /expired/)
+  await assert.rejects(call({ ...answer, answers: ['A', 'B'] }), /shorter/)
+  await assert.rejects(call({ ...answer, answers: ['C'] }), /listed/)
+  await call(answer)
+  await assert.rejects(call(answer), /expired/)
+  const read = await call({ action: 'read' })
+  assert.equal(read.turns[0].reply, 'A')
+  assert.deepEqual(read.turns[0].questions[0].answers, ['A'])
+})

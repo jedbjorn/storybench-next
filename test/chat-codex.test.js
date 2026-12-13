@@ -31,10 +31,11 @@ function workspace(t) {
 
 const native = process.env.STORYBENCH_TEST_CODEX
 test(
-  'real Codex uses a loopback provider, refreshes MCP and changes model and effort within one thread',
+  'real Codex uses MCP, switches model and effort, honors sandbox changes and asks a native question',
   { skip: native ? false : 'Set STORYBENCH_TEST_CODEX to a Codex executable' },
   async (t) => {
     const options = workspace(t)
+    options.signal = AbortSignal.timeout(90000)
     const requests = []
     const server = createServer(async (req, res) => {
       if (!req.url.endsWith('/responses')) {
@@ -58,6 +59,69 @@ test(
       const event = (payload) =>
         res.write('event: ' + payload.type + '\ndata: ' + JSON.stringify(payload) + '\n\n')
       event({ type: 'response.created', response: { id, status: 'in_progress' } })
+      if (turn === 12) {
+        const invocation = {
+          type: 'function_call',
+          name: 'request_user_input',
+          id: 'question',
+          call_id: 'ask',
+          status: 'completed',
+          arguments: JSON.stringify({
+            questions: [
+              {
+                id: 'pacing',
+                header: 'Pacing',
+                question: 'Which pace?',
+                options: [
+                  { label: 'Short', description: 'Go quickly' },
+                  { label: 'Long', description: 'Take time' }
+                ]
+              }
+            ]
+          })
+        }
+        event({ type: 'response.output_item.done', output_index: 0, item: invocation })
+        event({
+          type: 'response.completed',
+          response: { id, status: 'completed', output: [invocation] }
+        })
+        res.end()
+        return
+      }
+      if (turn === 8 || turn === 10) {
+        const patch =
+          '*** Begin Patch\n*** Add File: ' +
+          (turn === 8 ? 'review.txt' : 'restricted.txt') +
+          '\n+Reviewed\n*** End Patch'
+        const tools = requests.at(-1).tools || []
+        const fn = tools.some((t) => t.name === 'functions')
+        const invocation = {
+          type: 'custom_tool_call',
+          id: 'patch' + turn,
+          call_id: 'edit' + turn,
+          status: 'completed',
+          ...(fn
+            ? {
+                namespace: 'functions',
+                name: 'exec',
+                input: 'text(await tools.apply_patch(' + JSON.stringify(patch) + '))'
+              }
+            : tools.some((t) => t.name === 'apply_patch' && t.type === 'function')
+              ? {
+                  type: 'function_call',
+                  name: 'apply_patch',
+                  arguments: JSON.stringify({ input: patch })
+                }
+              : { name: 'apply_patch', input: patch })
+        }
+        event({ type: 'response.output_item.done', output_index: 0, item: invocation })
+        event({
+          type: 'response.completed',
+          response: { id, status: 'completed', output: [invocation] }
+        })
+        res.end()
+        return
+      }
       if (turn === 1 || turn === 3) {
         const ns = requests[0].tools.find(
           (tool) => tool.type === 'namespace' && tool.name === 'mcp__storybench'
@@ -116,6 +180,8 @@ model = "local-test"
 model_reasoning_effort = "medium"
 model_provider = "local_test"
 check_for_update_on_startup = false
+[features]
+default_mode_request_user_input=true
 [mcp_servers.storybench]
 command = "unavailable-prior-registration"
 args = ["--old-library"]
@@ -133,10 +199,15 @@ stream_max_retries = 0
     assert.equal(configured.defaultEffort, 'medium')
     const ids = []
     let output = ''
+    const asked = []
     const run = (sessionId, model, effort) =>
       runCodex({
         ...options,
         executable: native,
+        ask: async (question) => {
+          asked.push(question)
+          return ['Long']
+        },
         sessionId,
         model,
         effort,
@@ -170,6 +241,26 @@ stream_max_retries = 0
         ['local-test', 'medium']
       ]
     )
+    await run(ids[0], first.id)
+    const toolResult = () =>
+      JSON.stringify(
+        requests
+          .at(-1)
+          .input.findLast((i) => ['custom_tool_call_output', 'function_call_output'].includes(i.type))
+      )
+    assert.equal(readFileSync(join(options.cwd, 'review.txt'), 'utf8').trim(), 'Reviewed', toolResult())
+    const file = join(options.env.CODEX_HOME, 'config.toml')
+    writeFileSync(file, 'sandbox_mode = "read-only"\n' + readFileSync(file, 'utf8'))
+    await run(ids[0], first.id)
+    assert.throws(
+      () => readFileSync(join(options.cwd, 'restricted.txt')),
+      { code: 'ENOENT' },
+      toolResult()
+    )
+    assert.match(toolResult(), /reject|denied|declin|read.only/i)
+    await run(ids[0], first.id)
+    assert.equal(asked[0]?.prompt, 'Which pace?')
+    assert.match(toolResult(), /Long/)
     assert.equal(new Set(ids).size, 1)
     assert.match(
       readFileSync(join(options.env.CODEX_HOME, 'config.toml'), 'utf8'),
@@ -208,9 +299,15 @@ createInterface({input:process.stdin}).on('line',line=>{
      return reply({config:{
        model:scenario==='alias'?'custom-alias[1m]':null,
        model_provider:'account',
+       sandbox_mode:scenario==='strict'?'read-only':null,
+       projects:scenario==='untrusted'?{[process.cwd()]:{trust_level:'untrusted'}}:null,
+       default_permissions:scenario==='profile'?'limited':null,
        model_reasoning_effort:scenario==='alias'?'high':null,
        mcp_servers:{example:{env:{PRIVATE:'secret-value'}}}
      }})
+   case 'configRequirements/read':
+     if(scenario==='legacy')return send({id:m.id,error:{code:-32601,message:'unsupported'}})
+     return reply({requirements:scenario==='managed'?{allowedSandboxModes:['read-only']}:null})
    case 'model/list': {
      if(m.params.cursor) return reply({data:[{id:'other'}],nextCursor:scenario==='repeat'?'more':null})
      return reply({data:[
@@ -245,7 +342,14 @@ createInterface({input:process.stdin}).on('line',line=>{
      note('mcpServer/elicitation/request',{mode:'url',url:'https://example.org'},'f')
      note('mcpServer/elicitation/request',{mode:'form',serverName:'storybench',message:'Save this proof?',requestedSchema:{type:'object',properties:{}}},'g')
      note('item/fileChange/requestApproval',{itemId:'edit',grantRoot:'/anywhere'},'h')
-     note('item/tool/requestUserInput',{questions:[]},'i')
+     note('item/tool/requestUserInput',{questions:[
+       {id:'one',header:'Options',question:'Pick one',options:[{label:'yes',description:'Proceed'},{label:'no'}]},
+       {id:'two',question:'Any comments?',options:null},
+       {id:'three',question:'Next step?'},
+       {id:'secret',isSecret:true,question:'Enter password'},
+       {id:'oversize',question:'x'.repeat(8001)}
+     ]},'i')
+     note('item/tool/call',{tool:'question'},'j')
      note('unknown/request',{},'last')
      return
    }
@@ -351,27 +455,35 @@ test('Codex streams only the current thread and turn, preserves settings and ask
   assert(argv[3].includes(JSON.stringify(options.cwd)))
   assert(argv[3].includes(JSON.stringify(options.mcp.env.STORYBENCH_PLUGINS)))
   assert.deepEqual(
-    messages.slice(0, 4).map((m) => m.method),
-    ['initialize', 'initialized', 'thread/start', 'turn/start']
+    messages.slice(0, 6).map((m) => m.method),
+    ['initialize', 'initialized', 'config/read', 'configRequirements/read', 'thread/start', 'turn/start']
   )
-  assert.deepEqual(messages[2].params, { cwd: options.cwd, model: 'chosen-model' })
-  assert.equal(messages[3].params.input[0].text, options.prompt)
-  assert.equal(messages[3].params.effort, 'persistent')
+  assert.deepEqual(messages[4].params, {
+    cwd: options.cwd,
+    model: 'chosen-model',
+    sandbox: 'workspace-write'
+  })
+  assert.equal(messages[5].params.input[0].text, options.prompt)
+  assert.equal(messages[5].params.effort, 'persistent')
   const answer = (id) => messages.find((m) => m.id === id).result
   assert.deepEqual(answer('a'), { decision: 'accept' })
   for (const id of ['b', 'c', 'd', 'h']) assert.deepEqual(answer(id), { decision: 'decline' })
   assert.deepEqual(answer('e'), { permissions: {}, scope: 'turn' })
   assert.equal(answer('f').action, 'decline')
   assert.equal(answer('g').action, 'accept')
-  assert.deepEqual(answer('i'), { answers: {} })
+  assert.match(answer('i').answers.one.answers[0], /No user answer.*Question for you:.*end this turn/)
+  assert.equal(answer('j').success, false)
+  assert.match(answer('j').contentItems[0].text, /Question for you:/)
+  assert.match(answer('f')._meta.message, /Question for you:/)
   assert.equal(messages.at(-1).error.code, -32601)
 })
 test('Codex noninteractive mode denies approvals and refuses thread substitution', async (t) => {
   const options = fixture(t, 'default')
   await runCodex({ ...options, sessionId: 'thread' })
   const messages = options.log()
-  assert.equal(messages[3].method, 'thread/resume')
-  assert.equal(messages[3].params.threadId, 'thread')
+  const opening = messages.find((m) => m.method === 'thread/resume')
+  assert.equal(opening.params.threadId, 'thread')
+  assert.equal(opening.params.sandbox, 'workspace-write')
   for (const m of messages.filter((m) => m.result?.decision)) assert.equal(m.result.decision, 'decline')
   assert.equal(messages.find((m) => m.id === 'g').result.action, 'decline')
   await assert.rejects(runCodex({ ...fixture(t, 'default'), sessionId: 'another' }), /requested thread/)
@@ -402,4 +514,46 @@ test('Codex reports RPC errors, provider failures and premature exits', async (t
   await assert.rejects(runCodex({ ...fixture(t, 'missing'), executable: '/no/such/executable' }), {
     code: 'ENOENT'
   })
+})
+
+test('Codex respects explicit, untrusted, managed and named permissions and falls back on legacy hosts', async (t) => {
+  for (const name of ['strict', 'untrusted', 'managed', 'profile', 'legacy']) {
+    const options = fixture(t, name)
+    await runCodex(options)
+    const thread = options.log().find((m) => m.method === 'thread/start')
+    assert.deepEqual(thread.params, { cwd: options.cwd }, name)
+  }
+})
+
+test('Codex maps creator choices and typed answers serially and skips unsupported or secret requests', async (t) => {
+  const options = fixture(t, 'question')
+  const seen = []
+  let pending = false
+  await runCodex({
+    ...options,
+    ask: async (q) => {
+      assert(!pending)
+      pending = true
+      seen.push(q)
+      await new Promise((resolve) => setImmediate(resolve))
+      pending = false
+      return [['no'], ['Please show the revised draft.'], null][seen.length - 1]
+    }
+  })
+  assert.deepEqual(
+    seen.map((q) => q.prompt),
+    ['Pick one', 'Any comments?', 'Next step?']
+  )
+  assert.deepEqual(seen[0], {
+    title: 'Options',
+    prompt: 'Pick one',
+    choices: [{ label: 'yes', description: 'Proceed' }, { label: 'no' }],
+    multiple: false
+  })
+  const { answers } = options.log().find((m) => m.id === 'i').result
+  assert.deepEqual(answers.one.answers, ['no'])
+  assert.deepEqual(answers.two.answers, ['Please show the revised draft.'])
+  assert.match(answers.three.answers[0], /No user answer.*Question for you:/)
+  assert.match(answers.secret.answers[0], /Do not ask for secrets/)
+  assert.match(answers.oversize.answers[0], /No user answer.*ask_creator.*Question for you:/)
 })

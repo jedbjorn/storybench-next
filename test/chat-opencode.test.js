@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile, readFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { createServer } from 'node:http'
@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { openCodeModels, runOpenCode } from '../lib/chat-opencode.js'
 
 async function fixture(t) {
-  const home = await mkdtemp(join(tmpdir(), 'storybench-open code-'))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'storybench-open code-')))
   t.after(() => rm(home, { recursive: true, force: true }))
   const cwd = join(home, 'Example library', 'Demo')
   await mkdir(cwd, { recursive: true })
@@ -53,13 +53,45 @@ test(
       const request = JSON.parse(body)
       calls.push(request)
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      const tool = 'storybench_workspace_overview'
-      const ask = calls.length === 1
+      const tool =
+        calls.length === 1 ? 'storybench_workspace_overview' : calls.length === 3 ? 'question' : 'write'
+      const ask = calls.length <= 3 || calls.length === 6
+      const args =
+        calls.length === 1
+          ? {}
+          : calls.length === 3
+            ? {
+                questions: [
+                  {
+                    header: 'Format',
+                    question: 'Which exports?',
+                    multiple: true,
+                    options: [
+                      { label: 'Video', description: 'MP4' },
+                      { label: 'Slides', description: 'Offline' }
+                    ]
+                  },
+                  {
+                    header: 'Title',
+                    question: 'What is the title?',
+                    options: [{ label: 'Intro', description: 'Default' }]
+                  }
+                ]
+              }
+            : {
+                filePath: join(input.cwd, calls.length === 2 ? 'approved.txt' : 'denied.txt'),
+                content: 'checked'
+              }
       const content = ask
         ? [
             {
               tool_calls: [
-                { index: 0, id: 'call_1', type: 'function', function: { name: tool, arguments: '{}' } }
+                {
+                  index: 0,
+                  id: 'call_' + calls.length,
+                  type: 'function',
+                  function: { name: tool, arguments: JSON.stringify(args) }
+                }
               ]
             }
           ]
@@ -114,9 +146,24 @@ test(
       share: 'disabled',
       autoupdate: false,
       snapshot: false,
-      permission: { 'storybench_*': 'ask' }
+      permission: { 'storybench_*': 'ask', edit: 'ask' }
     }
     input.executable = process.env.STORYBENCH_TEST_OPENCODE
+    // Project permission rules still apply alongside the launch overrides.
+    const userConfig = JSON.stringify({
+      $schema: 'https://opencode.ai/config.json',
+      permission: { bash: 'deny' }
+    })
+    await writeFile(join(input.cwd, 'opencode.json'), userConfig)
+    input.approve = async (question) => {
+      output.asks.push(question)
+      return !question.detail.includes('denied.txt')
+    }
+    const prompts = []
+    input.ask = async (q) => {
+      prompts.push(q)
+      return q.multiple ? ['Video', 'Slides'] : ['Practical guide']
+    }
     Object.assign(input.env, {
       OPENCODE_DISABLE_MODELS_FETCH: '1',
       OPENCODE_DISABLE_DEFAULT_PLUGINS: '1',
@@ -132,7 +179,17 @@ test(
     await runOpenCode({ ...input, effort: 'quick' })
     assert.equal(calls[0].reasoning_effort, 'low')
     assert(calls[0].tools.some((t) => t.function.name === 'storybench_workspace_overview'))
+    assert(!calls[0].tools.some((t) => t.function.name === 'bash'))
+    assert(calls[0].tools.some((t) => t.function.name === 'question'))
+    assert.deepEqual(
+      prompts.map((q) => q.title),
+      ['Format', 'Title']
+    )
+    assert.match(JSON.stringify(calls[3].messages), /Practical guide/)
     assert.match(output.asks[0]?.title ?? '', /storybench_workspace_overview/)
+    assert.match(output.asks[1]?.detail ?? '', /approved.txt/)
+    assert.equal((await readFile(join(input.cwd, 'approved.txt'), 'utf8')).trim(), 'checked')
+    assert.equal(await readFile(join(input.cwd, 'opencode.json'), 'utf8'), userConfig)
     assert(
       calls[1].messages.some(
         (message) =>
@@ -151,6 +208,9 @@ test(
         .at(-1)
         .messages.some((m) => m.role === 'assistant' && JSON.stringify(m.content).includes('A reply'))
     )
+    await runOpenCode({ ...input, sessionId, prompt: 'Request an edit' })
+    assert.match(output.asks[2]?.detail ?? '', /denied.txt/)
+    await assert.rejects(readFile(join(input.cwd, 'denied.txt')), { code: 'ENOENT' })
     stall = true
     const controller = new AbortController()
     await assert.rejects(
@@ -261,6 +321,21 @@ async function fakeServer() {
         return send('session.error', {
           error: { name: 'ProviderAuthError', data: { message: 'confidential' } }
         })
+      if (env.TEST_QUESTIONS) {
+        const questions = [
+          {
+            question: 'Export?',
+            header: 'Media',
+            options: [{ label: 'Video', description: 'MP4' }],
+            custom: false
+          }
+        ]
+        const frame = { type: 'question.v2.asked', data: { sessionID, id: 'choose', questions } }
+        stream.write('data: ' + JSON.stringify(frame) + '\r\n\r\n')
+        send('question.asked', { id: 'invalid', questions: [{ ...questions[0], options: [] }] })
+        send('question.asked', { id: 'question', questions: [...questions, ...questions] })
+        return
+      }
       send('permission.asked', {
         permission: 'bash',
         id: 'one',
@@ -270,6 +345,9 @@ async function fakeServer() {
       send('permission.asked', { permission: 'bash', id: 'one', patterns: ['ls'] })
       send('permission.v2.asked', { action: 'write', id: 'two', resources: ['demo'] })
       send('permission.asked', { permission: 'edit', id: 'large', patterns: ['x'.repeat(24001)] })
+      send('permission.asked', { permission: 'question', id: 'questionTool', patterns: ['*'] })
+      send('permission.asked', { permission: 'skill', id: 'questionSkill', patterns: ['question'] })
+      send('question.v2.asked', { questions: [], id: 'second' })
       send('question.asked', { questions: [], id: 'question' })
       return
     }
@@ -308,7 +386,7 @@ test('OpenCode streams only visible assistant text and offers one-time decisions
     }
   })
   const config = JSON.parse(await read('config'))
-  assert.deepEqual(config.permission, { bash: 'ask' })
+  assert.deepEqual(config.permission, { bash: 'ask', question: 'deny' })
   assert.deepEqual(config.mcp.other, { enabled: false })
   assert.deepEqual(config.mcp.storybench, {
     type: 'local',
@@ -326,9 +404,40 @@ test('OpenCode streams only visible assistant text and offers one-time decisions
   assert.match(requests, /permission\/one\/reply {"reply":"once"}/)
   assert.match(requests, /api\/session\/ses_fixture\/permission\/two\/reply {"reply":"reject"}/)
   assert.match(requests, /permission\/large\/reply {"reply":"reject"}/)
+  assert.match(requests, /permission\/questionTool\/reply {"reply":"reject"}/)
+  assert.match(requests, /permission\/questionSkill\/reply {"reply":"reject"}/)
+  assert.match(requests, /api\/session\/ses_fixture\/question\/second\/reject/)
+  assert.match(requests, /question\/question\/reject/)
   assert.doesNotMatch(requests, /always/)
 })
 
+test('OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions', async (t) => {
+  const { input, read } = await fake(t)
+  input.env.TEST_QUESTIONS = '1'
+  const questions = []
+  await runOpenCode({
+    ...input,
+    ask: async (q) => {
+      questions.push(q)
+      return questions.length === 1 ? ['Video'] : null
+    }
+  })
+  assert.equal(questions.length, 2)
+  assert.deepEqual(questions[0], {
+    title: 'Media',
+    prompt: 'Export?',
+    choices: [{ label: 'Video', description: 'MP4' }],
+    multiple: false,
+    custom: false
+  })
+  const requests = await read('requests')
+  assert.match(
+    requests,
+    /api\/session\/ses_fixture\/question\/choose\/reply {"answers":\[\["Video"\]\]}/
+  )
+  assert.match(requests, /question\/invalid\/reject/)
+  assert.match(requests, /question\/question\/reject/)
+})
 test('OpenCode denies noninteractive requests and stops a turn awaiting approval', async (t) => {
   const { input, read } = await fake(t)
   await runOpenCode({ ...input, approve: undefined })
