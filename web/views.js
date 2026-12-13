@@ -109,8 +109,7 @@ export function preview(f, media) {
 export function stylePage(data, p) {
   const saved = p?.style ?? data.style,
     base = p ? effectiveStyle(data.style, { ...p, style: {} }) : {}
-  return `<form id="styles"><div class="bar">${p ? '<h2>Project style</h2>' : '<h1>Global style</h1>'}<button class="btn primary">Save style</button></div>
- <p>${p ? 'Leave a field empty to use its inherited value. Project preferences take priority.' : 'These preferences apply to every production in this library. Fill in only what you want to override.'} Privacy requirements always combine.</p>
+  return `<form id="styles"><div class="bar"><p>${p ? 'Clear an override to inherit it again.' : 'Set defaults for all productions in this library.'} Privacy requirements always combine.</p><button class="btn primary">Save style</button></div>
  <div class="style-fields">${Object.entries(fields)
    .map(
      ([k, v]) =>
@@ -119,16 +118,21 @@ export function stylePage(data, p) {
    .join('')}</div><footer><button class="btn primary">Save style</button></footer></form>`
 }
 export function storagePage(data, plan) {
-  const files = data.projects.flatMap((x) => x.files),
+  const files = [
+      ...data.projects.flatMap((x) => x.files),
+      { kind: 'reference', size: data.detached.bytes },
+      ...data.references.filter((r) => r.path).map((r) => ({ kind: 'reference', size: r.size || 0 }))
+    ],
     policy = data.policy
   const total = (rows) => size(rows.reduce((a, b) => a + b.size, 0))
   return `<h1>Storage</h1><p>${esc(data.root)} · ${size(data.disk.free)} free of ${size(data.disk.total)}</p><div class="columns storage"><div class="stack"><div class="panel"><h2>${total(files)} in this library</h2>
- <div class="usage">${Object.entries(kinds)
+ <div class="usage">${Object.entries({ ...kinds, reference: 'Global references' })
    .map(
      ([k, title]) =>
        '<div><span>' + title + '</span><b>' + total(files.filter((f) => f.kind === k)) + '</b></div>'
    )
-   .join('')}</div></div>
+   .join('')}</div>
+ ${data.detached.files ? `<p>Global references include ${size(data.detached.bytes)} in ${data.detached.files} unlinked file${data.detached.files === 1 ? '' : 's'}. Review them in the <b>Style references</b> folder. Automatic cleanup leaves them alone.</p><button class="btn" data-do="root">Open library</button>` : ''}</div>
  <div class="panel"><div class="bar"><h2>${size(plan.bytes)} reclaimable</h2><button class="btn" data-do="clean" ${plan.items.length ? '' : 'disabled'}>Review cleanup</button></div>
  ${plan.items.length ? '<div class="filelist">' + plan.items.map((x) => '<div>' + esc(x.path) + ' · ' + size(x.size) + '</div>').join('') + '</div>' : '<p>No files eligible for cleanup.</p>'}</div></div>
  <form id="policy" class="panel"><h3>Retention</h3><p>Applies to managed files only. Pinned files, beat attachments and drafts with open feedback stay protected.</p>

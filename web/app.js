@@ -1,3 +1,4 @@
+import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountReview } from './review.js'
@@ -12,6 +13,7 @@ let data,
   pid,
   focus,
   teardown,
+  referenceDrop,
   timer,
   plan,
   category = '',
@@ -55,7 +57,10 @@ const poster = (f) => '/poster/' + p.id + '/' + f.id
 const nav = (to, label, n, active = page === to) =>
   `<a href="#${to}" aria-label="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
 function sidebar() {
-  const total = data.projects.flatMap((x) => x.files).reduce((a, b) => a + b.size, 0)
+  const total =
+    data.detached.bytes +
+    data.references.reduce((a, r) => a + (r.size || 0), 0) +
+    data.projects.flatMap((x) => x.files).reduce((a, b) => a + b.size, 0)
   return `<aside class="rail">
  <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
  <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}</nav>
@@ -209,11 +214,12 @@ function select(fileId) {
 }
 async function render() {
   const seq = ++renderId
-  const [route, id, tab] = location.hash.slice(1).split('/')
+  const [route, id, tab, detail] = location.hash.slice(1).split('/')
   const state = await api('state')
   if (seq !== renderId) return
   teardown?.()
   teardown = null
+  referenceDrop = null
   data = state
   data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   if (pid !== id || page !== tab) {
@@ -223,6 +229,15 @@ async function render() {
   }
   p = route === 'p' ? data.projects.find((x) => x.id === id) : null
   pid = p?.id
+  // A specimen link opens a specific draft without changing the saved production mode.
+  const sample =
+    p && tab === 'review' && detail
+      ? p.files.find((f) => f.id === detail && f.kind === 'draft' && f.mode)
+      : null
+  if (sample) {
+    p = { ...p, mode: sample.mode }
+    focus ??= sample.id
+  }
   page = p ? tab || 'story' : ['style', 'agents', 'storage'].includes(route) ? route : 'home'
   document.title = (p ? p.name + ' • ' : '') + 'Storybench'
   app.innerHTML =
@@ -245,7 +260,21 @@ async function render() {
       }
   }
   if (page === 'style' || page === 'direction') {
-    view.innerHTML = stylePage(data, p)
+    const section = p ? detail : id
+    const base = p ? '#p/' + pid + '/direction' : '#style'
+    referenceDrop = mountStyle(view, {
+      data,
+      project: p,
+      section,
+      base,
+      api,
+      toast,
+      render,
+      promptForm,
+      show,
+      profile: () => stylePage(data, p)
+    })
+    if (!$('#styles')) return
     $('#styles').onsubmit = async (e) => {
       e.preventDefault()
       const style = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v.trim()))
@@ -370,6 +399,12 @@ document.addEventListener('click', async (e) => {
       return create(id)
     case 'mode':
       if (id !== p.mode) {
+        if (page === 'review' && location.hash.split('/').length > 3) {
+          if (data.projects.find((x) => x.id === pid).mode !== id)
+            await post('update', { revision: p.revision, patch: { mode: id } })
+          location.hash = 'p/' + pid + '/review'
+          return
+        }
         focus = null
         picked.clear()
         await save({ mode: id })
@@ -544,10 +579,26 @@ document.addEventListener('change', (e) => {
     ? 'ZIP selected (' + picked.size + ')'
     : 'ZIP selected'
 })
+document.addEventListener('paste', (e) => {
+  if (!referenceDrop || modal.open || e.target.closest?.('input,textarea,[contenteditable=true]')) return
+  const link = e.clipboardData?.getData('text/plain')?.trim() || ''
+  const files = Array.from(e.clipboardData?.files || [])
+  if (files.length || /^https?:\/\//i.test(link)) {
+    e.preventDefault()
+    referenceDrop(files, link)
+  }
+})
 document.addEventListener('dragover', (e) => {
-  if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+  if (referenceDrop || e.dataTransfer.types.includes('Files')) e.preventDefault()
 })
 document.addEventListener('drop', (e) => {
+  if (referenceDrop && !modal.open) {
+    e.preventDefault()
+    const files = Array.from(e.dataTransfer.files)
+    const link = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')
+    if (files.length || link) referenceDrop(files, link)
+    return
+  }
   if (!e.dataTransfer.types.includes('Files') || e.target.type === 'file') return
   e.preventDefault()
   if (p && !modal.open)
@@ -562,8 +613,14 @@ setInterval(async () => {
     if (
       next.projects.length !== data.projects.length ||
       next.projects.some(
-        (x) => !data.projects.some((y) => y.id === x.id && y.revision === x.revision)
+        (x) =>
+          !data.projects.some(
+            (y) => y.id === x.id && y.revision === x.revision && x.stale === !!y.proposal?.stale
+          )
       ) ||
+      JSON.stringify(next.referenceVersions) !== JSON.stringify(data.references.map((r) => r.version)) ||
+      next.proposalId !== data.proposal?.id ||
+      next.stale !== !!data.proposal?.stale ||
       JSON.stringify(next.style) !== JSON.stringify(data.style) ||
       JSON.stringify(next.policy) !== JSON.stringify(data.policy)
     )

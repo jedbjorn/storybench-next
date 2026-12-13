@@ -39,7 +39,7 @@ async function localServer(t) {
     assert.equal(response.status, 200)
     return response.json()
   }
-  return { root, url, get, post, add, create }
+  return { root, url, get, post, add, create, store: instance.store }
 }
 
 test('Loopback app restricts the host, origin, methods and mutation headers', async (t) => {
@@ -195,4 +195,53 @@ test('A changed cleanup preview cannot remove files and re-confirmation respects
   assert.equal((await removed.json()).bytes, 7)
   assert.equal(await fs.readFile(path.join(root, folder, keep.path), 'utf8'), 'keep')
   await assert.rejects(fs.access(path.join(root, folder, discard.path)), { code: 'ENOENT' })
+})
+
+test('Reference uploads stream within scope and removal leaves the original bytes', async (t) => {
+  const { get, post, create, root } = await localServer(t)
+  const { id } = await create()
+  const metadata = { role: 'example', title: 'Accent colours', instructions: 'Use only the headings 🎨' }
+  const bytes = Buffer.from('local sample')
+  const query = new URLSearchParams({ name: 'Guide.pdf', ...metadata })
+  const res = await post('reference-upload?' + query, bytes)
+  assert.equal(res.status, 200)
+  const ref = await res.json()
+  assert.equal(ref.instructions, metadata.instructions)
+  assert.equal((await get('/reference/' + id + '/' + ref.id)).status, 404)
+  const path = '/reference/global/' + ref.id
+  const range = await get(path, { headers: { Range: 'bytes=2-5' } })
+  assert.equal(range.status, 206)
+  assert.equal(await range.text(), 'cal ')
+  assert.deepEqual((await (await get('/api/changes')).json()).referenceVersions, [ref.version])
+  const request = (action, input = ref) => post('reference', { action, input })
+  assert.equal((await request('analyze')).status, 400)
+  assert.equal((await request('add', { ...metadata, url: 'file:///local' })).status, 400)
+  assert.equal((await request('remove')).status, 200)
+  assert.equal((await get(path)).status, 404)
+  assert.deepEqual(await fs.readFile(root + '/' + ref.path), bytes)
+  assert.deepEqual((await (await get('/api/state')).json()).detached, { files: 1, bytes: bytes.length })
+})
+
+test('Decisions follow proposal versions even if an agent and the browser overlap', async (t) => {
+  const { get, post, store } = await localServer(t)
+  const ref = await store.reference(null, 'add', {
+    role: 'requirement',
+    title: 'Brand',
+    url: 'https://example.invalid/brand'
+  })
+  const ready = await (await post('reference', { action: 'prepare', input: ref })).json()
+  const source = await store.reference(null, 'analyze', { ...ready, findings: 'Use teal' }, 'agent')
+  const proposal = await store.propose(null, {
+    summary: 'Match headings',
+    style: { visuals: 'Teal' },
+    sources: [{ id: source.id, version: source.version }]
+  })
+  const changes = async () => (await get('/api/changes')).json()
+  assert.equal((await changes()).proposalId, proposal.id)
+  assert.equal((await post('reference', { action: 'prepare', input: source })).status, 200)
+  assert.equal((await changes()).stale, true)
+  assert.equal((await post('decision', { proposalId: proposal.id, action: 'approve' })).status, 409)
+  assert.notEqual((await store.list()).style.visuals, 'Teal')
+  assert.equal((await post('decision', { proposalId: proposal.id, action: 'dismiss' })).status, 200)
+  assert.equal((await changes()).proposalId, undefined)
 })

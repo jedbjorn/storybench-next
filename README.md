@@ -30,6 +30,21 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 ![Starter templates](docs/library.png)
 
+## Learn a style from references
+
+The [plugins](https://github.com/jedbjorn/ai-plugins) work on their own. Add Storybench when you want a shared library, review tools and reusable direction. Your agent can use its own readers, local plugin tools or other integrations you choose. Storybench needs no provider account.
+
+1. Open **Global style → References** for your library or **Style → References** within a production. Drop a brand guide, screenshot or video, paste a web address, or select an existing production file with **Use asset**.
+2. Mark each source as **Requirement**, **Example** or **Inspiration**. A useful note for a walkthrough might be “Follow our PDF for colours. Borrow only the pacing of this video. Skip the intro.”
+3. Click **Prepare** on the sources you want analyzed. **Copy agent brief** and paste it into your connected agent. You can close the app while the agent works. Storybench never fetches saved URLs. Give your agent permission separately to use websites or external services.
+4. Open **Proposal** to compare the proposed fields with your current style. Review attached samples like other drafts. Approve or dismiss the proposal. Changing the evidence, sample or underlying style blocks outdated approvals.
+
+![Global references with a brand guide, cached findings and a website waiting for the agent](docs/references.png)
+
+The agent can reuse saved findings between sessions. For a changed website, use **Prepare again**. Local file changes invalidate old findings automatically. See [the agent handoff](docs/agents.md#develop-a-style-from-references) for the tools, permissions and examples.
+
+![Project style proposal with a sample slide and the current and proposed directions](docs/style-proposal.png)
+
 ## Compare options without leaving the library
 
 Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. The selection follows you between modes. Replacing the selected file on disk clears that choice.
@@ -59,6 +74,6 @@ STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" npm test
 npm run test:browser
 ```
 
-The optional plugin path enables real video, thumbnail and deck builds. Without it, the video test uses small fixtures and the real presentation and thumbnail tests skip. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
 
 The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and the Arch installer live separately in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows, macOS, desktop client registration and remote hosting are outside this alpha.
