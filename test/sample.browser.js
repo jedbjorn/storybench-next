@@ -1,0 +1,89 @@
+import { chromium } from 'playwright-core'
+import { mkdtemp, mkdir, rm } from 'node:fs/promises'
+import path from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { start } from '../lib/server.js'
+
+const root = await mkdtemp(path.join(tmpdir(), 'storybench-sample-'))
+const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
+await mkdir(out, { recursive: true })
+const { url, store, server, deckOrigin } = await start(root)
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: !process.env.HEADED
+  })
+  const context = await browser.newContext({
+    viewport: { width: 1580, height: 1040 },
+    permissions: ['clipboard-read', 'clipboard-write']
+  })
+  const blocked = [],
+    errors = []
+  await context.route('**/*', (route) => {
+    const target = route.request().url()
+    if ([url, deckOrigin].includes(new URL(target).origin)) return route.continue()
+    blocked.push(target)
+    return route.abort()
+  })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(7500)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const tab = (name) => page.getByRole('link', { name, exact: true }).first().click()
+  await page.goto(url)
+  await click('Try sample deck')
+  await click('Create sample')
+  const deck = page.frameLocator('iframe[title="Live deck"]')
+  await deck.locator('#departure.is-active').waitFor()
+  await click('Next slide')
+  await deck.locator('#route.is-active').waitFor()
+  await click('Next stage')
+  await deck.locator('#route [data-stage="2"]').waitFor()
+  await click('Next stage')
+  await deck.locator('#route [data-stage="3"]').waitFor()
+  await page.waitForTimeout(1500)
+  await page.mouse.move(1, 1)
+  await page.screenshot({ path: path.join(out, 'sample-review.png'), fullPage: true })
+  const [present] = await Promise.all([context.waitForEvent('page'), tab('Rehearse')])
+  await present.waitForFunction(() => window.Deck)
+  const [notes] = await Promise.all([context.waitForEvent('page'), present.keyboard.press('n')])
+  await notes.locator('#connection').filter({ hasText: 'Connected' }).waitFor()
+  await notes.selectOption('#slide-select', { index: 2 })
+  await present.locator('#arrival.is-active').waitFor()
+  await notes.locator('#notes').filter({ hasText: /seat/i }).waitFor()
+  await notes.locator('#sub-next').click()
+  await present.locator('#arrival [data-stage="2"]').waitFor()
+  await notes.locator('#sub-next').click()
+  await present.locator('#arrival [data-stage="3"]').waitFor()
+  await present.waitForTimeout(1400)
+  await present.screenshot({ path: path.join(out, 'sample-present.png') })
+  await notes.screenshot({ path: path.join(out, 'sample-notes.png') })
+  await notes.close()
+  await present.close()
+  await tab('Story')
+  await click('Agent brief')
+  const prompt = await page.locator('#handoff').inputValue()
+  assert.match(prompt, /bespoke SVG/)
+  assert.ok(prompt.includes((await store.list()).projects[0].id))
+  await click('Close dialog')
+  await page.getByRole('button', { name: 'Visual idea', exact: true }).first().click()
+  assert.match(await page.locator('textarea[name="speakerNotes"]').inputValue(), /clock/)
+  await click('Cancel')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tab('Review')
+  await deck.locator('#route.is-active').waitFor()
+  await page.waitForTimeout(300)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(blocked, [])
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS sample admission, reveals, rehearsal, presenter notes, brief, beat editor and mobile review'
+  )
+} finally {
+  await browser?.close()
+  server.closeAllConnections()
+  server.close()
+  await rm(root, { force: true, recursive: true })
+}

@@ -82,8 +82,11 @@ const templateCards = () =>
     )
     .join('')
 const modes = { video: 'Video', slides: 'Slides' }
+function sampleButton() {
+  return '<button class="btn" data-do="sample">' + icon('train-front', 16) + ' Try sample deck</button>'
+}
 function home() {
-  return `<header class="heading"><div><div class="eyebrow">Workspace</div><h1>Productions</h1></div><button class="btn primary" data-do="new">${icon('plus')} New production</button></header>
+  return `<header class="heading"><div><div class="eyebrow">Workspace</div><h1>Productions</h1></div><div class="actions">${data.projects.length ? '' : sampleButton()}<button class="btn primary" data-do="new">${icon('plus')} New production</button></div></header>
  ${
    !data.projects.length
      ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point. Switch between video and slides at any time.</p><div class="cards templates">${templateCards()}</div></section>
@@ -175,7 +178,9 @@ function create(k) {
     return show(
       '<h2>New production</h2><p>Choose a starting point.</p><div class="cards templates">' +
         templateCards() +
-        '</div>',
+        '</div><footer>' +
+        sampleButton() +
+        '</footer>',
       true
     )
   const t = templates[k]
@@ -305,6 +310,7 @@ async function render() {
   } else if (p) {
     if (page === 'review') {
       teardown = mountReview(view, {
+        show,
         project: p,
         mode: p.mode,
         fileId: focus,
@@ -395,6 +401,16 @@ document.addEventListener('click', async (e) => {
   switch (action) {
     case 'close':
       return modal.close()
+    case 'sample':
+      return promptForm(
+        'The Tideglass Line',
+        '<p>Watch a coastal train journey unfold across three illustrated slides. Replay the reveals, mark up a detail, or choose Rehearse and press N to open the presenter window.</p><p>This adds a new production with editable SVG artwork and notes to your library.</p>',
+        'Create sample',
+        async () => {
+          const sample = await api('sample', {})
+          location.hash = 'p/' + sample.id + '/review'
+        }
+      )
     case 'new':
       return create(id)
     case 'mode':
@@ -463,6 +479,30 @@ document.addEventListener('click', async (e) => {
         'Rename',
         (v) => save({ name: v.get('name') })
       )
+    case 'agent-brief': {
+      const direction =
+        p.mode === 'slides'
+          ? 'Build a live deck with the presentation pipeline. Include speaker notes and register a fresh Drafts/Slides/<version>/index.html with its assets. Check the reveals and presenter view.'
+          : 'Create a video draft with the video pipeline and register a fresh cut under Drafts/Video.'
+      const message =
+        'Use Storybench project_context for projectId "' +
+        p.id +
+        '" in ' +
+        p.mode +
+        ' mode. Read the brief, story, effective style and open feedback. Load only relevant files and pipeline_skill steps. Follow my visual ideas and speaker notes. When it helps explain a beat, illustrate that specific idea with a bespoke SVG that builds with the narration. Keep the final image readable. ' +
+        direction +
+        ' Keep prior drafts and original files. Ask before using external services. Leave release and publication to me.'
+      return show(
+        '<h2>Brief for your agent</h2><p>Paste this into your connected agent. It can read the story from this library.</p><textarea id="handoff" aria-label="Agent brief" rows="10">' +
+          esc(message) +
+          '</textarea><footer><button class="btn primary" data-do="copy-brief">Copy brief</button></footer>'
+      )
+    }
+    case 'copy-brief':
+      $('#handoff').select()
+      await navigator.clipboard.writeText($('#handoff').value)
+      modal.close()
+      return toast('Brief copied')
     case 'brief':
       return promptForm(
         'Edit brief',
@@ -478,6 +518,8 @@ document.addEventListener('click', async (e) => {
           ...beats[idx],
           title: v.get('title'),
           body: v.get('body'),
+          visualIdea: v.get('visualIdea'),
+          speakerNotes: v.get('speakerNotes'),
           assets: v.getAll('assets')
         }
         return save({ beats })

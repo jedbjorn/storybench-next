@@ -1,3 +1,4 @@
+import { draftName, isDeck, reviewFiles } from './deck.js'
 import { canCompare } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { templates, fields, effectiveStyle } from './templates.js'
@@ -20,8 +21,7 @@ function thumb(f, media, poster) {
     : icon(/\.pdf$/i.test(f.name) ? 'file-text' : 'file', 27)
 }
 export function story(p, media, poster) {
-  const drafts = p.files.filter((f) => f.kind === 'draft' && f.mode === p.mode)
-  const latest = drafts.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const latest = reviewFiles(p, p.mode)[0]
   const t = templates[p.template]
   return `<div class="columns"><div>
  <div class="panel brief"><div class="bar"><h3>${icon('notebook-pen', 18)} Production brief</h3>${btn('brief', '', 'Edit brief', 'pencil')}</div>
@@ -34,6 +34,8 @@ export function story(p, media, poster) {
          b,
          i
        ) => `<article class="panel beat"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
+ ${b.visualIdea ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('spline', 14) + ' Visual idea</button>' : ''}
+ ${b.speakerNotes ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('mic', 14) + ' Speaker notes</button>' : ''}
  ${b.assets
    .map((a) => p.files.find((f) => f.id === a))
    .filter(Boolean)
@@ -48,14 +50,37 @@ export function story(p, media, poster) {
  }</div></div>
  <div class="stack">
  <article class="panel context"><a href="#p/${p.id}/review" class="cover">${latest && coverable(latest) ? thumb(latest, media, poster) : art(p.template)}</a>
- <div><h3>${latest ? 'Latest draft' : t.name}</h3><p>${latest ? esc(latest.name) : 'One story, shared across video and slides.'}</p>
- <a href="#p/${p.id}/review" class="btn">${icon(latest ? 'play' : 'upload', 15)} ${latest ? 'Review draft' : 'Go to review'}</a></div></article>
+ <div><h3>${latest ? 'Latest draft' : t.name}</h3><p>${latest ? esc(draftName(latest)) : 'One story, shared across video and slides.'}</p>
+ <a href="#p/${p.id}/review" class="btn">${icon(latest ? 'play' : 'upload', 15)} ${latest ? 'Review draft' : 'Go to review'}</a>
+ <button class="btn" data-do="agent-brief">${icon('clipboard', 15)} Agent brief</button></div></article>
  <article class="panel"><div class="bar"><h3>Resources</h3><a href="#p/${p.id}/assets" title="All assets">${icon('arrow-up-right')}</a></div>
  <p>${p.files.length} file${p.files.length === 1 ? '' : 's'} · ${size(p.files.reduce((a, f) => a + f.size, 0))}</p><button class="btn" data-do="upload">${icon('upload', 16)} Add files</button></article>
  <article class="panel"><h3>Creative direction</h3><p>${t.name} · ${Object.keys(p.style).length} custom field${Object.keys(p.style).length === 1 ? '' : 's'}</p><a class="textlink" href="#p/${p.id}/direction">Edit project style ${icon('arrow-right', 14)}</a></article></div></div>`
 }
 export function editBeat(p, b) {
-  return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="5" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
+  return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="4" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
+ <section class="beat-direction" aria-label="Optional creative direction">
+   <div class="beat-cues">
+     <label>Visual idea<textarea name="visualIdea" rows="3" maxlength="4000" placeholder="What should we see, and when?">${esc(b?.visualIdea)}</textarea></label>
+     <label>Speaker notes<textarea name="speakerNotes" rows="3" maxlength="16000" placeholder="What would you say aloud?">${esc(b?.speakerNotes)}</textarea></label>
+   </div>
+   <div class="beat-example">
+     <svg viewBox="0 0 106 60" width="92" height="52" aria-hidden="true">
+       <rect width="106" height="60" rx="8" fill="#dce8df"/>
+       <g stroke="#fff9ed" stroke-width="5" fill="none">
+         <path d="M25 0v60M52 0v60M78 0v60M0 16h106M0 43h106"/>
+         <path d="M4 -2l41 64M51 -2l41 64" stroke-width="3"/>
+       </g>
+       <path d="M-1 20Q30 19 50 40T107 47" fill="none" stroke="#a9cfe8" stroke-width="7"/>
+       <path class="route" pathLength="1" d="M12 43H29Q33 43 36 39L52 20Q55 16 59 16H94" fill="none" stroke="#d6401c" stroke-width="4" stroke-linecap="round"/>
+       <g stroke="#253836" stroke-width="2.5" fill="white">
+         <circle cx="12" cy="43" r="4"/><circle cx="44" cy="29.5" r="4"/>
+         <circle cx="71" cy="16" r="4"/><circle cx="94" cy="16" r="4" fill="#ffc94e"/>
+       </g>
+     </svg>
+     <div><strong>Try a visual cue</strong>“As I name each stop, trace the route on an SVG map. Keep the whole journey visible at the end.”</div>
+   </div>
+ </section>
  ${p.files.length ? '<h3>Attach resources</h3><div class="checks">' + p.files.map((f) => `<label><input type="checkbox" name="assets" value="${esc(f.id)}" ${b?.assets.includes(f.id) ? 'checked' : ''}>${esc(f.path)}</label>`).join('') + '</div>' : '<p>Add files in Assets to attach them to a beat.</p>'}`
 }
 export function uploadDialog(kind, mode, files) {
@@ -95,7 +120,7 @@ export function assetsPage(p, page, category, picked, media, poster) {
      (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
  <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${esc(f.name)}">${thumb(f, media, poster)}</button><input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${esc(f.name)}" ${picked.has(f.id) ? 'checked' : ''}></div>
  <div><b title="${esc(f.path)}">${esc(f.name)}</b><p>${kinds[f.kind]}${f.mode ? ' · ' + f.mode : ''} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
- <div class="tools">${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${f.kind === 'draft' && f.mode ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
+ <div class="tools">${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${isDeck(f) ? '<a class="icon-btn" href="#p/' + p.id + '/review/' + f.id + '" aria-label="Review presentation" title="Review presentation">' + icon('presentation', 16) + '</a>' : f.kind === 'draft' && f.mode ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
  <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
    )
    .join('')}</div>

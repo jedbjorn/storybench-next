@@ -18,6 +18,15 @@ export function stamp(t) {
 }
 
 export function headerTime(note) {
+  if (note.slide && note.stage)
+    return (
+      'Slide ' +
+      note.slide +
+      ' · Stage ' +
+      note.stage +
+      (note.stageLabel ? ' · ' + note.stageLabel : '') +
+      (note.time != null ? ' · ' + stamp(note.time) : '')
+    )
   if (note.slide) return 'Slide ' + note.slide
   if (note.time == null) return 'Draft'
   return stamp(note.time) + (note.end == null ? '' : ' – ' + stamp(note.end))
@@ -136,9 +145,9 @@ export function mountVideo({ frame, controls, file, ctx, notes, session, ready, 
   }
 }
 
-export function mountSlides({ frame, controls, file, ctx, session, ready, loading, fail }) {
+export function mountSlides({ frame, controls, file, files, ctx, session, ready, loading, fail }) {
   const pdf = isPdf(file)
-  const slides = ctx.project.files
+  const slides = files
     .filter((f) => isImage(f) && f.kind === file.kind && f.mode === file.mode && !f.missing)
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
   const base = '/pdf/' + encodeURIComponent(ctx.project.id) + '/' + encodeURIComponent(file.id)

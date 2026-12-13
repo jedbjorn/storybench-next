@@ -61,7 +61,7 @@ Try asking your agent to
 Or, with a video in the same production
 
 > Use the slide outline skill. Reuse the approved screenshots and beats.
-> Produce an offline deck and put its PDF in Drafts/Slides for review.
+> Produce an offline deck and register its live draft. Let me step through the reveals.
 
 The tool returns absolute paths to the requested SKILL.md, delegation rules and
 tools, the resolved style, and a proposed workspace under `Pipeline/Video` or
@@ -70,8 +70,37 @@ use a file named `brand/brand.json`. If a profile is missing, the returned
 `init` command creates a starter profile. Review the starter with your agent.
 Existing plugin workspaces can continue to be used where they are. Native
 plugin profiles are separate files. The agent applies Storybench direction to
-the current assignment, with no silent rewrite of those profiles. A slide
-pipeline's HTML deck stays on disk. Use its PDF or slide images for review.
+the current assignment, with no silent rewrite of those profiles. A live deck stays on disk as a named folder.
+
+### Build a presentation around the speaker
+
+The creator can give each beat a `visualIdea` and `speakerNotes`. Read these in
+the story and keep the original intent when switching media. Use the notes as
+guidance for what to say aloud. Keep the audience copy short. When motion
+explains a relationship, draw it for the subject. Tie each reveal to a spoken
+cue and ensure the last stage also reads as a still. A photograph, recording
+or a few words can work better for other beats. The `outline` and `build`
+handoffs include an optional path to the sample's editable source.
+
+1. Keep the editable deck and assets in the plugin workspace. For the sample
+   production its source is already under `Source/Line atlas`.
+2. Run `python3 -B "$TOOLS/build.py" "$DECK" --out "$OUT"` with the plugin tools
+   folder, the editable deck directory and a fresh output directory such as
+   `Drafts/Slides/Route v2`. Supply the brand path with `--brand` if needed.
+3. Run `python3 -B "$TOOLS/check.py" all "$OUT" --out "$REVIEW"` outside the draft
+   folder. Inspect the sheets and the motion. If delegating, have the checker
+   report only the affected slide IDs and concrete problems.
+4. Register `Drafts/Slides/Route v2/index.html` once with `register_artifact`.
+   Keep the companion runtime files and media beside it. Storybench groups
+   the folder in Review. Give the creator a PDF for any incompatible engine.
+5. On revisions, read open feedback. Slide and stage numbers are one-based.
+   Use `slideKey` to identify a scene, `stageLabel` for context, and `time`
+   for seconds within an embedded video. Request only the marked frames you
+   need. Frame capture uses a disposable Chromium process at 1366 × 768.
+6. Confirm the audience for release. The rehearsal ZIP contains speaker notes.
+   For an audience copy, use the pipeline export with `--without-notes`.
+   Verify the contents and place the approved ZIP under `Release/Slides`.
+
 
 ### How to keep an assignment small
 

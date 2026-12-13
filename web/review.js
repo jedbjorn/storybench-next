@@ -1,4 +1,5 @@
 import { esc, icon } from './ui.js'
+import { deckActions, draftName, isDeck, mountDeck, reviewFiles } from './deck.js'
 import {
   isVideo,
   isImage,
@@ -32,17 +33,14 @@ function rectangle(a, b) {
 
 export function mountReview(el, ctx) {
   const { project, mode } = ctx
-  const files = project.files
-    .filter((f) => f.kind === 'draft' && f.mode === mode && !f.missing)
-    .reverse()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  const supported = (f) => isVideo(f) || isImage(f) || isPdf(f)
+  const files = reviewFiles(project, mode)
+  const supported = (f) => isDeck(f) || isVideo(f) || isImage(f) || isPdf(f)
   const file = files.find((f) => f.id === ctx.fileId) || files.find(supported) || files[0]
   const slides = mode === 'slides'
   const $ = (sel) => el.querySelector(sel)
   const control = (key) => $(`[data-rv="${key}"]`)
   const formatHint = slides
-    ? 'Use a PDF deck or a numbered sequence of slide images.'
+    ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
     : 'Use a local MP4 or WebM preview.'
   const upload = `<button class="btn${file ? '' : ' primary'}" data-rv="upload">${icon('upload', 16)} Upload draft</button>`
   if (!file) {
@@ -52,16 +50,21 @@ export function mountReview(el, ctx) {
     control('upload').onclick = () => ctx.upload()
     return () => {}
   }
+  const deck = isDeck(file)
   const pending = new Map()
   for (const n of project.notes) if (!n.resolved) pending.set(n.fileId, (pending.get(n.fileId) || 0) + 1)
-  const header = `<div class="rv-toolbar">
+  const header = `<div class="rv-toolbar${deck ? ' rv-deck-toolbar' : ''}">
     <div class="rv-versions">${icon('history', 17)}
       <select aria-label="Draft version">
-        ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(f.name)}${i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
+        ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(draftName(f))}${isDeck(f) ? ' · Live deck' : ''}${i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
       </select>
     </div>
-    <button class="btn" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)}</button>
-    <a class="btn" aria-label="Download draft" title="Download draft" href="${esc(ctx.media(file))}" download="${esc(file.name)}">${icon('download', 16)}</a>
+    ${
+      deck
+        ? deckActions()
+        : `<button class="btn" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)}</button>
+    <a class="btn" aria-label="Download draft" title="Download draft" href="${esc(ctx.media(file))}" download="${esc(file.name)}">${icon('download', 16)}</a>`
+    }
     ${upload}
   </div>`
   const video = isVideo(file)
@@ -70,7 +73,7 @@ export function mountReview(el, ctx) {
   const notes = project.notes.filter((n) => n.fileId === file.id)
   el.innerHTML =
     header +
-    `<section class="rv-layout">
+    `<section class="rv-layout${deck ? ' rv-live' : ''}">
     <div class="rv-left">
       ${notes.some((n) => n.createdAt < file.changedAt) ? '<p class="rv-warning">This file changed on disk. Check earlier notes against the new content.</p>' : ''}
       <div class="rv-player" tabindex="0" aria-label="Draft player">
@@ -127,6 +130,14 @@ export function mountReview(el, ctx) {
     setDrawing(false)
   }
   function position() {
+    if (deck)
+      return {
+        slide: session.slide,
+        slideKey: session.slideKey,
+        stage: session.stage,
+        ...(session.time != null ? { time: session.time } : {}),
+        ...(session.stageLabel ? { stageLabel: session.stageLabel } : {})
+      }
     return video ? { time: session.time } : { slide: session.slide }
   }
   function anchor() {
@@ -134,6 +145,12 @@ export function mountReview(el, ctx) {
     return { time: session.range, end: session.time }
   }
   function here(note) {
+    if (deck)
+      return (
+        (note.slideKey ? note.slideKey === session.slideKey : note.slide === session.slide) &&
+        (!note.stage || note.stage === session.stage) &&
+        (note.time == null || Math.abs(note.time - session.time) <= 0.11)
+      )
     if (!video) return !isPdf(file) || note.slide === session.slide
     return note.time <= session.time + 0.02 && session.time <= (note.end ?? note.time + 0.12)
   }
@@ -144,6 +161,9 @@ export function mountReview(el, ctx) {
     const hint = invalid ? stamp(target.time) + ' → seek forward' : headerTime(target)
     $('.rv-anchor span').textContent = (session.box ? 'Box · ' : '') + hint
     control('clear').hidden = !hasMark && !session.anchor
+    // Wait until the bridge has identified the current slide and stage
+    // before allowing typing to pin the first keystroke.
+    if (deck) input.disabled = busy || !ready
     send.disabled = busy || !ready || invalid || !input.value.trim()
     mark.disabled = !ready
     if (range) range.disabled = !ready
@@ -163,7 +183,9 @@ export function mountReview(el, ctx) {
           ? 'Your note is still pinned to ' + headerTime(target) + '.'
           : video
             ? 'Space to play · ← → skip 5s'
-            : '← → navigate slides'
+            : deck
+              ? '↑ ↓ slides · ← → stages'
+              : '← → navigate slides'
   }
   function setDrawing(value) {
     drawing = value
@@ -258,7 +280,12 @@ export function mountReview(el, ctx) {
     container.replaceChildren()
     const visible = notes
       .filter((n) => n.resolved === session.resolved)
-      .sort((a, b) => (a.time ?? a.slide ?? 0) - (b.time ?? b.slide ?? 0))
+      .sort(
+        (a, b) =>
+          (a.slide ?? 0) - (b.slide ?? 0) ||
+          (a.stage ?? 0) - (b.stage ?? 0) ||
+          (a.time ?? 0) - (b.time ?? 0)
+      )
     if (!visible.length)
       container.innerHTML = `<p>${session.resolved ? 'No resolved notes yet.' : 'No open notes on this draft.'}</p>`
     for (const n of visible) {
@@ -346,7 +373,12 @@ export function mountReview(el, ctx) {
     )
       return
     if (e.target.closest('input,textarea,select,[contenteditable=true]')) return
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') player.step(e.key === 'ArrowRight' ? 1 : -1)
+    if (deck && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))
+      player.step(e.key === 'ArrowDown' ? 1 : -1)
+    else if (deck && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+      player.stepStage(e.key === 'ArrowRight' ? 1 : -1)
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      player.step(e.key === 'ArrowRight' ? 1 : -1)
     else if (video && e.key === ' ' && !e.target.closest('button,a')) player.toggle()
     else if (e.key === 'Escape' && drawing) setDrawing(false)
     else return
@@ -363,10 +395,12 @@ export function mountReview(el, ctx) {
   list()
   setDrawing(false)
   if (supported(file)) {
-    const mount = video ? mountVideo : mountSlides
+    const mount = deck ? mountDeck : video ? mountVideo : mountSlides
     player = mount({
       frame,
       file,
+      files,
+      toolbar: $('.rv-toolbar'),
       ctx,
       notes,
       session,

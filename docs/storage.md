@@ -17,7 +17,7 @@ Creative/
     Source/                   Original media
     Assets/                   Reusable graphics, references, scripts and notes
     Drafts/Video/             Review cuts
-    Drafts/Slides/            Deck PDFs or slide images
+    Drafts/Slides/            Named live deck folders, PDFs or slide images
     Release/Video/            Approved outputs, captions, copy
     Release/Slides/           Approved decks and handouts
     Work/                     Explicitly disposable processing outputs
@@ -132,3 +132,19 @@ instructions. It never silently reapplies changes after a later edit.
 A project reference protects its local file from cleanup. A pending proposal
 protects its specimens until approval, dismissal or replacement. Pin any draft
 you want to keep after these protections end.
+
+## Live slide drafts
+
+Each live version has its own folder under `Drafts/Slides`. The app tracks the
+index and dependencies together for review. A change to a companion file
+can invalidate an earlier marked still. Keep each reviewed build intact.
+Automatic cleanup skips these folders. The review ZIP contains the visible
+files in that folder with the index at the archive root. The app checks
+the production revision again when the download starts.
+
+The live player uses a separate temporary loopback port and checks the
+presentation and presenter scripts against the supported plugin version. Keep
+the server running when rehearsing from Storybench. To present independently,
+open the extracted index directly in a browser. Use decks from trusted sources.
+An audience window hides the notes visually. Anyone with the full draft files
+can read them.

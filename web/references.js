@@ -1,3 +1,4 @@
+import { draftName, isDeck } from './deck.js'
 import { esc, icon, when } from './ui.js'
 import { fields, effectiveStyle } from './templates.js'
 
@@ -73,7 +74,7 @@ function evidence(data, sample) {
     project.id +
     '/' +
     file.id
-  return `<a class="card specimen" href="#p/${project.id}/review/${file.id}" aria-label="Review specimen"><img alt="" src="${url}"><div><strong>${esc(file.name)}</strong><small>${esc(project.name)} · ${file.mode}</small><span class="textlink">Review specimen ${icon('arrow-up-right', 15)}</span></div></a>`
+  return `<a class="card specimen" href="#p/${project.id}/review/${file.id}" aria-label="Review specimen">${isDeck(file) ? '<span class="cover">' + icon('presentation', 48) + '</span>' : '<img alt="" src="' + url + '">'}<div><strong>${esc(draftName(file))}</strong><small>${esc(project.name)} · ${file.mode}</small><span class="textlink">Review specimen ${icon('arrow-up-right', 15)}</span></div></a>`
 }
 function proposalView(data, project, base) {
   const { proposal: q, references: refs } = project || data

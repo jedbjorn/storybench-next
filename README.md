@@ -18,6 +18,19 @@ On subsequent runs use `~/.local/bin/storybench-next --open`. The library defaul
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops the web server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
+## Try a live presentation
+
+Select **New production → Try sample deck → Create sample**. The Tideglass Line is an original three-slide story with nine SVG reveals, editable sources and speaker notes. You can also open the [offline deck](examples/line-atlas/README.md) directly from disk. The sample needs no agent or plugin installation.
+
+![Reviewing the completed route in The Tideglass Line](docs/sample-review.png)
+
+* **Story** lets you add an optional **Visual idea** and **Speaker notes** to any beat. For example, “Draw the railway across the river when I introduce the bridge. Pause before revealing the coast.” Use **Agent brief** to hand your connected agent an editable prompt. The agent reads the actual production through MCP.
+* **Review** lets you step between slides and individual diagram stages or clips. Replay a build, draw a box and leave a note. Click a note to return to the same reveal. Your agent can request a marked still of that moment. Capturing deck stills requires the Arch `chromium` package or the `CHROMIUM` executable setting.
+* **Rehearse** opens the plugin’s [audience view](docs/sample-present.png). Press **N** in that window to open the synchronized [presenter view](docs/sample-notes.png) with notes, timer and controls. Share only the audience window. Use Up and Down for slides and Left and Right for reveals in the sample.
+* **ZIP** includes all visible files in the draft folder, including speaker notes. For an audience copy, ask your agent to run the plugin's `package --without-notes` export and verify it before sharing.
+
+The live player accepts decks from the [supported Arch presentation engine](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/arch-linux/presentation-pipeline), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
+
 ## Try a walkthrough
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
@@ -25,7 +38,7 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 3. Use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Ask your agent to address the open feedback. It can extract the exact marked frame without loading a whole video. Compare versions using the draft menu. You decide when to resolve each note.
-6. Switch to **Slides**. Ask your agent to adapt the same beats into slides and register a review PDF in `Drafts/Slides`. Switching views is instant. Your agent and pipeline do the actual adaptation and rendering. Review individual PDF pages or named slide images. Use PDF or proof images for HTML decks.
+6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
 7. Use **Copy to Release** to keep an independent copy of a draft, or put completed files directly in the release folder. Download, reveal a folder, copy a path or text, or select files and check the ZIP contents. You control uploads and publication.
 
 ![Starter templates](docs/library.png)
@@ -74,6 +87,6 @@ STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" npm test
 npm run test:browser
 ```
 
-The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser tests use Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. The sample runs independently. Live build and embedded clip checks also run when an Arch plugin checkout is available. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
 
 The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and the Arch installer live separately in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows, macOS, desktop client registration and remote hosting are outside this alpha.
