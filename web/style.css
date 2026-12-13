@@ -1010,3 +1010,49 @@ output {
 .rv-jump span {
   white-space: normal;
 }
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.comparison .actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.proof {
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  cursor: zoom-in;
+  background: #eeede9;
+}
+.proof img {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+}
+.comparison[data-size='320'] img {
+  width: 320px;
+}
+.comparison[data-size='168'] img {
+  width: 168px;
+}
+.comparison .chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.comparison .card {
+  max-width: 780px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.bar .actions {
+  flex-wrap: wrap;
+}

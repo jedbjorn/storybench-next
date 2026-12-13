@@ -263,6 +263,64 @@ try {
   await fill('name', 'Inside the studio')
   await click('Create production')
   await wait('The hook')
+  // Register two local options, inspecting them without any request to the external editor.
+  const network = []
+  page.on('request', (req) => {
+    if (!req.url().startsWith(url + '/')) network.push(req.url())
+  })
+  const video = await project()
+  const editUrl = 'https://www.canva.com/design/SAMPLE/edit'
+  const draw = (
+    bg,
+    fg,
+    t,
+    position
+  ) => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+ <rect width="1280" height="720" fill="${bg}"/><circle cx="${position}" cy="358" r="290" fill="${fg}"/>
+ <g fill="${bg}"><path d="M${position - 150} 285h300v215h-300Z"/><rect x="${position - 150}" y="218" width="300" height="42" transform="rotate(-14 ${position - 150} 260)"/></g>
+ <path d="M${position - 30} 335l86 57-86 57Z" fill="${fg}"/>
+ <g font-family="DejaVu Sans" font-weight="bold" fill="${fg}" transform="translate(${position > 600 ? 58 : 690},0)"><text y="204" font-size="32" letter-spacing="9">STUDIO LOG</text><text y="339" font-size="112">${t}</text><text y="465" font-size="112">STUDIO</text><path d="M0 520h490v10H0Z"/></g></svg>`
+  await writeFile(
+    join(root, video.folder, 'Assets', 'proof-a.svg'),
+    draw('#262139', '#feb359', 'INSIDE', 933)
+  )
+  await writeFile(
+    join(root, video.folder, 'Assets', 'proof-b.svg'),
+    draw('#c0ecf4', '#132a68', 'MY', 341)
+  )
+  const a = await ask('register_artifact', {
+    projectId: video.id,
+    path: 'Assets/proof-a.svg',
+    option: { title: 'Inside the studio', page: 1, editUrl: editUrl + '?source=example' }
+  })
+  await tab('Assets')
+  await tab('Compare images')
+  await click('Add option')
+  await fill('title', 'My studio')
+  await click('Save option')
+  await wait('My studio')
+  await click('168 px')
+  assert.equal((await $('.proof img').first().boundingBox()).width, 168)
+  await click('320 px')
+  assert.equal((await $('.proof img').first().boundingBox()).width, 320)
+  await click('Fit')
+  await click('Choose')
+  await button('Selected').waitFor()
+  const choices = await ask('project_context', { projectId: video.id, scope: 'options' })
+  assert.equal(choices.choice, a.fileId)
+  assert.equal(choices.total, 2)
+  assert.equal(await $('a[target=_blank]').getAttribute('href'), editUrl)
+  await click('Slides')
+  await page.waitForSelector('[data-id=slides][aria-pressed=true]')
+  await button('Selected').waitFor()
+  await page.reload()
+  await button('Selected').waitFor()
+  await click('Enlarge My studio')
+  await click('Close dialog')
+  await shot('07-compare')
+  assert.deepEqual(network, [])
+  console.log('PASS offline comparison, size previews, edit link, cross-mode selection and MCP handoff')
+
   await tab('Productions')
   await $('.production').nth(1).waitFor()
   await shot('06-projects')

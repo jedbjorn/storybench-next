@@ -140,6 +140,9 @@ test('pipeline bridge resolves external Arch plugin paths per production, checks
   const workspaces = new Set()
   for (const [mode, step, name, entry] of [
     ['video', 'draft', 'video-pipeline', 'channel.py'],
+    ['video', 'thumbnails', 'video-pipeline', 'channel.py'],
+    ['video', 'publish', 'video-pipeline', 'channel.py'],
+    ['slides', 'build', 'presentation-pipeline', 'deck.py'],
     ['slides', 'outline', 'presentation-pipeline', 'deck.py']
   ]) {
     const base = join(checkout, 'plugins', 'arch-linux', name)
@@ -152,6 +155,10 @@ test('pipeline bridge resolves external Arch plugin paths per production, checks
     assert.equal(plan.skill, skill)
     assert.equal(plan.configured, false)
     assert.match(plan.style.video, /No intro/)
+    if (['thumbnails', 'publish', 'build'].includes(step)) {
+      assert.match(plan.handoff.join(' '), /Never upload automatically/)
+      assert.match(plan.handoff.join(' '), /genuine exported page/)
+    }
     workspaces.add(plan.workspace)
     await assert.rejects(call('pipeline_skill', { projectId, mode, step: '../escape' }))
   }
@@ -328,4 +335,85 @@ test('explicit plugin intermediate registration reclaims the cut in place and pr
   assert.ok(!files.some((file) => file.path === cut))
   for (const required of [raw, edit, transcript, resolved])
     assert.ok(files.some((file) => file.path === required))
+})
+
+test('local proofs and optional Canva metadata stay local, preserve human choice and survive mode changes', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const { id: projectId, folder } = await call('create_project', {
+    name: 'Graphics',
+    template: 'youtube'
+  })
+  const register = (path, option) => call('register_artifact', { projectId, path, option })
+  const get = (options = {}) => call('project_context', { projectId, scope: 'options', ...options })
+  const store = new Store(root)
+  const proof = 'Assets/Proof.svg'
+  const exported = 'Assets/Export.png'
+  const url = 'https://www.canva.com/design/SAMPLE_ID/EXAMPLE/edit'
+  writeFileSync(
+    join(root, folder, proof),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50"/></svg>'
+  )
+  // Synthetic stand-in tests provenance metadata without contacting Canva.
+  writeFileSync(
+    join(root, folder, exported),
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    )
+  )
+  for (const path of [
+    'Assets/copy.md',
+    'Source/photo.jpg',
+    'Drafts/Video/shot.jpg',
+    'Work/test.png',
+    'Pipeline/item.jpg'
+  ]) {
+    await assert.rejects(register(path, { title: 'Not an asset' }), /Assets/)
+  }
+  for (const invalid of [
+    { page: 0 },
+    { page: 1.5 },
+    { title: ' ' },
+    { source: 'unknown' },
+    { editUrl: 'https://example.com/design/FAKE/edit' },
+    { choice: true }
+  ]) {
+    await assert.rejects(register(proof, { title: 'Invalid', ...invalid }))
+  }
+  assert.equal((await get()).total, 0)
+  const local = await register(proof, {
+    title: 'Local proof',
+    editUrl: url + '?share=never-store#fragment',
+    page: 1
+  })
+  const first = await get()
+  assert.equal(first.choice, null)
+  assert.deepEqual(first.items[0], {
+    fileId: local.fileId,
+    path: proof,
+    title: 'Local proof',
+    source: 'local',
+    editUrl: url,
+    page: 1
+  })
+  await store.update(projectId, { choice: local.fileId, mode: 'slides' }, 'user', first.revision)
+  const second = await register(exported, { title: 'Export', source: 'canva', page: 2, editUrl: url })
+  await register(exported, { title: 'Export two', source: 'canva', page: 2, editUrl: url })
+  const latest = await get()
+  assert.equal(latest.total, 2)
+  assert.equal(latest.choice, local.fileId)
+  assert.deepEqual(latest.items[0], first.items[0])
+  assert.equal(latest.items[1].source, 'canva')
+  assert.equal(latest.items[1].title, 'Export two')
+  assert.equal((await get({ fileId: second.fileId })).items[0].path, exported)
+  const overview = (await call('workspace_overview')).items[0]
+  assert.equal(overview.choice, local.fileId)
+  assert.equal(overview.options, 2)
+  assert.equal(overview.files, 2)
+  await assert.rejects(
+    call('update_project', { projectId, revision: latest.revision, choice: second.fileId })
+  )
+  assert.equal((await get()).choice, local.fileId)
 })

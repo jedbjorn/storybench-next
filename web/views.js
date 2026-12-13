@@ -1,3 +1,4 @@
+import { canCompare } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { templates, fields, effectiveStyle } from './templates.js'
 const btn = (action, id, title, symbol, disabled = false) =>
@@ -74,7 +75,7 @@ export function assetsPage(p, page, category, picked, media, poster) {
     .filter((f) => (!key || f.kind === key) && (!release || f.mode === p.mode))
     .reverse()
   return `<div class="bar"><h2>${release ? (p.mode === 'video' ? 'Video' : 'Slide') + ' deliverables' : 'All files'} <small>${files.length}</small></h2>
- <div class="actions"><button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
+ <div class="actions">${release ? '' : '<a class="btn" href="#p/' + p.id + '/options">' + icon('columns-2', 16) + ' Compare images</a>'}<button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
  <button class="btn primary" data-do="upload" data-id="${release ? 'release' : 'asset'}">${icon('upload', 16)} Add files</button></div></div>
  ${
    release
@@ -94,7 +95,7 @@ export function assetsPage(p, page, category, picked, media, poster) {
      (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
  <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${esc(f.name)}">${thumb(f, media, poster)}</button><input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${esc(f.name)}" ${picked.has(f.id) ? 'checked' : ''}></div>
  <div><b title="${esc(f.path)}">${esc(f.name)}</b><p>${kinds[f.kind]}${f.mode ? ' · ' + f.mode : ''} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
- <div class="tools">${f.kind === 'draft' && f.mode ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
+ <div class="tools">${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${f.kind === 'draft' && f.mode ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
  <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
    )
    .join('')}</div>

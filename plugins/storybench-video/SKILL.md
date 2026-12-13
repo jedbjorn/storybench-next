@@ -14,3 +14,11 @@ and profile. Keep the main session for editorial decisions and short reports.
 Confirm the intended channels and outputs. A corporate walkthrough may need no
 hook, Short or thumbnail. Preserve the creator's privacy choices and source files.
 Register each new draft for review. Leave approvals and publication to the creator.
+
+For requested thumbnails or slide graphics, check project_context scope options
+and reuse existing work. Save each distinct option under Assets. Call
+register_artifact with option title and source local for a JPG proof or canva
+only for a genuine, locally saved Canva export. Include an approved Canva edit
+URL and one-based page if available. Canva is optional through your connector
+after opt-in. Never upload automatically. Share only explicitly approved artwork
+and public copy. The creator picks the option in Storybench. Keep alternatives.

@@ -1,3 +1,4 @@
+import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountReview } from './review.js'
 import { templates } from './templates.js'
@@ -105,6 +106,7 @@ function project() {
   const tabs = {
     story: 'Story',
     assets: 'Assets',
+    ...(p.options.length ? { options: 'Compare' } : {}),
     review: 'Review',
     release: 'Release',
     direction: 'Style',
@@ -296,6 +298,14 @@ async function render() {
           )
           .join('') +
         '</div>'
+    } else if (page === 'options') {
+      view.innerHTML = optionsView(p, media)
+      for (const size of view.querySelectorAll('[data-width]'))
+        size.onclick = () => {
+          $('.comparison').dataset.size = size.dataset.width
+          for (const other of view.querySelectorAll('[data-width]'))
+            other.setAttribute('aria-pressed', String(other === size))
+        }
     } else if (['assets', 'release'].includes(page)) {
       view.innerHTML = assetsPage(p, page, category, picked, media, poster)
       const search = $('.file-search input')
@@ -371,6 +381,35 @@ document.addEventListener('click', async (e) => {
       return api('open', {})
     case 'folder':
       return post('open', { fileId: id })
+    case 'option': {
+      const fields = optionEditor(p, id)
+      if (!fields) return toast('Add a new PNG, JPEG, WebP or SVG asset first.')
+      return promptForm(id ? 'Edit option' : 'Add option', fields, 'Save option', async (v) => {
+        const fileId = v.get('fileId')
+        const image = p.files.find((f) => f.id === fileId)
+        const option = {
+          fileId,
+          title: v.get('title').trim() || image.name.slice(0, 140),
+          source: v.get('source')
+        }
+        if (v.get('page')) option.page = Number(v.get('page'))
+        if (v.get('editUrl')) option.editUrl = v.get('editUrl')
+        const options = p.options.some((o) => o.fileId === fileId)
+          ? p.options.map((o) => (o.fileId === fileId ? option : o))
+          : [...p.options, option]
+        await save({ options })
+        location.hash = 'p/' + pid + '/options'
+      })
+    }
+    case 'choose':
+      return save({ choice: p.choice === id ? null : id })
+    case 'unlist':
+      return promptForm(
+        'Remove from comparison?',
+        '<p>The image stays in Assets. Its comparison details and any selection will be cleared.</p>',
+        'Remove option',
+        () => save({ options: p.options.filter((o) => o.fileId !== id) })
+      )
     case 'preview': {
       show(preview(file, media), true)
       const el = $('.preview pre')

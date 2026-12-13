@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import { Store } from '../lib/store.js'
+
+const checkout = process.env.STORYBENCH_TEST_PLUGINS
+const run = promisify(execFile)
+
+test(
+  'Arch thumbnail pipeline produces local proofs, a saved choice and a two-page editable Canva ZIP',
+  {
+    skip: checkout ? false : 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout',
+    timeout: 30000
+  },
+  async (t) => {
+    const temp = await mkdtemp(join(tmpdir(), 'storybench proofs-'))
+    t.after(() => rm(temp, { recursive: true, force: true }))
+    const store = new Store(join(temp, 'Library'))
+    const { id } = await store.create({ name: 'Feature tour', template: 'walkthrough' })
+    const tool = resolve(checkout, 'plugins/arch-linux/video-pipeline/tools/thumbnail_set.py')
+    const options = {
+      cwd: temp,
+      env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp },
+      timeout: 15000
+    }
+    const brand = {
+      name: 'Example',
+      colors: {},
+      roles: { background: '#153254', text: '#ffffff', accent: '#55ccaa' },
+      fonts: { display: 'DejaVu Sans', body: 'DejaVu Sans', label: 'DejaVu Sans' }
+    }
+    await writeFile(join(temp, 'brand.json'), JSON.stringify(brand))
+    await mkdir(join(temp, 'thumbnail-templates'))
+    const layout = {
+      title: 'Product tutorial',
+      bg: brand.roles.background,
+      layers: [
+        { box: [72, 248, 112, 12], color: brand.roles.accent },
+        {
+          slot: 'headline',
+          text: 'Overview',
+          x: 72,
+          y: 288,
+          w: 1150,
+          size: 78,
+          bold: true,
+          italic: false,
+          k: 0,
+          color: brand.roles.text,
+          font: 'display'
+        }
+      ]
+    }
+    await writeFile(
+      join(temp, 'thumbnail-templates', 'layouts.json'),
+      JSON.stringify({ tutorial: layout })
+    )
+    const ideas = ['Enable notifications', 'Choose alerts'].map((title, i) => ({
+      layout: 'tutorial',
+      title,
+      fields: { headline: title },
+      bg: i ? '#134743' : layout.bg
+    }))
+    await writeFile(join(temp, 'concepts.json'), JSON.stringify(ideas))
+    await run('python3', ['-B', tool, 'brand.json', 'proofs', '--episode', 'concepts.json'], options)
+    const graphics = []
+    for (const [i, idea] of ideas.entries()) {
+      const source = join(temp, 'proofs', '0' + (i + 1) + '-tutorial.jpg')
+      const proof = await store.addFile(id, { kind: 'asset' }, source)
+      const saved = await store.path(id, proof.id)
+      assert.deepEqual(await readFile(saved), await readFile(source))
+      const { stdout } = await run('magick', ['identify', '-format', '%m %wx%h', saved], options)
+      assert.equal(stdout, 'JPEG 1280x720')
+      graphics.push({ fileId: proof.id, title: idea.title, source: 'local' })
+    }
+    await store.update(id, { options: graphics, choice: graphics[1].fileId })
+    const project = await new Store(store.root).get(id)
+    assert.deepEqual(project.options, graphics)
+    assert.equal(project.choice, graphics[1].fileId)
+    const { stdout } = await run(
+      'python3',
+      [
+        '-I',
+        '-c',
+        `import zipfile
+with zipfile.ZipFile("proofs/canva.zip") as z:
+    assert z.namelist() == ["index.html"]
+    print(z.read("index.html").decode("utf-8"))`
+      ],
+      options
+    )
+    assert.equal(stdout.match(/data-document-role="page"/g)?.length, 2)
+    for (const idea of ideas) assert.ok(stdout.includes('>' + idea.title + '</div>'))
+    assert.doesNotMatch(stdout, /https?:/i)
+  }
+)

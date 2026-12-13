@@ -285,3 +285,80 @@ test('Externally corrupted metadata cannot enter the UI, serve files or authoriz
   fs.writeFileSync(manifest, original)
   assert.equal((await store.cleanup()).bytes, 5)
 })
+
+test('Graphic choices work on legacy manifests, span both modes and never delete image files', async (t) => {
+  const store = workspace(t)
+  const { id, folder } = await store.create({ name: 'Graphics' })
+  const manifest = path.join(store.root, folder, '.storybench.json')
+  const legacy = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+  delete legacy.options
+  delete legacy.choice
+  fs.writeFileSync(manifest, JSON.stringify(legacy))
+  assert.deepEqual((await store.get(id)).options, [])
+  assert.equal((await store.get(id)).choice, null)
+
+  const a = await upload(store, id, 'Title.PNG', 'asset')
+  const b = await upload(store, id, 'Proof.svg', 'asset')
+  const editUrl = 'https://www.canva.com/design/ABC_xyz/Fi-4/edit'
+  const first = { fileId: a.id, title: 'Title card', source: 'canva', page: 2, editUrl }
+  const second = { fileId: b.id, title: 'Plugin preview' }
+  const chosen = await store.update(id, {
+    choice: a.id,
+    options: [{ ...first, editUrl: editUrl + '/?tracking=private#token' }, second]
+  })
+  assert.deepEqual(chosen.options, [first, { ...second, source: 'local' }])
+  assert.doesNotMatch(fs.readFileSync(manifest, 'utf8'), /tracking|private|token/)
+  assert.match((await store.history(id)).at(-1).summary, /Title\.PNG/)
+  assert.equal((await store.update(id, { mode: 'slides' })).choice, a.id)
+  assert.equal((await store.update(id, { options: [second] })).choice, null)
+  await store.configure({ policy: { workDays: 0, draftDays: 0, automatic: true } })
+  assert.equal((await store.cleanup(true, 'automatic')).bytes, 0)
+  assert.ok(fs.existsSync(await store.path(id, a.id)))
+
+  await store.update(id, { choice: b.id })
+  const file = await store.path(id, b.id)
+  fs.writeFileSync(file, 'external replacement')
+  const changed = await store.get(id)
+  assert.equal(changed.choice, null)
+  assert.equal(changed.options.length, 1)
+  await store.update(id, { choice: b.id })
+  fs.unlinkSync(file)
+  const missing = await store.get(id)
+  assert.equal(missing.choice, null)
+  assert.deepEqual(missing.options, [])
+  assert.match((await store.history(id)).at(-1).summary, /Proof\.svg/)
+})
+
+test('Graphic metadata rejects untrusted links, wrong file categories, unsupported sources and stale choices', async (t) => {
+  const store = workspace(t)
+  const { id } = await store.create({ name: 'Thumbnails' })
+  const picture = await upload(store, id, 'cover.webp', 'asset')
+  const video = await upload(store, id, 'intro.mp4', 'asset')
+  const draft = await upload(store, id, 'draft.jpg', 'draft')
+  const row = { fileId: picture.id, title: 'Cover' }
+  for (const editUrl of [
+    'https://canva.com/design/ABC/edit',
+    'https://www.canva.com.evil.invalid/design/ABC/edit',
+    'https://foo:password@www.canva.com/design/ABC/edit',
+    'http://www.canva.com/design/ABC/edit',
+    'https://www.canva.com/design/ABC/view',
+    'https://www.canva.com/design/../edit',
+    'https://www.canva.com/design/%2Fedit/edit',
+    'javascript:void(0)'
+  ])
+    await assert.rejects(store.update(id, { options: [{ ...row, editUrl }] }), /Canva/)
+  for (const patch of [
+    { source: 'unknown' },
+    { fileId: video.id },
+    { fileId: draft.id },
+    { fileId: 'unknown' },
+    { page: 0 },
+    { page: 1.2 },
+    { page: 'two' },
+    { title: ' ' }
+  ])
+    await assert.rejects(store.update(id, { options: [{ ...row, ...patch }] }))
+  await assert.rejects(store.update(id, { options: [row, row] }), /Duplicate/)
+  await assert.rejects(store.update(id, { choice: picture.id }), /existing/)
+  assert.deepEqual((await store.get(id)).options, [])
+})

@@ -14,3 +14,11 @@ Use the equivalent OpenCode subagent only when authorized by the user and profil
 Keep design decisions distinct from bulk build and check loops. Respect privacy
 settings. Register review images or the draft deck and the requested exports.
 Leave approvals and delivery to the creator.
+
+For requested thumbnails or slide graphics, check project_context scope options
+and reuse existing work. Save each distinct option under Assets. Call
+register_artifact with option title and source local for a JPG proof or canva
+only for a genuine, locally saved Canva export. Include an approved Canva edit
+URL and one-based page if available. Canva is optional through your connector
+after opt-in. Never upload automatically. Share only explicitly approved artwork
+and public copy. The creator picks the option in Storybench. Keep alternatives.

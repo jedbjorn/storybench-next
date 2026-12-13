@@ -30,6 +30,14 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 ![Starter templates](docs/library.png)
 
+## Compare options without leaving the library
+
+Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. The selection follows you between modes. Replacing the selected file on disk clears that choice.
+
+Canva is optional. Ask your agent to supply local proofs and, if you opt in to its Canva connector, approved edit links or locally saved page exports. A local proof can differ from a Canva import. Storybench displays the supplied source label and opens **Edit in Canva** only when clicked. The app has no Canva login, automatic sync or upload. See [the agent workflow](docs/agents.md).
+
+![Two locally stored graphic options and the selected design](docs/compare.png)
+
 ## Keeping your work
 
 Open the folder beside a production title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
@@ -51,6 +59,6 @@ STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" npm test
 npm run test:browser
 ```
 
-The optional plugin path enables real video and deck builds. Without it, the video test uses small fixtures and the real presentation test skips. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+The optional plugin path enables real video, thumbnail and deck builds. Without it, the video test uses small fixtures and the real presentation and thumbnail tests skip. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
 
 The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and the Arch installer live separately in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows, macOS, desktop client registration and remote hosting are outside this alpha.

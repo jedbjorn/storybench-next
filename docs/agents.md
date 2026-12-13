@@ -132,3 +132,32 @@ For a real local integration check from a checkout, run
 `STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" node --test test/agents.test.js`.
 This uses FFmpeg to synthesize footage in a temporary workspace. The Arch video
 plugin creates the project, resolves a paper edit and renders the cut.
+
+### Thumbnail and slide graphic options
+
+Ask your agent for local proofs. Have it save each distinct image under
+`Assets` once and register that project-relative file with its title.
+
+```json
+{
+  "projectId": "PROJECT_ID",
+  "path": "Assets/first-look.jpg",
+  "option": { "title": "First look", "source": "local" }
+}
+```
+
+Storybench can preview PNG, JPEG, WebP and SVG options offline. Review them
+in either mode. The creator chooses in the app. Agents read `project_context`
+with `scope: "options"` for the image paths, provenance and chosen file ID.
+Use an existing option's file ID to look up that one option. Check this list
+before generating alternatives or making a delivery. Re-registering an image
+with the same path updates its option metadata in place.
+
+Canva is optional through the agent's own connector, after opt-in. No automatic
+uploads. Share only explicitly approved artwork and public copy. When approved,
+add `editUrl` such as `https://www.canva.com/design/DESIGN_ID/edit` and a
+one-based `page` inside the option. A local proof stays `local` even with a
+link. Reserve `source: "canva"` for a genuine Canva export downloaded to
+`Assets`. Storybench stores the agent's declared origin and cannot verify it
+with Canva. If that connector is unavailable, the agent can still prepare JPG
+proofs. Keep unchosen alternatives available for review.
