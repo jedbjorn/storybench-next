@@ -1,0 +1,138 @@
+import { icon, esc, when, size, art } from './ui.js'
+import { templates, fields, effectiveStyle } from './templates.js'
+const btn = (action, id, title, symbol, disabled = false) =>
+  `<button class="icon-btn" data-do="${action}" data-id="${esc(id)}" aria-label="${esc(title)}" title="${esc(title)}" ${disabled ? 'disabled' : ''}>${icon(symbol, 16)}</button>`
+const kinds = {
+  asset: 'Asset',
+  source: 'Source',
+  draft: 'Draft',
+  release: 'Release',
+  work: 'Temporary work'
+}
+const coverable = (f) => isImage(f) || isVideo(f) || /\.pdf$/i.test(f.name)
+const isVideo = (f) => /\.(webm|mov|mp4|m4v)$/i.test(f.name)
+const isImage = (f) => /\.(jpg|jpeg|gif|png|svg|webp)$/i.test(f.name)
+const isText = (f) => /\.(txt|md|srt|vtt)$/i.test(f.name)
+function thumb(f, media, poster) {
+  return coverable(f)
+    ? `<img alt="" loading="lazy" src="${isImage(f) ? media(f) : poster(f)}">`
+    : icon(/\.pdf$/i.test(f.name) ? 'file-text' : 'file', 27)
+}
+export function story(p, media, poster) {
+  const drafts = p.files.filter((f) => f.kind === 'draft' && f.mode === p.mode)
+  const latest = drafts.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const t = templates[p.template]
+  return `<div class="columns"><div>
+ <div class="panel brief"><div class="bar"><h3>${icon('notebook-pen', 18)} Production brief</h3>${btn('brief', '', 'Edit brief', 'pencil')}</div>
+ ${p.brief ? '<div class="prose">' + esc(p.brief) + '</div>' : '<button class="bare" data-do="brief">Add a brief for you and your agent…</button>'}</div>
+ <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><button class="btn" data-do="beat">${icon('plus', 16)} Add beat</button></div>
+ <div class="beats">${
+   p.beats
+     .map(
+       (
+         b,
+         i
+       ) => `<article class="panel beat"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
+ ${b.assets
+   .map((a) => p.files.find((f) => f.id === a))
+   .filter(Boolean)
+   .map(
+     (f) =>
+       `<button class="chip" data-do="preview" data-id="${esc(f.id)}">${thumb(f, media, poster)}${esc(f.name)}</button>`
+   )
+   .join('')}</div>
+ <div class="tools">${btn('up', i, 'Move up', 'arrow-up', !i)}${btn('down', i, 'Move down', 'arrow-down', i === p.beats.length - 1)}${btn('beat', i, 'Edit beat', 'pencil')}${btn('remove', i, 'Remove beat', 'trash-2')}</div></article>`
+     )
+     .join('') || '<div class="empty">Outline the moments you want to share across both formats.</div>'
+ }</div></div>
+ <div class="stack">
+ <article class="panel context"><a href="#p/${p.id}/review" class="cover">${latest && coverable(latest) ? thumb(latest, media, poster) : art(p.template)}</a>
+ <div><h3>${latest ? 'Latest draft' : t.name}</h3><p>${latest ? esc(latest.name) : 'One story, shared across video and slides.'}</p>
+ <a href="#p/${p.id}/review" class="btn">${icon(latest ? 'play' : 'upload', 15)} ${latest ? 'Review draft' : 'Go to review'}</a></div></article>
+ <article class="panel"><div class="bar"><h3>Resources</h3><a href="#p/${p.id}/assets" title="All assets">${icon('arrow-up-right')}</a></div>
+ <p>${p.files.length} file${p.files.length === 1 ? '' : 's'} · ${size(p.files.reduce((a, f) => a + f.size, 0))}</p><button class="btn" data-do="upload">${icon('upload', 16)} Add files</button></article>
+ <article class="panel"><h3>Creative direction</h3><p>${t.name} · ${Object.keys(p.style).length} custom field${Object.keys(p.style).length === 1 ? '' : 's'}</p><a class="textlink" href="#p/${p.id}/direction">Edit project style ${icon('arrow-right', 14)}</a></article></div></div>`
+}
+export function editBeat(p, b) {
+  return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="5" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
+ ${p.files.length ? '<h3>Attach resources</h3><div class="checks">' + p.files.map((f) => `<label><input type="checkbox" name="assets" value="${esc(f.id)}" ${b?.assets.includes(f.id) ? 'checked' : ''}>${esc(f.path)}</label>`).join('') + '</div>' : '<p>Add files in Assets to attach them to a beat.</p>'}`
+}
+export function uploadDialog(kind, mode, files) {
+  return `<p>Files are copied into your production. Existing files are preserved.</p>
+ <label>Save as<select name="kind">${Object.entries(kinds)
+   .map(
+     ([k, label]) =>
+       `<option value="${k}" ${k === kind ? 'selected' : ''}>${label}${['draft', 'release'].includes(k) ? ' · ' + (mode === 'video' ? 'Video' : 'Slides') : ''}</option>`
+   )
+   .join('')}</select></label>
+ ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files and superseded drafts may expire under your storage settings.</small><output></output>`
+}
+export function assetsPage(p, page, category, picked, media, poster) {
+  const release = page === 'release',
+    key = release ? 'release' : category
+  const files = p.files
+    .filter((f) => (!key || f.kind === key) && (!release || f.mode === p.mode))
+    .reverse()
+  return `<div class="bar"><h2>${release ? (p.mode === 'video' ? 'Video' : 'Slide') + ' deliverables' : 'All files'} <small>${files.length}</small></h2>
+ <div class="actions"><button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
+ <button class="btn primary" data-do="upload" data-id="${release ? 'release' : 'asset'}">${icon('upload', 16)} Add files</button></div></div>
+ ${
+   release
+     ? '<p>Only release files for this format appear here. Select files to package or download one at a time.</p>'
+     : '<div class="filters">' +
+       Object.entries({ '': 'All', ...kinds })
+         .map(
+           ([k, label]) =>
+             `<button data-do="filter" data-id="${k}" aria-pressed="${k === key}">${label}</button>`
+         )
+         .join('') +
+       '</div>'
+ }
+ ${files.length ? '<label class="search file-search">' + icon('search', 16) + '<input type="search" aria-label="Find files" placeholder="Find by name or folder"></label><p hidden id="no-files">No matching files.</p>' : ''}
+ <div class="cards files">${files
+   .map(
+     (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
+ <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${esc(f.name)}">${thumb(f, media, poster)}</button><input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${esc(f.name)}" ${picked.has(f.id) ? 'checked' : ''}></div>
+ <div><b title="${esc(f.path)}">${esc(f.name)}</b><p>${kinds[f.kind]}${f.mode ? ' · ' + f.mode : ''} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
+ <div class="tools">${f.kind === 'draft' && f.mode ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
+ <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
+   )
+   .join('')}</div>
+ ${files.length ? '' : '<div class="empty">' + icon('folder-plus', 28) + '<h3>Drop files here</h3><p>Or use Add files to select them from disk.</p></div>'}`
+}
+export function preview(f, media) {
+  const src = media(f)
+  return `<h2>${esc(f.name)}</h2><p>${esc(f.path)} · ${size(f.size)}</p><div class="preview">${isText(f) && f.size <= 2 * 1024 ** 2 ? '<pre>Reading…</pre>' : isVideo(f) ? '<video controls src="' + src + '"></video>' : isImage(f) ? '<img alt="" src="' + src + '">' : /\.(wav|mp3|m4a|ogg)$/i.test(f.name) ? '<audio controls src="' + src + '"></audio>' : /\.pdf$/i.test(f.name) ? '<img alt="First page" src="' + src.replace('/media/', '/pdf/') + '/1">' : '<p>Open the file from its folder to view it.</p>'}</div>
+ <footer><button class="btn" data-do="folder" data-id="${f.id}">Open folder</button><a class="btn primary" href="${src}?download" download>Download file</a></footer>`
+}
+export function stylePage(data, p) {
+  const saved = p?.style ?? data.style,
+    base = p ? effectiveStyle(data.style, { ...p, style: {} }) : {}
+  return `<form id="styles"><div class="bar">${p ? '<h2>Project style</h2>' : '<h1>Global style</h1>'}<button class="btn primary">Save style</button></div>
+ <p>${p ? 'Leave a field empty to use its inherited value. Project preferences take priority.' : 'These preferences apply to every production in this library. Fill in only what you want to override.'} Privacy requirements always combine.</p>
+ <div class="style-fields">${Object.entries(fields)
+   .map(
+     ([k, v]) =>
+       `<label class="panel">${v}${p && base[k] ? '<small>Inherited · ' + esc(base[k]) + '</small>' : ''}<textarea name="${k}" rows="3" maxlength="16000" placeholder="${p ? 'Project preference…' : 'Library preference…'}">${esc(saved[k])}</textarea></label>`
+   )
+   .join('')}</div><footer><button class="btn primary">Save style</button></footer></form>`
+}
+export function storagePage(data, plan) {
+  const files = data.projects.flatMap((x) => x.files),
+    policy = data.policy
+  const total = (rows) => size(rows.reduce((a, b) => a + b.size, 0))
+  return `<h1>Storage</h1><p>${esc(data.root)} · ${size(data.disk.free)} free of ${size(data.disk.total)}</p><div class="columns storage"><div class="stack"><div class="panel"><h2>${total(files)} in this library</h2>
+ <div class="usage">${Object.entries(kinds)
+   .map(
+     ([k, title]) =>
+       '<div><span>' + title + '</span><b>' + total(files.filter((f) => f.kind === k)) + '</b></div>'
+   )
+   .join('')}</div></div>
+ <div class="panel"><div class="bar"><h2>${size(plan.bytes)} reclaimable</h2><button class="btn" data-do="clean" ${plan.items.length ? '' : 'disabled'}>Review cleanup</button></div>
+ ${plan.items.length ? '<div class="filelist">' + plan.items.map((x) => '<div>' + esc(x.path) + ' · ' + size(x.size) + '</div>').join('') + '</div>' : '<p>No files eligible for cleanup.</p>'}</div></div>
+ <form id="policy" class="panel"><h3>Retention</h3><p>Applies to managed files only. Pinned files, beat attachments and drafts with open feedback stay protected.</p>
+ <label>Keep work files (days)<input name="workDays" type="number" min="0" max="3650" required value="${policy.workDays}"></label>
+ <label>Keep superseded drafts (days)<input name="draftDays" type="number" min="0" max="3650" required value="${policy.draftDays}"></label>
+ <label class="check"><input name="automatic" type="checkbox" ${policy.automatic ? 'checked' : ''}> Automatic cleanup</label><p>When enabled, permanently deletes eligible files on startup and hourly while running. Zero days allows immediate removal.</p>
+ <button class="btn primary">Save retention</button></form></div>`
+}

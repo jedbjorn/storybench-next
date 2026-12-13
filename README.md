@@ -1,0 +1,56 @@
+# Storybench 2.0
+
+A private Arch Linux alpha for planning, reviewing and delivering videos and presentations with your own coding agent. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
+
+![Video review with a rectangle on a specific control and a time range](docs/review.png)
+
+## Start on Arch Linux
+
+Use Node.js 24 or newer, npm, FFmpeg, Poppler and xdg-utils. The Arch packages are `nodejs npm ffmpeg poppler xdg-utils`. Use a local filesystem supporting SQLite locking and hard links. The installer uses your home directory and the npm registry.
+
+```sh
+gh repo clone jedbjorn/storybench-next
+cd storybench-next
+./scripts/install-arch.sh --open --root "$HOME/Storybench"
+```
+
+On subsequent runs use `~/.local/bin/storybench-next --open`. The library defaults to `~/Storybench`. Use `--root "/path/to/library"` each time for a different root, or set `STORYBENCH_ROOT`. Keep personal and work projects in separate roots. The original Storybench application and data are independent. There is no automatic migration.
+
+The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops the web server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
+
+## Try a walkthrough
+
+1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
+2. Set **Global style** for the library and override individual fields in **Style**. The project wins over library defaults, then the template fills any gaps. Privacy instructions accumulate. Clear an override to inherit again.
+3. Use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
+4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
+5. In **Review**, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Ask your agent to address the open feedback. It can extract the exact marked frame without loading a whole video. Compare versions using the draft menu. You decide when to resolve each note.
+6. Switch to **Slides**. Ask your agent to adapt the same beats into slides and register a review PDF in `Drafts/Slides`. Switching views is instant. Your agent and pipeline do the actual adaptation and rendering. Review individual PDF pages or named slide images. Use PDF or proof images for HTML decks.
+7. Use **Copy to Release** to keep an independent copy of a draft, or put completed files directly in the release folder. Download, reveal a folder, copy a path or text, or select files and check the ZIP contents. You control uploads and publication.
+
+![Starter templates](docs/library.png)
+
+## Keeping your work
+
+Open the folder beside a production title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
+
+**Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. The suggested ages are seven days for managed work files and thirty days after a managed standalone draft is superseded. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
+
+Update by rerunning the installer from a newer checkout. Stop the old process first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
+
+```sh
+~/.local/share/storybench-next/current/scripts/install-arch.sh --uninstall
+```
+
+## Development and verification
+
+```sh
+npm ci
+npm start -- --open --root "$HOME/Storybench"
+STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" npm test
+npm run test:browser
+```
+
+The optional plugin path enables real video and deck builds. Without it, the video test uses small fixtures and the real presentation test skips. The browser test requires Chromium and uses a disposable library, a private browser profile, synthetic media and an actual MCP subprocess. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+
+The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and the Arch installer live separately in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows, macOS, desktop client registration and remote hosting are outside this alpha.

@@ -1,0 +1,542 @@
+import { icon, esc, when, size, art } from './ui.js'
+import { mountReview } from './review.js'
+import { templates } from './templates.js'
+import { assetsPage, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
+const $ = (q) => document.querySelector(q),
+  app = $('#app'),
+  modal = $('#modal')
+let data,
+  p,
+  page,
+  pid,
+  focus,
+  teardown,
+  timer,
+  plan,
+  category = '',
+  picked = new Set(),
+  pending = false,
+  renderId = 0
+function toast(message) {
+  if (modal.open && $('.dialog-error')) {
+    const note = $('.dialog-error')
+    note.hidden = false
+    note.textContent = message
+  }
+  const el = $('.toast')
+  el.hidden = false
+  el.textContent = message
+  clearTimeout(timer)
+  timer = setTimeout(() => (el.hidden = true), 4500)
+}
+async function api(url, body) {
+  const res = await fetch(
+    '/api/' + url,
+    body == null
+      ? {}
+      : {
+          method: 'POST',
+          headers: { 'X-Storybench': '1' },
+          body: body instanceof File ? body : JSON.stringify(body)
+        }
+  )
+  const value = await res.json()
+  if (!res.ok) throw Error(value.error || 'Could not complete the request')
+  return value
+}
+window.addEventListener('unhandledrejection', (e) => {
+  toast(e.reason.message)
+  if (!data) app.textContent = e.reason.message
+})
+const post = (op, body = {}) => api(op + (p ? '/' + p.id : ''), body)
+const media = (f) => '/media/' + p.id + '/' + f.id
+const poster = (f) => '/poster/' + p.id + '/' + f.id
+const nav = (to, label, n, active = page === to) =>
+  `<a href="#${to}" aria-label="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
+function sidebar() {
+  const total = data.projects.flatMap((x) => x.files).reduce((a, b) => a + b.size, 0)
+  return `<aside class="rail">
+ <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
+ <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}</nav>
+ <div class="recent"><h4>Recent</h4>${
+   data.projects
+     .slice(0, 7)
+     .map((x) =>
+       nav('p/' + x.id, x.name, x.mode === 'video' ? 'clapperboard' : 'presentation', x.id === pid)
+     )
+     .join('') || '<p>Your recent productions will appear here.</p>'
+ }</div>
+ <button class="root" data-do="root" title="${esc(data.root)}">${icon('folder-open', 19)}<span><b>${esc(data.root.split('/').pop() || 'Library')}</b><small>${size(total)} in library</small></span>${icon('arrow-up-right', 15)}</button></aside>`
+}
+const templateCards = () =>
+  Object.entries(templates)
+    .map(
+      ([k, t]) =>
+        `<button data-do="new" data-id="${k}" class="card template">${art(k)}<div><b>${t.name}</b>${icon('arrow-up-right', 17)}<p>${t.description}</p></div></button>`
+    )
+    .join('')
+const modes = { video: 'Video', slides: 'Slides' }
+function home() {
+  return `<header class="heading"><div><div class="eyebrow">Workspace</div><h1>Productions</h1></div><button class="btn primary" data-do="new">${icon('plus')} New production</button></header>
+ ${
+   !data.projects.length
+     ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point. Switch between video and slides at any time.</p><div class="cards templates">${templateCards()}</div></section>
+ <div class="setup"><div>${icon('swatch-book', 26)}<h3>Make it yours</h3><p>Set a default voice and visual style for this library.</p><a href="#style">Set global style ${icon('arrow-right', 15)}</a></div>
+ <div>${icon('unplug', 26)}<h3>Bring your agent</h3><p>Use your projects with Codex, Claude Code or OpenCode.</p><a href="#agents">Connect an agent ${icon('arrow-right', 15)}</a></div></div>`
+     : `<div class="bar"><h2>All productions <small>${data.projects.length}</small></h2><label class="search">${icon('search', 16)}<input type="search" aria-label="Search productions" placeholder="Search productions"></label></div>
+ <div class="cards library">${data.projects
+   .map((x) => {
+     const f = x.files
+       .filter(
+         (f) =>
+           f.kind === 'draft' &&
+           f.mode === x.mode &&
+           /\.(jpg|jpeg|webp|png|mp4|webm|mov|pdf)$/i.test(f.name)
+       )
+       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+     const n = x.notes.filter((n) => !n.resolved).length
+     return `<a href="#p/${x.id}" class="card production" data-name="${esc(x.name.toLowerCase())}"><div class="cover">${f ? '<img loading="lazy" src="/' + (/\.(mp4|mov|webm|pdf)$/i.test(f.name) ? 'poster' : 'media') + '/' + x.id + '/' + f.id + '" alt="">' : art(x.template)}<span>${icon(x.mode === 'video' ? 'video' : 'presentation', 15)} ${modes[x.mode]}</span></div><div><h3>${esc(x.name)}</h3><p>${x.beats.length} beat${x.beats.length === 1 ? '' : 's'} · ${x.files.length} file${x.files.length === 1 ? '' : 's'}${n ? ' · ' + n + ' open notes' : ''}</p><small>${when(x.updatedAt)}</small></div></a>`
+   })
+   .join('')}</div><p id="none" hidden>No matching productions.</p>`
+ }
+ `
+}
+function project() {
+  const tabs = {
+    story: 'Story',
+    assets: 'Assets',
+    review: 'Review',
+    release: 'Release',
+    direction: 'Style',
+    history: 'History'
+  }
+  const open = p.notes.filter(
+    (n) => !n.resolved && p.files.some((f) => f.id === n.fileId && f.mode === p.mode)
+  ).length
+  return `<a href="#home" class="back">${icon('arrow-left', 15)} Productions</a>
+ <header class="heading"><div class="title"><h1>${esc(p.name)}</h1><button class="icon-btn" data-do="rename" title="Rename production">${icon('pencil', 16)}</button><button class="icon-btn" data-do="folder" title="Open folder">${icon('folder-open', 18)}</button></div>
+ <div class="switch">${Object.entries(modes)
+   .map(
+     ([k, v]) =>
+       `<button data-do="mode" data-id="${k}" aria-pressed="${p.mode === k}">${icon(k === 'video' ? 'video' : 'presentation', 16)} ${v}</button>`
+   )
+   .join('')}</div></header>
+ <nav class="tabs">${Object.entries(tabs)
+   .map(
+     ([k, v]) =>
+       `<a href="#p/${pid}/${k}" class="${k === page ? 'active' : ''}">${v}${k === 'review' && open ? ' <em>' + open + '</em>' : ''}</a>`
+   )
+   .join('')}</nav>
+ <div id="view"></div>`
+}
+function agents() {
+  return `<h1>Connect agents</h1><p>Run a setup command once. Your agent can use this library even with Storybench closed.</p>
+ <div class="stack">${data.connections.map((c) => `<article class="panel"><div class="bar"><h2>${esc(c.name)}</h2><button class="btn" data-do="copy" data-id="${c.id}">${icon('copy', 15)} Copy setup</button></div><p>${esc(c.instructions)}</p><pre>${esc(c.config)}</pre></article>`).join('')}</div><p>Try asking your agent to open your production and summarize outstanding feedback. For the Arch pipelines, ask it to call pipeline_skill.</p>`
+}
+function show(html, wide = false) {
+  modal.className = wide ? 'wide' : ''
+  modal.innerHTML =
+    '<div class="dialog-error" role="alert" hidden></div><button data-do="close" class="icon-btn close" aria-label="Close dialog">' +
+    icon('x') +
+    '</button>' +
+    html
+  if (!modal.open) modal.showModal()
+}
+modal.addEventListener('close', () => {
+  modal.innerHTML = ''
+})
+function promptForm(title, inside, submit, handler, wide = false) {
+  show(
+    `<form id="action"><h2>${esc(title)}</h2>${inside}<footer><button type="button" class="btn" data-do="close">Cancel</button><button class="btn primary">${esc(submit)}</button></footer></form>`,
+    wide
+  )
+  $('#action').onsubmit = async (e) => {
+    e.preventDefault()
+    const form = e.target
+    if (form.ariaBusy === 'true') return
+    form.ariaBusy = 'true'
+    try {
+      await handler(new FormData(form), form)
+      modal.close()
+    } finally {
+      form.ariaBusy = 'false'
+    }
+  }
+}
+function create(k) {
+  if (!k)
+    return show(
+      '<h2>New production</h2><p>Choose a starting point.</p><div class="cards templates">' +
+        templateCards() +
+        '</div>',
+      true
+    )
+  const t = templates[k]
+  promptForm(
+    t.name,
+    `<label>Production name<input name="name" maxlength="140" placeholder="Give it a name" required autofocus></label><label>Start in<select name="mode">${Object.entries(
+      modes
+    )
+      .map(
+        ([key, v]) =>
+          '<option value="' + key + '" ' + (t.mode === key ? 'selected' : '') + '>' + v + '</option>'
+      )
+      .join(
+        ''
+      )}</select></label><label>Brief <small>Optional</small><textarea name="brief" rows="4" placeholder="Who is it for? What should they take away?"></textarea></label>`,
+    'Create production',
+    async (values) => {
+      const x = await api('create', { template: k, ...Object.fromEntries(values) })
+      location.hash = 'p/' + x.id
+    }
+  )
+  modal.querySelector('[name=name]').focus()
+}
+async function save(patch) {
+  try {
+    await post('update', { revision: p.revision, patch })
+    await render()
+  } catch (e) {
+    toast(e.message)
+    throw e
+  }
+}
+function select(fileId) {
+  focus = fileId
+  return render()
+}
+async function render() {
+  const seq = ++renderId
+  const [route, id, tab] = location.hash.slice(1).split('/')
+  const state = await api('state')
+  if (seq !== renderId) return
+  teardown?.()
+  teardown = null
+  data = state
+  data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  if (pid !== id || page !== tab) {
+    focus = null
+    picked.clear()
+    category = ''
+  }
+  p = route === 'p' ? data.projects.find((x) => x.id === id) : null
+  pid = p?.id
+  page = p ? tab || 'story' : ['style', 'agents', 'storage'].includes(route) ? route : 'home'
+  document.title = (p ? p.name + ' • ' : '') + 'Storybench'
+  app.innerHTML =
+    sidebar() +
+    `<main><div class="inner"><div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
+    (data.warnings || []).map((w) => '<p class="warning">' + esc(w) + '</p>').join('') +
+    (p ? project() : page === 'home' ? home() : page === 'agents' ? agents() : '<div id="view"></div>') +
+    '</div></main>'
+  const view = $('#view')
+  if (page === 'home') {
+    const input = $('.search input')
+    if (input)
+      input.oninput = () => {
+        let any = false
+        for (const a of document.querySelectorAll('.production')) {
+          a.hidden = !a.dataset.name.includes(input.value.trim().toLowerCase())
+          any ||= !a.hidden
+        }
+        $('#none').hidden = any
+      }
+  }
+  if (page === 'style' || page === 'direction') {
+    view.innerHTML = stylePage(data, p)
+    $('#styles').onsubmit = async (e) => {
+      e.preventDefault()
+      const style = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v.trim()))
+      if (p) await save({ style })
+      else {
+        await api('configure', { style, expectedStyle: data.style })
+        await render()
+      }
+      toast('Style saved')
+    }
+  } else if (page === 'storage') {
+    plan = await api('cleanup')
+    if (seq !== renderId) return
+    view.innerHTML = storagePage(data, plan)
+    $('#policy').onsubmit = async (e) => {
+      e.preventDefault()
+      const f = new FormData(e.target)
+      await api('configure', {
+        policy: {
+          workDays: Number(f.get('workDays')),
+          draftDays: Number(f.get('draftDays')),
+          automatic: f.has('automatic')
+        }
+      })
+      await render()
+      toast('Retention settings saved')
+    }
+  } else if (p) {
+    if (page === 'review') {
+      teardown = mountReview(view, {
+        project: p,
+        mode: p.mode,
+        fileId: focus,
+        save,
+        select,
+        toast,
+        media,
+        poster,
+        upload: () => upload('draft')
+      })
+    } else if (page === 'history') {
+      const events = await api('history/' + pid)
+      view.innerHTML =
+        '<h2>Production history</h2><div class="panel timeline">' +
+        events
+          .reverse()
+          .map(
+            (e) =>
+              `<div><small>v${e.revision} · ${when(e.at)}</small><b>${esc(e.actor)}</b><span>${esc(e.summary)}</span></div>`
+          )
+          .join('') +
+        '</div>'
+    } else if (['assets', 'release'].includes(page)) {
+      view.innerHTML = assetsPage(p, page, category, picked, media, poster)
+      const search = $('.file-search input')
+      if (search)
+        search.oninput = () => {
+          let count = 0
+          for (const el of view.querySelectorAll('[data-path]')) {
+            el.hidden = !el.dataset.path.includes(search.value.toLowerCase().trim())
+            if (!el.hidden) count++
+          }
+          $('#no-files').hidden = !!count
+        }
+    } else view.innerHTML = story(p, media, poster)
+  }
+}
+window.addEventListener('hashchange', () => {
+  modal.close()
+  window.scrollTo(0, 0)
+  render()
+})
+async function changeBeat(index, delta) {
+  const beats = [...p.beats]
+  if (delta === 0) beats.splice(index, 1)
+  else beats.splice(index + delta, 0, beats.splice(index, 1)[0])
+  await save({ beats })
+}
+function upload(kind, files) {
+  const context = p
+  promptForm(
+    'Add files',
+    uploadDialog(kind, p.mode, files),
+    'Add to production',
+    async (values, form) => {
+      const selected = files || values.getAll('files')
+      const target = values.get('kind')
+      const progress = form.querySelector('output')
+      let i = 0
+      for (const file of selected) {
+        if (!file?.name) throw Error('Choose a file')
+        progress.textContent = 'Adding ' + ++i + ' of ' + selected.length + ' · ' + file.name
+        const query = new URLSearchParams({ kind: target, name: file.name })
+        if (['draft', 'release'].includes(target)) query.set('mode', context.mode)
+        const row = await api('add/' + context.id + '?' + query, file)
+        if (target === 'draft' && (context.mode === 'video' || i === 1)) focus = row.id
+      }
+      category = ''
+      await render()
+      toast('Added ' + i + (i === 1 ? ' file' : ' files'))
+    }
+  )
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-do]')
+  if (!b || b.disabled) return
+  const { do: action, id } = b.dataset,
+    i = Number(id)
+  const file = p?.files.find((x) => x.id === id)
+  switch (action) {
+    case 'close':
+      return modal.close()
+    case 'new':
+      return create(id)
+    case 'mode':
+      if (id !== p.mode) {
+        focus = null
+        picked.clear()
+        await save({ mode: id })
+      }
+      break
+    case 'refresh':
+      return render()
+    case 'root':
+      return api('open', {})
+    case 'folder':
+      return post('open', { fileId: id })
+    case 'preview': {
+      show(preview(file, media), true)
+      const el = $('.preview pre')
+      if (el) {
+        const res = await fetch(media(file))
+        el.textContent = res.ok ? await res.text() : 'File unavailable'
+      }
+      break
+    }
+    case 'rename':
+      return promptForm(
+        'Rename production',
+        '<label>Name<input name="name" required maxlength="140" value="' +
+          esc(p.name) +
+          '"></label><p>The folder name stays the same to keep existing file references intact.</p>',
+        'Rename',
+        (v) => save({ name: v.get('name') })
+      )
+    case 'brief':
+      return promptForm(
+        'Edit brief',
+        '<label>Brief<textarea rows="9" name="brief">' + esc(p.brief) + '</textarea></label>',
+        'Save brief',
+        (v) => save({ brief: v.get('brief') })
+      )
+    case 'beat':
+      return promptForm(id ? 'Edit beat' : 'New beat', editBeat(p, p.beats[i]), 'Save beat', (v) => {
+        const beats = [...p.beats],
+          idx = id ? i : beats.length
+        beats[idx] = {
+          ...beats[idx],
+          title: v.get('title'),
+          body: v.get('body'),
+          assets: v.getAll('assets')
+        }
+        return save({ beats })
+      })
+    case 'up':
+    case 'down':
+      return changeBeat(i, action === 'up' ? -1 : 1)
+    case 'remove':
+      return promptForm(
+        'Remove beat?',
+        '<p>' + esc(p.beats[i].title) + ' will be removed. Its files stay in Assets.</p>',
+        'Remove beat',
+        () => changeBeat(i, 0)
+      )
+    case 'upload':
+      return upload(id || 'asset')
+    case 'filter':
+      category = id || ''
+      return render()
+    case 'pin':
+      await post('pin', { fileId: id, pinned: !file.pinned })
+      await render()
+      break
+    case 'release':
+      return promptForm(
+        'Copy draft to Release?',
+        '<p>Keep a separate copy of ' +
+          esc(file.name) +
+          ' for delivery. This uses up to ' +
+          size(file.size) +
+          ' more space. The draft and its feedback stay in Review.</p>',
+        'Copy to Release',
+        async () => {
+          await post('release', { fileId: id })
+          await render()
+          toast('Added to Release')
+        }
+      )
+    case 'copy':
+      await navigator.clipboard.writeText(data.connections.find((x) => x.id === id).config)
+      toast('Setup copied')
+      break
+    case 'path':
+      await navigator.clipboard.writeText([data.root, p.folder, file.path].join('/'))
+      toast('File path copied')
+      break
+    case 'copytext': {
+      if (file.size > 2 * 1024 ** 2) return toast('Open this large file in your text editor.')
+      const res = await fetch(media(file))
+      if (!res.ok) return toast('File unavailable')
+      await navigator.clipboard.writeText(await res.text())
+      toast('Text copied')
+      break
+    }
+    case 'package': {
+      const files = p.files.filter((f) => picked.has(f.id))
+      if (!files.length) return
+      show(
+        '<h2>Package files</h2><p>Check the contents before sharing. Only these files will be included.</p><div class="filelist">' +
+          files
+            .map((f) => '<div>' + esc(f.path) + ' <small>' + size(f.size) + '</small></div>')
+            .join('') +
+          '</div><footer><a class="btn primary" download href="/api/zip/' +
+          pid +
+          '?' +
+          files.map((f) => 'id=' + encodeURIComponent(f.id)).join('&') +
+          '">' +
+          icon('download') +
+          ' Download ZIP · ' +
+          size(files.reduce((a, f) => a + f.size, 0)) +
+          '</a></footer>'
+      )
+      break
+    }
+    case 'clean': {
+      const snapshot = plan
+      return promptForm(
+        'Permanently remove ' + size(snapshot.bytes) + '?',
+        '<p>These files will be deleted from disk. This cannot be undone.</p><div class="filelist">' +
+          snapshot.items.map((x) => '<div>' + esc(x.path) + ' · ' + size(x.size) + '</div>').join('') +
+          '</div>',
+        'Delete files',
+        async () => {
+          const result = await api('clean', { digest: snapshot.digest })
+          await render()
+          toast('Removed ' + size(result.bytes))
+        }
+      )
+    }
+  }
+})
+document.addEventListener('change', (e) => {
+  if (e.target.name !== 'pick') return
+  if (e.target.checked) picked.add(e.target.value)
+  else picked.delete(e.target.value)
+  const b = $('[data-do=package]')
+  b.disabled = !picked.size
+  b.querySelector('span').textContent = picked.size
+    ? 'ZIP selected (' + picked.size + ')'
+    : 'ZIP selected'
+})
+document.addEventListener('dragover', (e) => {
+  if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+})
+document.addEventListener('drop', (e) => {
+  if (!e.dataTransfer.types.includes('Files') || e.target.type === 'file') return
+  e.preventDefault()
+  if (p && !modal.open)
+    upload({ review: 'draft', release: 'release' }[page] || 'asset', Array.from(e.dataTransfer.files))
+})
+// Avoid repainting a playing draft or an in-progress edit when an agent writes.
+setInterval(async () => {
+  if (document.hidden || pending || !data) return
+  pending = true
+  try {
+    const next = await api('changes')
+    if (
+      next.projects.length !== data.projects.length ||
+      next.projects.some(
+        (x) => !data.projects.some((y) => y.id === x.id && y.revision === x.revision)
+      ) ||
+      JSON.stringify(next.style) !== JSON.stringify(data.style) ||
+      JSON.stringify(next.policy) !== JSON.stringify(data.policy)
+    )
+      $('#alert').innerHTML =
+        '<button class="btn" data-do="refresh">' +
+        icon('refresh-cw', 16) +
+        ' Library changed · Refresh</button>'
+    else if ($('#alert')) $('#alert').replaceChildren()
+  } catch {
+    if ($('#alert')) $('#alert').textContent = 'Storybench is offline. Reopen the app to reconnect.'
+  } finally {
+    pending = false
+  }
+}, 6000)
+render()

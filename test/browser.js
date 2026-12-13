@@ -1,0 +1,283 @@
+import { chromium } from 'playwright-core'
+import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { start } from '../lib/server.js'
+
+const tmp = await mkdtemp(join(tmpdir(), 'storybench-browser-')),
+  root = join(tmp, 'Studio')
+const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
+await mkdir(out, { recursive: true })
+const { url, store, server } = await start(root)
+let browser, page, client
+const shot = async (label) => {
+  await page.evaluate(() => document.fonts.ready)
+  await page.mouse.move(1, 1)
+  await page.screenshot({ path: join(out, label + '.png'), fullPage: true })
+}
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: !process.env.HEADED
+  })
+  page = await browser.newPage({ viewport: { width: 1440, height: 940 }, acceptDownloads: true })
+  page.setDefaultTimeout(5500)
+  const errors = []
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.error(m.text())
+  })
+  const $ = (q) => page.locator(q)
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const click = (name) => button(name).click()
+  const tab = (name) => page.getByRole('link', { name, exact: true }).first().click()
+  const fill = (key, value) => $(`[name="${key}"]`).fill(value)
+  const wait = (text) => page.getByText(text, { exact: true }).first().waitFor()
+  const project = async () => (await store.list()).projects[0]
+  const file = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })
+  async function upload(btn, files, kind) {
+    await click(btn)
+    if (kind) await $('select[name="kind"]').selectOption(kind)
+    await $('input[type=file]').setInputFiles(files)
+    await click('Add to production')
+    await $('dialog').waitFor({ state: 'hidden' })
+  }
+  await page.goto(url)
+  await wait('Start with a template')
+  await shot('01-library')
+  await tab('Global style')
+  await fill('voice', 'Plain language. Use the customer’s terminology.')
+  await click('Save style')
+  await wait('Style saved')
+  await tab('Productions')
+  await $('[data-id=walkthrough]').click()
+  await fill('name', 'Smart notifications')
+  await fill('brief', 'Show account owners how to set up a weekly digest and verify the first delivery.')
+  await click('Create production')
+  await wait('Check the result')
+  await click('Add beat')
+  await fill('title', 'Schedule a digest')
+  await fill('body', 'Open notification settings and choose a weekly schedule.')
+  await click('Save beat')
+  await wait('Schedule a digest')
+  await $('.beat').last().getByLabel('Move up').click()
+  await page.waitForFunction(
+    () => document.querySelector('.beat:last-child strong')?.innerText === 'Next steps'
+  )
+  await tab('Style')
+  await fill('voice', 'Speak to administrators.')
+  await click('Save style')
+  await wait('Style saved')
+  assert.equal((await project()).style.voice, 'Speak to administrators.')
+  await tab('Assets')
+  await upload('Add files', [file('outline.md', 'Key ideas')])
+  await page.getByLabel('Find files').fill('RUBBISH')
+  await wait('No matching files.')
+  await page.getByLabel('Find files').fill('outline')
+  await click('Preview outline.md')
+  await wait('Key ideas')
+  await click('Close dialog')
+  await click('Pin to keep')
+  await wait('Pinned')
+  await tab('Story')
+  await click('Edit beat')
+  await $('input[name=assets]').check()
+  await click('Save beat')
+  await $('.chip').waitFor()
+  await shot('02-story')
+  console.log('PASS profile, production, beats, style override, asset attachment and pin')
+  const movie = join(tmp, 'walkthrough-v1.webm')
+  const frame = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  await frame.setContent(`<style>body{background:linear-gradient(125deg,#102149,#295297);font:24px/1.5 sans-serif;color:white;margin:77px 95px}h1{font-size:52px;margin:12px 0 42px;letter-spacing:-.03em}.panel{padding:42px;border-radius:20px;background:white;color:#1c2952;box-shadow:0 12px 34px #152857}p{color:#677395;margin:5px 0 32px}strong{background:#dbf8e9;color:#186443;padding:6px 18px;border-radius:100px;float:right;font-size:20px}small{color:#aad9ff;letter-spacing:.16em;font-size:17px;font-weight:bold}.field{background:#f2f5fc;border:2px solid #cad2e9;border-radius:10px;padding:15px 20px;display:inline-block;width:300px;margin-right:15px}.field span{float:right}b{font-size:30px}.cta{background:#3054c7;padding:15px 48px;display:inline-block;border-radius:10px;color:white}</style>
+<small>02 &nbsp; / &nbsp; ACCOUNT SETTINGS</small><h1>Choose your weekly digest</h1><div class="panel"><strong>Enabled</strong><b>Email notifications</b><p>Receive a single summary of your team's activity.</p>
+<div class="field">Every Friday<span>⌄</span></div><div class="field">09:00 AM<span>⌄</span></div><div class="cta">Save changes</div></div>`)
+  const slide = join(tmp, 'schedule.png')
+  await frame.screenshot({ path: slide })
+  await frame.close()
+  execFileSync('ffmpeg', [
+    '-loglevel',
+    'error',
+    '-loop',
+    '1',
+    '-framerate',
+    '10',
+    '-i',
+    slide,
+    '-t',
+    '5',
+    '-threads',
+    '2',
+    '-c:v',
+    'libvpx',
+    '-crf',
+    '12',
+    '-b:v',
+    '1M',
+    '-pix_fmt',
+    'yuv420p',
+    '-speed',
+    '8',
+    movie
+  ])
+  await tab('Review')
+  await upload('Upload draft', movie)
+  await click('Mark start')
+  await page.getByLabel('Seek').fill('2')
+  await click('Draw box')
+  const box = await $('.review-overlay').boundingBox()
+  await page.mouse.move(box.x + box.width * 0.096, box.y + box.height * 0.515)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.385, box.y + box.height * 0.673, { steps: 10 })
+  await page.mouse.up()
+  await page.getByLabel('Feedback', { exact: true }).fill('Hold on the day selector a little longer.')
+  await click('Add note')
+  await $('.rv-note').waitFor()
+  await $('.rv-jump').click()
+  const note = (await project()).notes[0]
+  assert(note.box.w > 0.2 && note.end === 2 && note.time === 0)
+  // The agent reads the very note just created through the browser.
+  client = new Client({ name: 'browser-handoff', version: '1' })
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['bin/storybench.js', 'mcp', '--root', root]
+    })
+  )
+  const ask = async (name, args) => {
+    const r = await client.callTool({ name, arguments: args })
+    assert(!r.isError, r.content[0].text)
+    return JSON.parse(r.content[0].text)
+  }
+  const pid = (await project()).id
+  const feedback = await ask('project_context', { projectId: pid, scope: 'feedback' })
+  assert.equal(feedback.items[0].text, note.text)
+  assert.deepEqual(feedback.items[0].box, note.box)
+  assert.equal(feedback.items[0].path, 'Drafts/Video/walkthrough-v1.webm')
+  await $('video').evaluate(
+    (v) => v.readyState >= 2 || new Promise((resolve) => (v.onloadeddata = resolve))
+  )
+  await $('.toast').waitFor({ state: 'hidden' })
+  await shot('03-review')
+  const marked = join(tmp, 'marked.png')
+  execFileSync(process.execPath, [
+    'bin/storybench.js',
+    'frame',
+    '--root',
+    root,
+    '--project',
+    pid,
+    '--note',
+    note.id,
+    '--output',
+    marked
+  ])
+  assert.equal((await readFile(marked)).subarray(1, 4).toString(), 'PNG')
+  await click('Resolve')
+  await click('Resolved')
+  await click('Reopen')
+  await click('Open')
+  await $('.rv-jump').waitFor()
+  // Simulate the agent delivering a second cut on disk and notifying MCP.
+  const version = 'Drafts/Video/walkthrough-v2.webm'
+  await writeFile(join(root, (await project()).folder, version), await readFile(movie))
+  await ask('register_artifact', { projectId: pid, path: version })
+  await button('Library changed · Refresh').click({ timeout: 11000 })
+  await page.waitForFunction(
+    () => document.querySelectorAll('select[aria-label="Draft version"] option').length === 2
+  )
+  // Our original version is still selected. Switching versions must not move any feedback.
+  await page.getByLabel('Draft version').selectOption({ index: 0 })
+  await $('.rv-note').waitFor({ state: 'detached' })
+  assert.equal(await $('.rv-note').count(), 0)
+  await page.getByLabel('Draft version').selectOption({ index: 1 })
+  await $('.rv-note').waitFor()
+  console.log('PASS video range, rectangle, resolve, reopen, draft history')
+  await click('Slides')
+  await wait('Review a slide deck')
+  const deck = await browser.newPage()
+  await deck.setContent(
+    '<style>@page{size:11in 6in;margin:1in}h1{font:64px sans-serif;color:#14264e;break-after:page}</style><h1>Choose a schedule</h1><h1>Check the result</h1>'
+  )
+  const pdf = await deck.pdf({ preferCSSPageSize: true })
+  await deck.close()
+  await upload('Upload draft', [{ name: 'Walkthrough.pdf', buffer: pdf, mimeType: 'application/pdf' }])
+  await click('Next slide')
+  await page.getByLabel('Feedback', { exact: true }).fill('Add a link to the documentation.')
+  await click('Add note')
+  await $('.rv-note').waitFor()
+  assert.equal((await project()).notes.at(-1).slide, 2)
+  await $('.rv-frame img').waitFor()
+  await shot('04-slides')
+  await click('Copy to Release')
+  await $('dialog .primary').click()
+  await wait('Added to Release')
+  await tab('Story')
+  await wait('Schedule a digest')
+  await tab('Release')
+  await upload('Add files', [file('summary.txt', 'Final notes')])
+  for (const b of await $('input[name=pick]').all()) await b.check()
+  await click('ZIP selected (2)')
+  const download = page.waitForEvent('download')
+  await $('dialog a[download]').click()
+  const d = await download
+  assert.equal((await readFile(await d.path())).subarray(0, 2).toString(), 'PK')
+  await click('Close dialog')
+  console.log('PASS shared story, real PDF page annotation and ZIP delivery')
+  await tab('Assets')
+  await upload('Add files', file('scratch.txt', 'temporary'), 'work')
+  await tab('Storage')
+  await fill('workDays', '0')
+  await click('Save retention')
+  await wait('Retention settings saved')
+  await click('Review cleanup')
+  await click('Delete files')
+  await wait('No files eligible for cleanup.')
+  assert(!(await project()).files.find((f) => f.kind === 'work'))
+  assert.equal((await project()).files.length, 6)
+  await tab('Connect agents')
+  await wait('OpenCode')
+  await tab('Productions')
+  await $('.production').click()
+  await wait('Schedule a digest')
+  await page.reload()
+  await wait('Schedule a digest')
+  await tab('History')
+  await $('.timeline').waitFor()
+  await page.setViewportSize({ width: 390, height: 840 })
+  await tab('Story')
+  await $('.beat').first().waitFor()
+  await shot('05-mobile')
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('link', { name: 'Productions', exact: true }).first().click()
+  await $('.production').waitFor()
+  await click('New production')
+  await $('dialog [data-id=youtube]').click()
+  await fill('name', 'Inside the studio')
+  await click('Create production')
+  await wait('The hook')
+  await tab('Productions')
+  await $('.production').nth(1).waitFor()
+  await shot('06-projects')
+  assert.deepEqual(errors, [])
+  console.log('PASS cleanup, agent settings, persistence, mobile layout and second project')
+} catch (err) {
+  if (page) {
+    await shot('failure')
+    console.error((await page.locator('body').innerText()).slice(-900))
+  }
+  throw err
+} finally {
+  await client?.close()
+  await browser?.close()
+  server.closeAllConnections()
+  server.close()
+  await rm(tmp, { recursive: true, force: true })
+}
