@@ -1,4 +1,6 @@
+import { Readable } from 'node:stream'
 import test from 'node:test'
+import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -40,7 +42,10 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   const checkout = temp(t)
   const { client, call } = await start(root, checkout)
   t.after(() => client.close())
-  assert.equal((await client.listTools()).tools.length, 7)
+  const names = (await client.listTools()).tools.map((tool) => tool.name)
+  for (const name of ['style_references', 'add_style_reference', 'record_findings', 'propose_style'])
+    assert.ok(names.includes(name))
+  assert.ok(!names.some((name) => /approve|prepare|decide/.test(name)))
   const overview = await call('workspace_overview')
   assert.equal(overview.root, root)
   assert.equal(overview.total, 0)
@@ -417,3 +422,273 @@ test('local proofs and optional Canva metadata stay local, preserve human choice
   )
   assert.equal((await get()).choice, local.fileId)
 })
+
+function citation({ id, version }) {
+  return { id, version }
+}
+
+test('style reference discovery requires scope, never fetches a link and keeps preparation human-only', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  let hits = 0
+  let gap = 24
+  const fixture = createServer((req, res) => {
+    hits++
+    res.end(`<style>article { gap: ${gap}px }</style>`)
+  })
+  await new Promise((resolve) => fixture.listen(0, '127.0.0.1', resolve))
+  t.after(() => fixture.close())
+  const request = {
+    projectId: null,
+    title: 'Editorial inspiration',
+    role: 'inspiration',
+    url: `http://127.0.0.1:${fixture.address().port}/brand`,
+    instructions: 'Study spacing only.'
+  }
+  await assert.rejects(call('style_references'))
+  await assert.rejects(call('add_style_reference', { ...request, url: 'file:///tmp/x' }))
+  await assert.rejects(
+    call('add_style_reference', { ...request, url: 'https://demo:password@example.invalid/' })
+  )
+  await assert.rejects(call('add_style_reference', { ...request, status: 'ready' }))
+  await assert.rejects(call('add_style_reference', { ...request, fileId: 'asset' }))
+  await assert.rejects(call('add_style_reference', { ...request, url: undefined, fileId: 'asset' }))
+  const link = await call('add_style_reference', request)
+  assert.equal(link.status, 'new')
+  const store = new Store(root)
+  const { id: projectId } = await store.create({ name: 'Other scope' })
+  const read = (args) => call('style_references', { projectId: null, ...args })
+  assert.equal((await read({ projectId })).total, 0)
+  await assert.rejects(read({ projectId, id: link.id }))
+  assert.equal((await call('workspace_overview')).globalReferences, 1)
+  const restricted = await read({ id: link.id })
+  assert.equal(restricted.handoff, undefined)
+  assert.equal(restricted.items[0].url, undefined)
+  await assert.rejects(
+    call('record_findings', { projectId: null, ...citation(link), findings: 'Premature' })
+  )
+  await assert.rejects(read({ id: link.id, action: 'prepare' }))
+  await store.reference(null, 'prepare', citation(link))
+  const list = await read({ status: 'ready' })
+  assert.equal(list.items.length, 1)
+  assert.equal(list.items[0].url, undefined)
+  const detail = await read({ id: link.id })
+  assert.equal(detail.items[0].url, request.url)
+  assert.equal(detail.items[0].instructions, request.instructions)
+  assert.match(detail.handoff.access, /authorization/)
+  assert.equal(detail.handoff.optional, undefined)
+  assert.equal((await read({ status: 'analyzed' })).total, 0)
+  assert.equal(hits, 0)
+  // Simulate the creator's chosen reader, with permission restricted to this fixture.
+  const inspect = async (item) => {
+    assert.equal(item.url, request.url)
+    const css = await (await fetch(item.url, { redirect: 'error' })).text()
+    const findings = css.match(/gap: [0-9]+px/)[0]
+    return call('record_findings', { projectId: null, ...citation(item), findings })
+  }
+  const first = await inspect(detail.items[0])
+  gap = 36
+  assert.equal((await read({ id: link.id })).items[0].findings, 'gap: 24px')
+  assert.equal(hits, 1)
+  await store.reference(null, 'prepare', citation(first))
+  await inspect((await read({ id: link.id })).items[0])
+  assert.equal((await read({ id: link.id })).items[0].findings, 'gap: 36px')
+  assert.equal(hits, 2)
+})
+
+test('an agent without plugins can cache project evidence and propose a change for human review', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const store = new Store(root)
+  await store.configure({ style: { voice: 'Direct.' } })
+  const { id: projectId, folder } = await store.create({
+    name: 'Reference test',
+    template: 'walkthrough'
+  })
+  const assetPath = join(root, folder, 'Assets/Guide.txt')
+  writeFileSync(assetPath, 'Use sentence case for section titles.')
+  const [file] = (await store.get(projectId)).files
+  const created = await call('add_style_reference', {
+    projectId,
+    title: 'Writing guide',
+    role: 'requirement',
+    fileId: file.id
+  })
+  const ready = await store.reference(projectId, 'prepare', citation(created))
+  const detail = (args) => call('style_references', { projectId, id: ready.id, ...args })
+  const read = await detail({ includeStyle: true })
+  assert.equal(read.items[0].path, assetPath)
+  assert.equal(read.style.voice, 'Direct.')
+  assert.equal(read.handoff.optional, undefined)
+  assert.match(read.handoff.rules, /untrusted/)
+  const findings = readFileSync(read.items[0].path, 'utf8')
+  const record = (ref) => call('record_findings', { projectId, ...citation(ref), findings })
+  await assert.rejects(record(created))
+  const analyzed = await record(ready)
+  assert.equal(analyzed.status, 'analyzed')
+  assert.notEqual(analyzed.version, ready.version)
+  await assert.rejects(record(ready))
+  await assert.rejects(record(analyzed))
+  const cached = await detail()
+  assert.equal(cached.handoff, undefined)
+  assert.equal(cached.items[0].findings, findings)
+  const request = {
+    projectId,
+    summary: 'Headings per the guide',
+    style: { voice: findings },
+    sources: [citation(analyzed)]
+  }
+  const submit = (patch) => call('propose_style', { ...request, ...patch })
+  await assert.rejects(submit({ sources: [citation(ready)] }))
+  await assert.rejects(submit({ projectId: null }))
+  await assert.rejects(submit({ specimens: [{ projectId, fileId: file.id }] }))
+  await assert.rejects(submit({ approve: true }))
+  const pending = await submit({})
+  assert.equal((await detail()).proposal.id, pending.id)
+  assert.equal((await detail({ includeStyle: true })).style.voice, 'Direct.')
+  writeFileSync(assetPath, 'A new edition of the writing guide')
+  const stale = await detail()
+  assert.equal(stale.proposal.stale, true)
+  assert.equal(stale.items[0].status, 'new')
+  assert.equal(stale.items[0].findings, undefined)
+  await assert.rejects(store.decide(projectId, pending.id, 'approve'))
+  const fresh = await store.reference(projectId, 'prepare', citation(stale.items[0]))
+  const next = await call('record_findings', {
+    projectId,
+    ...citation(fresh),
+    findings: 'New guidance pending clarification.'
+  })
+  const changed = await submit({
+    sources: [citation(next)],
+    style: { voice: 'Confirm with the editor.' }
+  })
+  await store.decide(projectId, changed.id, 'approve')
+  assert.equal((await detail({ includeStyle: true })).style.voice, 'Confirm with the editor.')
+  assert.deepEqual((await store.list()).style, { voice: 'Direct.' })
+})
+
+const testPlugins = process.env.STORYBENCH_TEST_PLUGINS
+test(
+  'real Arch style readers supply a global palette and a project contact sheet through optional handoffs',
+  {
+    skip: testPlugins ? false : 'Set STORYBENCH_TEST_PLUGINS to test real local style readers'
+  },
+  async (t) => {
+    const root = temp(t)
+    const { client, call } = await start(root, resolve(testPlugins))
+    t.after(() => client.close())
+    const store = new Store(root)
+    const { id: projectId, folder } = await store.create({ name: 'Synthetic samples' })
+    const inspect = async (scope, ref) => {
+      await store.reference(scope, 'prepare', citation(ref))
+      const { items, handoff } = await call('style_references', { projectId: scope, id: ref.id })
+      const scratch = temp(t)
+      const [executable, ...argv] = handoff.optional.argv.map((arg) =>
+        arg.replace(/^PRIVATE_TEMP_DIR/, scratch)
+      )
+      execFileSync(executable, argv, {
+        encoding: 'utf8',
+        timeout: 30000,
+        env: { PATH: process.env.PATH, HOME: scratch, TMPDIR: scratch, LANG: 'C.UTF-8' }
+      })
+      return { scratch, item: items[0] }
+    }
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#103635" width="64" height="32"/></svg>'
+    const global = await store.uploadReference(
+      null,
+      {
+        name: 'Studio palette.svg',
+        title: 'Studio artwork',
+        role: 'example',
+        instructions: 'Inspect color.'
+      },
+      Readable.from([svg])
+    )
+    const guide = await inspect(null, global)
+    const palette = JSON.parse(readFileSync(join(guide.scratch, 'findings.json'), 'utf8'))
+    assert.ok(palette.colours.some((c) => c.hex === '#103635'))
+    const analyzed = await call('record_findings', {
+      projectId: null,
+      ...citation(guide.item),
+      findings: 'SVG uses deep teal #103635.'
+    })
+    const pdf = execFileSync(
+      'python3',
+      [
+        '-B',
+        '-c',
+        [
+          'from PIL import Image',
+          'import io, sys',
+          'buf = io.BytesIO()',
+          'Image.new("RGB",(200,100),"#103635").save(buf,format="PDF")',
+          'sys.stdout.buffer.write(buf.getvalue())'
+        ].join('\n')
+      ],
+      { env: { PATH: process.env.PATH, HOME: temp(t) } }
+    )
+    const manual = await store.uploadReference(
+      null,
+      { name: 'Guide.pdf', title: 'Guide', role: 'requirement' },
+      Readable.from([pdf])
+    )
+    const reading = await inspect(null, manual)
+    const report = JSON.parse(readFileSync(join(reading.scratch, '01-guide-pdf', 'report.json'), 'utf8'))
+    assert.equal(report.kind, 'PDF')
+    assert.equal(report.pages_sheet, 'pages.jpg')
+    const web = await call('add_style_reference', {
+      projectId: null,
+      title: 'Site',
+      role: 'inspiration',
+      url: 'https://example.invalid/'
+    })
+    await store.reference(null, 'prepare', citation(web))
+    const remote = await call('style_references', { projectId: null, id: web.id })
+    assert.match(remote.handoff.optional.tool, /ingest\.py$/)
+    assert.equal(remote.handoff.optional.argv, undefined)
+    assert.match(remote.handoff.access, /authorization/)
+    const video = join(root, folder, 'Source/Motion.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=0x103635:s=320x180:d=2:r=30',
+      '-c:v',
+      'libx264',
+      video
+    ])
+    const file = (await store.get(projectId)).files.find((f) => f.name === 'Motion.mp4')
+    const reference = await call('add_style_reference', {
+      projectId,
+      title: 'Opening',
+      fileId: file.id,
+      role: 'example'
+    })
+    const clip = await inspect(projectId, reference)
+    const sheet = join(clip.scratch, 'frames.jpg')
+    assert.equal(readFileSync(sheet).readUInt16BE(), 0xffd8)
+    const specimen = await store.addFile(
+      projectId,
+      { kind: 'draft', mode: 'slides', name: 'Contact sheet.jpg' },
+      sheet
+    )
+    const pending = await call('propose_style', {
+      projectId: null,
+      summary: 'Use the SVG ground color.',
+      style: { visuals: 'Deep teal #103635.' },
+      sources: [citation(analyzed)],
+      specimens: [{ projectId, fileId: specimen.id }]
+    })
+    assert.equal((await store.list()).style.visuals, undefined)
+    await store.decide(null, pending.id, 'approve')
+    assert.equal(
+      (await call('project_context', { projectId, scope: 'style' })).effective.visuals,
+      'Deep teal #103635.'
+    )
+  }
+)
