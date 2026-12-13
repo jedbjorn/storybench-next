@@ -1,0 +1,57 @@
+{
+  "brand": "brand.json",
+  "title": "The Tideglass Line",
+  "description": "A fictional train journey from Alder Quay to the coast.",
+  "context": ["Line Atlas", "The Tideglass Line"],
+  "slides": [
+    {
+      "id": "departure",
+      "title": "Departure",
+      "eyebrow": "Alder Quay · 05:12",
+      "heading": "The first train leaves in darkness",
+      "aside": "The station clock is five minutes fast. It always has been.",
+      "minutes": 0.5,
+      "layout": "story",
+      "diagram": "assets/diagrams/departure.svg",
+      "alt": "Under a thin moon, a coral train lights its windows beside the platform clock at Alder Quay.",
+      "stages": ["Wake the station", "Bring in the train", "Light the windows"],
+      "notes": [
+        "Imagine a railway on a coast that exists only on this map. At 05:12 the clock at Alder Quay already reads 05:17. The locals know better than to run.",
+        "Bring in the train. Wait for the windows to glow, then invite everyone to take a seat on the right. That detail matters at the last stop."
+      ]
+    },
+    {
+      "id": "route",
+      "title": "Route",
+      "eyebrow": "Fern Pass · 05:38",
+      "heading": "Three stops before sunrise",
+      "aside": "The tracks turn inland for a single stretch, high above the river.",
+      "minutes": 0.75,
+      "layout": "story",
+      "diagram": "assets/diagrams/route.svg",
+      "alt": "The railway climbs from Alder Quay across a winding river to Fern Pass, then follows the headland to Tideglass.",
+      "stages": ["Alder Quay", "Fern Pass", "Tideglass"],
+      "notes": [
+        "Trace the journey one stop at a time. Leave Alder Quay at 05:12 and cross the river. Ask where the track can get through the hills.",
+        "Reveal Fern Pass at 05:38. We have travelled for twenty-six minutes. The sea has disappeared behind the ridge.",
+        "Reveal Tideglass at 06:04. Hold the full route on screen so the turn back toward the water is clear."
+      ]
+    },
+    {
+      "id": "arrival",
+      "title": "Arrival",
+      "eyebrow": "Tideglass · 06:04",
+      "heading": "The sea appears all at once",
+      "aside": "From the right-hand window, the first thing you see is the lamp.",
+      "minutes": 0.5,
+      "layout": "story",
+      "diagram": "assets/diagrams/arrival.svg",
+      "alt": "A lighthouse shines across a quiet bay as the sun breaks over the horizon beyond the tunnel mouth.",
+      "stages": ["Through the tunnel", "The lighthouse", "Sunrise"],
+      "notes": [
+        "Return to the right-hand seat. Let the tunnel frame the empty water for a breath, then bring up the beacon.",
+        "As the sun rises, pause. The station clock was fast, but we arrived just in time."
+      ]
+    }
+  ]
+}

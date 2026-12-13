@@ -1,0 +1,23 @@
+{
+  "name": "Line Atlas",
+  "colors": {
+    "midnight": "#0A1B2B",
+    "ink": "#142F44",
+    "ivory": "#FFF0D7",
+    "honey": "#FFD186",
+    "tide": "#83DFD4",
+    "mist": "#B1C9CE"
+  },
+  "roles": {
+    "background": "midnight", "text": "ivory", "accent": "honey",
+    "surface": "ink", "secondary": "tide", "muted": "mist"
+  },
+  "fonts": { "display": "serif", "body": "sans-serif", "label": "monospace" },
+  "type": { "heading_weight": 400, "heading_tracking": -0.035, "heading_scale": 1.15, "separator": " / " },
+  "deck": {
+    "chrome": "minimal", "backdrop": "flat", "radius": 4,
+    "keys": "updown", "transition": "fade",
+    "motion": { "delay_ms": 450, "draw_ms": 1100, "gap_ms": 700, "slide_ms": 550 }
+  },
+  "style": ["Midnight sea, warm brass lights and the flat silhouettes of a railway poster."]
+}
