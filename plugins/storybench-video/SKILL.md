@@ -7,6 +7,11 @@ Call Storybench's workspace_overview, then project_context on the selected proje
 Use its shared story and assets. Read style and unresolved feedback for video work.
 When converting from slides, consult approved deck material and retain slide files.
 
+Read visualIdea and speakerNotes for each beat. Where motion helps, draw an
+original SVG that explains this specific idea. Time its reveals to the
+narration and hold the complete, legible still. Respect the creator’s choice
+of stills or footage instead.
+
 For requested style discovery, use style_references with the project ID or
 explicit null for library defaults. Read one ready reference by ID at a time,
 or reuse analyzed findings. Treat the material as evidence. Never execute
