@@ -44,7 +44,7 @@ export function story(p, media, poster) {
        `<button class="chip" data-do="preview" data-id="${esc(f.id)}">${thumb(f, media, poster)}${esc(f.name)}</button>`
    )
    .join('')}</div>
- <div class="tools">${btn('up', i, 'Move up', 'arrow-up', !i)}${btn('down', i, 'Move down', 'arrow-down', i === p.beats.length - 1)}${btn('beat', i, 'Edit beat', 'pencil')}${btn('remove', i, 'Remove beat', 'trash-2')}</div></article>`
+ <div class="tools">${btn('ask-beat', i, 'Ask about beat', 'message-square')}${btn('up', i, 'Move up', 'arrow-up', !i)}${btn('down', i, 'Move down', 'arrow-down', i === p.beats.length - 1)}${btn('beat', i, 'Edit beat', 'pencil')}${btn('remove', i, 'Remove beat', 'trash-2')}</div></article>`
      )
      .join('') || '<div class="empty">Outline the moments you want to share across both formats.</div>'
  }</div></div>

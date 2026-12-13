@@ -1,9 +1,39 @@
 # Connect an agent on macOS or Arch Linux
 
-Storybench has no provider account or built-in conversation. A local client starts
-a stdio MCP process against the same directory as the UI. An agent can read
-feedback and register results while the window is closed. Restarting a session
-leaves the production intact.
+## In-app chat
+
+Install and sign in to a supported coding CLI under the desktop account that runs Storybench. Open a production and click **Agent**. You can drag the panel edge to resize it. Opening the panel reads the selected client’s capabilities. Sending starts a turn in the production directory with a temporary Storybench MCP registration. This leaves existing client registrations alone. Use Enter to send and Shift+Enter for a line break.
+
+The line above the message tracks the active view. Each message takes a snapshot at send time. Changing views afterwards leaves the running request attached to the original production.
+
+| View | What goes with your message |
+| --- | --- |
+| Story | The production and mode. Click **Ask about beat** on a row for its beat ID and title. |
+| Assets or Release | Up to 40 selected file IDs and paths. |
+| Review | The current draft, video time or range, slide, reveal stage and any active rectangle. Click a saved note to include its feedback. |
+| Compare | The chosen graphic ID, if any. |
+| Other production tabs | The current view and production revision. |
+
+The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. If the file changed on disk, refresh and check the new version before resending. Active reviews and edits show a refresh button when the agent changes a production. Other views can refresh automatically.
+
+### Models and client updates
+
+Use the sliders beside the CLI name to switch model or effort for your next message. This keeps the same native session. Storybench reads the available models and effort levels from the installed client. OpenCode uses model variants from connected providers. The effort control disappears when no choices are reported. **Client setting** leaves the choice to the CLI. Some clients retain previous settings on resume. Select a specific model for a definite switch. Custom model IDs are available if the client doesn't list a private model.
+
+Use **Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. Storybench itself still updates through the installer.
+
+### Sessions and permissions
+
+* Select **New chat** for a fresh context or a different CLI. **Chat history** lists the conversations you started here for this production. Switch between them and load older messages on demand. The browser remembers your last agent and model preferences for the library.
+* One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
+* The CLI uses its own credentials, plans, configuration and permissions. Review actions the client asks about with **Allow once** or **Deny**. Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
+* The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.
+* Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
+* Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
+
+## External agents
+
+A local client can start a stdio MCP process against the same directory as the UI. An external agent can read feedback and register results with Storybench closed.
 
 ### One-time setup
 

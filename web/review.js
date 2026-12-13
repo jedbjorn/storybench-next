@@ -154,7 +154,27 @@ export function mountReview(el, ctx) {
     if (!video) return !isPdf(file) || note.slide === session.slide
     return note.time <= session.time + 0.02 && session.time <= (note.end ?? note.time + 0.12)
   }
+  ctx.bindReview(() => {
+    if (!ready) return {}
+    const selected =
+      !session.box &&
+      session.range == null &&
+      notes.find((n) => n.id === session.selected && n.resolved === session.resolved && here(n))
+    const target = session.box || session.range != null ? anchor() : position()
+    if (selected?.end != null) Object.assign(target, { time: selected.time, end: selected.end })
+    const box = session.box || selected?.box
+    return {
+      review: {
+        fileId: file.id,
+        changedAt: file.changedAt ?? file.createdAt,
+        ...target,
+        ...(box ? { box } : {})
+      },
+      ...(selected ? { noteId: selected.id } : {})
+    }
+  })
   function clock() {
+    ctx.changed()
     const target = anchor()
     const invalid = target.end != null && target.end <= target.time
     const hasMark = session.box || session.range != null || drawing
@@ -249,6 +269,7 @@ export function mountReview(el, ctx) {
   }
 
   function jump(note) {
+    if (!session.draft) clearMark()
     session.selected = note.id
     if (note.resolved !== session.resolved) {
       session.resolved = note.resolved

@@ -1,3 +1,4 @@
+import { createChat } from './chat.js'
 import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
@@ -51,11 +52,30 @@ window.addEventListener('unhandledrejection', (e) => {
   toast(e.reason.message)
   if (!data) app.textContent = e.reason.message
 })
+const chat = createChat({
+  api,
+  toast,
+  refresh: async (projectId) => {
+    if (projectId !== pid) return
+    const previous = p
+    const update = (await api('changes')).projects.find((x) => x.id === projectId)
+    if (previous !== p || !update || update.revision === p.revision) return
+    if (
+      modal.open ||
+      page === 'direction' ||
+      page === 'review' ||
+      document.querySelector('.file-search input')?.value
+    ) {
+      $('#alert').innerHTML =
+        '<button class="btn" data-do="refresh">Agent made changes · Refresh</button>'
+    } else await render()
+  }
+})
 const post = (op, body = {}) => api(op + (p ? '/' + p.id : ''), body)
 const media = (f) => '/media/' + p.id + '/' + f.id
 const poster = (f) => '/poster/' + p.id + '/' + f.id
 const nav = (to, label, n, active = page === to) =>
-  `<a href="#${to}" aria-label="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
+  `<a href="#${to}" aria-label="${esc(label)}" title="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
 function sidebar() {
   const total =
     data.detached.bytes +
@@ -123,7 +143,7 @@ function project() {
   const open = p.notes.filter(
     (n) => !n.resolved && p.files.some((f) => f.id === n.fileId && f.mode === p.mode)
   ).length
-  return `<a href="#home" class="back">${icon('arrow-left', 15)} Productions</a>
+  return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
  <header class="heading"><div class="title"><h1>${esc(p.name)}</h1><button class="icon-btn" data-do="rename" title="Rename production">${icon('pencil', 16)}</button><button class="icon-btn" data-do="folder" title="Open folder">${icon('folder-open', 18)}</button></div>
  <div class="switch">${Object.entries(modes)
    .map(
@@ -251,6 +271,8 @@ async function render() {
     (data.warnings || []).map((w) => '<p class="warning">' + esc(w) + '</p>').join('') +
     (p ? project() : page === 'home' ? home() : page === 'agents' ? agents() : '<div id="view"></div>') +
     '</div></main>'
+  let reviewContext
+  chat.bind(p, page, data.root, picked, () => reviewContext?.())
   const view = $('#view')
   if (page === 'home') {
     const input = $('.search input')
@@ -310,6 +332,10 @@ async function render() {
   } else if (p) {
     if (page === 'review') {
       teardown = mountReview(view, {
+        bindReview: (read) => {
+          reviewContext = read
+        },
+        changed: chat.context,
         show,
         project: p,
         mode: p.mode,
@@ -479,6 +505,10 @@ document.addEventListener('click', async (e) => {
         'Rename',
         (v) => save({ name: v.get('name') })
       )
+    case 'chat':
+      return chat.toggle()
+    case 'ask-beat':
+      return chat.beat(p.beats[i])
     case 'agent-brief': {
       const direction =
         p.mode === 'slides'
@@ -622,6 +652,7 @@ document.addEventListener('change', (e) => {
   if (e.target.name !== 'pick') return
   if (e.target.checked) picked.add(e.target.value)
   else picked.delete(e.target.value)
+  chat.context()
   const b = $('[data-do=package]')
   b.disabled = !picked.size
   b.querySelector('span').textContent = picked.size

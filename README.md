@@ -20,6 +20,14 @@ Next time open **Storybench Next** from Applications. Use the Mac menu bar or Li
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
+## Talk to your agent beside the draft
+
+Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. The CLI handles sign-in, model execution and delegation. You can also use an external agent through **Connect agents**, or work without a running agent.
+
+Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
+
+![Storybench showing the live model and effort picker alongside the second reveal of a slide](docs/chat.png)
+
 ## Try a live presentation
 
 Select **New production → Try sample deck → Create sample**. The Tideglass Line is an original three-slide story with nine SVG reveals, editable sources and speaker notes. You can also open the [offline deck](examples/line-atlas/README.md) directly from disk. The sample needs no agent or plugin installation.
@@ -37,7 +45,7 @@ The live player accepts decks from the [supported presentation engine](https://g
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
 2. Set **Global style** for the library and override individual fields in **Style**. The project wins over library defaults, then the template fills any gaps. Privacy instructions accumulate. Clear an override to inherit again.
-3. Use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
+3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Ask your agent to address the open feedback. It can extract the exact marked frame without loading a whole video. Compare versions using the draft menu. You decide when to resolve each note.
 6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
@@ -100,3 +108,15 @@ The optional plugin path enables real video, thumbnail and deck builds, plus loc
 For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
 
 The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows and in-app updates are on the [release roadmap](docs/desktop.md#release-roadmap).
+
+### CLI integration checks
+
+The standard browser run exercises the sidebar using a scripted agent and a real project MCP subprocess. On a test machine with all three clients installed, the following also checks the real executables against isolated local model fixtures. This does not test your subscription, billing or cloud login.
+
+```sh
+export STORYBENCH_TEST_CODEX="$(command -v codex)"
+export STORYBENCH_TEST_CLAUDE="$(command -v claude)"
+export STORYBENCH_TEST_OPENCODE="$(command -v opencode)"
+node --test test/chat*.test.js
+node test/chat.native.js
+```

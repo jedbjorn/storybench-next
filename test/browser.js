@@ -1,6 +1,6 @@
 import { fixturePDF, launchBrowser, codec, movieType } from './browser-driver.js'
 import { runtimeEnv } from '../lib/platform.js'
-import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile, readFile, symlink } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -13,7 +13,17 @@ const tmp = await mkdtemp(join(tmpdir(), 'storybench-browser-')),
   root = join(tmp, 'Studio')
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-const { url, store, server } = await start(root)
+let videoHandoff
+await symlink(process.execPath, join(tmp, 'codex'))
+const { url, store, server } = await start(root, 0, {
+  home: tmp,
+  env: { PATH: tmp },
+  listModels: async () => [],
+  runAgent: async (input) => {
+    videoHandoff = JSON.parse(input.prompt.split('\n')[1])
+    input.onText('Reviewed the marked range')
+  }
+})
 let browser, page, client
 const shot = async (label) => {
   await page.evaluate(() => document.fonts.ready)
@@ -155,6 +165,17 @@ try {
   await $('.rv-jump').click()
   const note = (await project()).notes[0]
   assert(note.box.w > 0.2 && note.end === 2 && note.time === 0)
+  await click('Agent')
+  await page.locator('.agent-source').filter({ hasText: '0:00–0:02 · Box · Feedback' }).waitFor()
+  await page.getByLabel('Message agent').fill('Address this comment.')
+  await click('Send message')
+  await page.getByText('Reviewed the marked range').waitFor()
+  assert.equal(videoHandoff.feedback.id, note.id)
+  assert.equal(videoHandoff.feedback.text, note.text)
+  assert.equal(videoHandoff.draft.end, 2)
+  assert.deepEqual(videoHandoff.draft.box, note.box)
+  await click('Close chat')
+  console.log('PASS video range, box and active feedback attached to the sidebar turn')
   // The agent reads the very note just created through the browser.
   client = new Client({ name: 'browser-handoff', version: '1' })
   await client.connect(
