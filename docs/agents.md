@@ -1,5 +1,31 @@
 # Connect an agent on macOS or Arch Linux
 
+## Set up the production tools
+
+Open **Connect agents → Plugins**. Install both pipelines for one client or select **Install for all detected clients**. Review the selected clients and source, then confirm once. This step is optional. The installer’s `--plugins` option prepares the local source and checks dependencies. The onboarding page connects it to the clients you choose. If it needs to download a checkout, the confirmation explains that first. Use `./install.sh --deps --plugins` to install external production dependencies such as FFmpeg and Pillow.
+
+* Codex and Claude Code use a local marketplace named `storybench-local` for the desktop user. The generated packages include skills and tools. Connect optional services like Canva separately. Existing plugins from other marketplaces stay in place.
+* OpenCode gets two entry skills for this library. When working outside Storybench, start OpenCode in the library and connect its MCP server under **MCP setup**.
+* Refresh after changing a client. **Update** means the local plugin source or the bundled OpenCode skills have changed. Version suffixes identify local contents. On macOS, rerun `./install.sh --plugins` to prepare a new Mac copy after updating your source checkout. Storybench does not fetch newer upstream releases in the background.
+* **Reinstall** can restore missing managed files. **Remove** targets installations Storybench manages. Customized files are preserved. If setup reports edits, review the indicated directory before choosing how to reconcile them. Finish active work first and restart the selected clients after installation.
+
+## Choose who does the work
+
+Open **Connect agents → Delegation**. Review **Balanced**, **Quality first** or **Economical**. The starter profile uses the pipeline template’s ordered model families where an installed client reports an unambiguous match. It fills other choices from live CLI catalogs. The library uses the video template and a production uses its current mode. Effort suggestions use the order reported by the CLI. Check cost and capability with your provider. You can edit any recommendation before saving.
+
+1. Choose **Ask before delegating**, **Automatic**, or **Off**. No Storybench worker runs before you save a profile. Automatic allows the lead to dispatch jobs through permitted clients and can consume extra quota. Each client may send production content to providers on its account. Its native permissions and prompts still apply.
+2. Select the permitted clients, a limit of one to six concurrent workers per production and what the lead should do if no choice is available. Restrict work libraries to approved clients. An allowed CLI such as OpenCode may have multiple connected providers.
+3. Edit each role’s ordered choices and efforts. **Design** covers editorial decisions and **Bulk** covers production work such as rendering and checks. Add roles for other work. **Save defaults** applies to this library.
+4. In a production, choose **Delegation** for a separate override. **Preview import** reads `working.agents` from `Pipeline/Video/channel.json` or `Pipeline/Slides/presentations.json`. Check warnings for unavailable models or effort levels. **Save override** replaces the inherited table for this production. **Use library defaults** removes the override. Neither operation edits a plugin profile.
+
+Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence within the permitted clients. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
+
+The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, collect short reports with `agent_status`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
+
+External MCP clients can use these tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar, even in Automatic mode. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
+
+Settings live under `~/.local/state/storybench-next` for this desktop account, keyed by library path and optional production ID. Moving a library requires reviewing settings again. Sharing a production does not transfer your delegation permissions.
+
 ## In-app chat
 
 Install and sign in to a supported coding CLI under the desktop account that runs Storybench. Open a production and click **Agent**. You can drag the panel edge to resize it. Opening the panel reads the selected client’s capabilities. Sending starts a turn in the production directory with a temporary Storybench MCP registration. This leaves existing client registrations alone. Use Enter to send and Shift+Enter for a line break.
@@ -15,6 +41,16 @@ The line above the message tracks the active view. Each message takes a snapshot
 | Other production tabs | The current view and production revision. |
 
 The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. If the file changed on disk, refresh and check the new version before resending. Active reviews and edits show a refresh button when the agent changes a production. Other views can refresh automatically.
+
+### Follow-ups, questions and stop
+
+During a turn, type another message and press Enter to queue it. Each of up to twelve follow-ups keeps its own selected beat, assets or review point. The next turn checks the selection again before sending. You can remove a queued message. **Stop** interrupts the active turn and pauses the queue. Closing the sidebar keeps it running. Quitting the app leaves unsent follow-ups paused. Open the chat and choose **Resume** to continue. If an item references a deleted beat or changed draft, remove it and select the new target.
+
+The moving filmstrip and elapsed time show activity. The animation pauses for decisions and follows the operating system’s reduced motion setting. The agent can ask a question in the sidebar using a supported CLI question prompt or the in-app `ask_creator` tool. Pick one or several choices, type an answer when allowed, or **Skip**. The question and answer are shared with that agent and saved in local chat history. Keep credentials and secrets out of chat. A question never grants a tool permission.
+
+Native questions expire after five minutes. The MCP fallback waits up to 40 seconds to fit within client timeouts. Agents are instructed to finish with a plain-text question if interactive input is unavailable. A reply ending in a question mark or using the “Question for you” prefix pauses queued follow-ups. Send your answer first or explicitly resume. Failed and interrupted turns also pause the queue.
+
+Codex requests workspace write access for ordinary production work when the client reports no explicit sandbox selection and its requirements permit this. Explicit read-only settings, untrusted projects and managed profiles remain under CLI control. Claude Code uses manual approval mode. OpenCode uses the installed client’s permission rules. A denied operation stays denied. Complete sign-in, interactive setup and elevated package installs in the appropriate client or terminal.
 
 ### Models and client updates
 
@@ -39,7 +75,7 @@ A local client can start a stdio MCP process against the same directory as the U
 
 1. Choose a library and open Storybench. Keep work and personal libraries in
    separate directories. Connect only a library that this client should see.
-2. Open the agent connection panel and run the command for your client in a
+2. Open **Connect agents → MCP setup** and run the command for your client in a
    terminal. It includes the absolute program and library paths. Restart the
    client. If a registration called `storybench` already exists, inspect its
    target before replacing it. The supplied commands register at **user scope**.

@@ -1,3 +1,4 @@
+import { questionPanel } from './chat-questions.js'
 import { settingsHTML, clientSettings } from './chat-settings.js'
 import { draftName } from './deck.js'
 import { esc, icon, when } from './ui.js'
@@ -15,9 +16,26 @@ const names = {
   assets: 'Assets'
 }
 
+// Two repeats make a seamless loop of three tiny illustrated frames.
+// The playhead stays fixed so the indicator never suggests a completion percentage.
+const frames = [
+  '<rect width="20" height="16" rx="3" fill="#ffccb3"/><circle cx="14" cy="5" r="2" fill="#fff"/><path d="M2 13l6-8 4 5 2-2 4 5Z" fill="#e85926"/>',
+  '<rect width="20" height="16" rx="3" fill="#ded6f9"/><rect x="4" y="6" width="12" height="6" rx="1" fill="#8870cb"/><rect x="6" y="4" width="10" height="6" rx="1" fill="white"/>',
+  '<rect width="20" height="16" rx="3" fill="#bce6d6"/><path d="M4 7v2m3-4v6m3-8v10m3-8v6m3-4v2" stroke="#28836a" stroke-width="1.7" stroke-linecap="round"/>'
+]
+const reel = `<svg class="agent-reel" viewBox="0 0 66 26" width="66" height="26" aria-hidden="true">
+  <g>${[...frames, ...frames].map((frame, i) => `<g transform="translate(${1 + i * 22} 6)">${frame}</g>`).join('')}</g>
+  <path d="M33 5v19" stroke="#fff" stroke-width="3"/><path d="M33 5v19" stroke="#c7380e" stroke-width="1.5"/>
+  <path d="M29 1h8l-4 6Z" fill="#c7380e"/></svg>`
+
 export function createChat({ api, toast, refresh }) {
   const panel = document.querySelector('#agent-pane')
   const $ = (q) => panel.querySelector(q)
+  const notice = document.createElement('button')
+  notice.className = 'agent-notice btn'
+  notice.hidden = true
+  document.body.append(notice)
+  let jump
   const drafts = new Map()
   let project,
     page,
@@ -33,7 +51,10 @@ export function createChat({ api, toast, refresh }) {
     threads = [],
     cursor,
     poll,
-    submitting = false
+    submitting = false,
+    queued = [],
+    answering = false,
+    started = 0
   const send = (action, body = {}) => api('chat/' + project.id, { action, ...body })
   panel.innerHTML = `
     <div class="agent-drag" role="separator" aria-label="Resize chat" tabindex="0" aria-orientation="vertical"></div>
@@ -42,8 +63,20 @@ export function createChat({ api, toast, refresh }) {
     <div class="agent-history" hidden></div>
     <button class="textlink agent-older" data-chat="older" hidden>Earlier messages</button>
     <div class="agent-feed" tabindex="0" aria-label="Messages"></div>
-    <div class="agent-progress" role="status" hidden></div>
+    <div class="agent-progress" hidden>
+      ${reel}<b role="status"></b><time aria-hidden="true"></time>
+      <button type="button" class="btn" data-chat="stop" aria-label="Stop agent" title="Stop agent">${icon('square', 11)} Stop</button>
+    </div>
     <div class="agent-permission" hidden></div>
+    <div class="agent-question" hidden></div>
+    <section class="agent-queue" aria-label="Message queue" hidden>
+      <div class="queue-top">
+        <button data-chat="fold" aria-expanded="true" aria-controls="queued-items">${icon('list-ordered', 16)} <b></b> ${icon('chevron-down', 14)}</button>
+        <button class="textlink" data-chat="resume-queue" aria-label="Resume queue">${icon('play', 13)} Resume</button>
+      </div>
+      <small role="status"></small>
+      <ol id="queued-items"></ol>
+    </section>
     <div class="agent-error" role="alert" hidden></div>
     <div class="agent-base">
       <div class="agent-source"><span>${icon('scan', 15)}<b></b></span>${button('clear', 'Clear beat selection', 'x')}${button('copy', 'Copy project context', 'copy')}</div>
@@ -53,19 +86,23 @@ export function createChat({ api, toast, refresh }) {
           <select aria-label="Coding agent"></select>
           ${button('model', 'Model settings', 'sliders-horizontal')}
           <button type="submit" class="btn primary" aria-label="Send message" title="Send message">${icon('arrow-up')}</button>
-          <button type="button" class="btn" data-chat="stop" aria-label="Stop agent" title="Stop agent" hidden>${icon('square', 14)}</button>
         </div>
       </form>
       ${settingsHTML}
     </div>`
-  const field = $('textarea'),
-    select = $('select'),
+  const field = $('.agent-composer textarea'),
+    select = $('.agent-composer select'),
     feed = $('.agent-feed'),
     history = $('.agent-history'),
     progress = $('.agent-progress'),
+    queue = $('.agent-queue'),
+    items = $('#queued-items'),
+    submitButton = $('.agent-composer [type=submit]'),
+    stopButton = $('[data-chat=stop]'),
     permission = $('.agent-permission'),
     error = $('.agent-error')
   const pref = (key) => 'storybench.agent.' + library + '.' + key
+  const question = questionPanel($('.agent-question'), send, showError)
   const settings = clientSettings({ panel, send, select, pref, report: showError })
   const draftKey = () => project?.id + '/' + (thread?.id || 'new')
   function remember() {
@@ -88,7 +125,12 @@ export function createChat({ api, toast, refresh }) {
     const toggle = document.querySelector('.agent-toggle')
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(expanded))
-      if (live && !expanded) toggle.dataset.state = live.approval ? 'Needs permission' : 'Working'
+      if (live && !expanded)
+        toggle.dataset.state = live.question
+          ? 'Needs answer'
+          : live.approval
+            ? 'Needs permission'
+            : 'Working'
       else delete toggle.dataset.state
     }
     if (!expanded || !project) return
@@ -113,27 +155,103 @@ export function createChat({ api, toast, refresh }) {
     }
     $('[data-chat=clear]').hidden = !beat
   }
-  function controls() {
-    const available = providers.find((x) => x.id === select.value)?.executable
-    select.disabled = !!thread || !!live || submitting
-    settings.lock(!!live || submitting || !available)
-    $('[type=submit]').disabled = !!live || submitting || !available || !field.value.trim()
-    $('[data-chat=stop]').hidden = !live
-    $('[type=submit]').hidden = !!live
-    $('[data-chat=new]').disabled = !!live || submitting
-    field.placeholder = available
-      ? 'Message ' + (providers.find((x) => x.id === select.value)?.name || 'agent') + '…'
-      : 'Copy context for your external agent'
-    field.disabled = !available
-    select.title = available || 'Client unavailable'
+  function stacking() {
+    return !!live || (!!queued.length && !answering)
   }
-  function configure() {
-    select.innerHTML = providers
+  function controls() {
+    const client = providers.find((x) => x.id === select.value)
+    const available = !!client?.executable
+    const stack = stacking()
+    const full = stack && queued.length >= 12
+    select.disabled = !!thread || !!live || submitting
+    settings.lock(!!live || !!queued.length || submitting || !available)
+    submitButton.disabled = full || submitting || !available || !field.value.trim()
+    const action = stack ? 'Queue message' : 'Send message'
+    if (submitButton.getAttribute('aria-label') !== action) {
+      submitButton.setAttribute('aria-label', action)
+      submitButton.innerHTML = icon(stack ? 'list-plus' : 'arrow-up')
+    }
+    submitButton.title = full ? 'Queue full · 12 messages' : action
+    submitButton.hidden = thread?.provider === 'external'
+    stopButton.title = queued.length ? 'Stop agent and pause queue' : 'Stop agent'
+    $('[data-chat=new]').disabled = !!live || submitting
+    $('[data-chat=resume-queue]').disabled = submitting || !available
+    for (const remove of items.querySelectorAll('button')) remove.disabled = submitting
+    field.placeholder = !available
+      ? 'Copy context for your external agent'
+      : full
+        ? 'Queue full · Remove a message to add another'
+        : answering
+          ? 'Answer before the queued messages…'
+          : stack
+            ? 'Queue a follow-up with this context…'
+            : 'Message ' + client.name + '…'
+    if (thread?.provider === 'external')
+      field.placeholder = 'External request · Start a new chat to send a message'
+    field.disabled = !available
+    select.title = client?.executable || 'Client unavailable'
+  }
+  function activityBar() {
+    progress.hidden = !live
+    if (!live) return
+    const waiting = !!(live.approval || live.question)
+    const status = waiting
+      ? live.question
+        ? 'Waiting for you'
+        : 'Waiting for permission'
+      : live.status === 'Working…' || !live.status
+        ? 'Thinking'
+        : live.status
+    progress.dataset.state = waiting ? 'waiting' : status === 'Stopping…' ? 'stopping' : 'running'
+    const label = progress.querySelector('b')
+    if (label.textContent !== status) label.textContent = label.title = status
+    progress.querySelector('time').textContent = clock(Math.max(0, (Date.now() - started) / 1000))
+  }
+  function foldQueue(folded) {
+    items.hidden = folded
+    $('[data-chat=fold]').setAttribute('aria-expanded', String(!folded))
+  }
+  function renderQueue(result, reset) {
+    const previous = queued
+    queued = result.queue || []
+    answering = !!queued.length && !live && !!result.question
+    queue.hidden = !queued.length
+    if (!queued.length) {
+      items.replaceChildren()
+      return
+    }
+    const paused = !live
+    queue.classList.toggle('paused', paused)
+    queue.querySelector('b').textContent = (paused ? 'Paused' : 'Up next') + ' · ' + queued.length
+    $('[data-chat=resume-queue]').hidden = !paused
+    const hint = queue.querySelector('small')
+    const message =
+      result.queueIssue || (answering ? 'Reply now to answer before resuming the queue.' : '')
+    hint.hidden = !message
+    if (hint.textContent !== message) hint.textContent = message
+    if (reset || !previous.length || queued.length > previous.length)
+      foldQueue(!!(live?.approval || live?.question))
+    if (!reset && queued.length === previous.length && queued.every((q, i) => q.id === previous[i].id))
+      return
+    items.innerHTML = queued
       .map(
-        (x) =>
-          `<option value="${x.id}" ${x.executable ? '' : 'disabled'}>${esc(x.name)}${x.executable ? '' : ' · Missing'}</option>`
+        (q, i) => `<li data-id="${esc(q.id)}">
+      <span>${i + 1}</span><details><summary><b>${esc(q.text)}</b><small>${esc(q.context)}</small></summary></details>
+      ${button('dequeue', 'Remove queued message ' + (i + 1), 'x')}</li>`
       )
       .join('')
+    items.scrollTop = queued.length > previous.length && !reset ? items.scrollHeight : 0
+  }
+  function configure() {
+    select.innerHTML =
+      thread?.provider === 'external'
+        ? '<option value="external" disabled>External MCP</option>'
+        : providers
+            .map(
+              (x) =>
+                `<option value="${x.id}" ${x.executable ? '' : 'disabled'}>${esc(x.name)}${x.executable ? '' : ' · Missing'}</option>`
+            )
+            .join('')
     select.value =
       thread?.provider ||
       providers.find((x) => x.id === localStorage.getItem(pref('provider')) && x.executable)?.id ||
@@ -163,12 +281,45 @@ export function createChat({ api, toast, refresh }) {
   function message(t, agent) {
     const section = document.createElement('section')
     section.dataset.turn = t.id
-    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${esc(t.message)}</div><h4>${esc(agent)}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-answer"></div><p></p>`
+    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${esc(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><p></p>`
 
     reply(section, t)
     return section
   }
+  function workerCards(section, workers) {
+    const target = section.querySelector('.agent-workers')
+    for (const [index, job] of workers.entries()) {
+      let card = target.children[index]
+      if (!card) {
+        card = document.createElement('details')
+        card.className = 'agent-worker'
+        target.append(card)
+      }
+      const signature = JSON.stringify(job)
+      if (card.signature === signature) continue
+      card.signature = signature
+      card.dataset.status = job.status
+      const provider = providers.find((p) => p.id === job.provider)?.name || job.provider
+      const name = [job.model || provider, job.effort].filter(Boolean).join(' · ')
+      card.innerHTML = `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(job.task)}</small></summary><div>
+      <strong>${esc(provider)} · ${esc(job.role)}</strong>
+      <div>${esc(job.task)}</div>
+      ${job.detail ? '<small>' + esc(job.detail) + '</small>' : ''}
+      ${job.report ? '<pre>' + esc(job.report) + '</pre>' : ''}
+      ${job.finished ? '' : '<button type="button" class="textlink" data-chat="cancel-worker" data-worker="' + esc(job.workerId) + '">Stop worker</button>'}
+      </div>`
+    }
+  }
   function reply(section, t) {
+    if (t.workers) workerCards(section, t.workers)
+    if (t.questions?.length) {
+      const exchanges = section.querySelector('.agent-exchanges')
+      for (const q of t.questions.slice(exchanges.childElementCount)) {
+        const card = document.createElement('details')
+        card.innerHTML = `<summary>${esc(q.source || 'Question')} · ${q.answers ? 'Answered' : 'Skipped'}</summary><div>${esc(q.prompt)}${q.answers ? '\n\n' + esc(q.answers.join('\n')) : ''}</div>`
+        exchanges.append(card)
+      }
+    }
     const text = section.querySelector('.agent-answer')
     if (text.textContent !== t.reply) text.textContent = t.reply
     const failure = section.querySelector('p')
@@ -176,13 +327,18 @@ export function createChat({ api, toast, refresh }) {
     failure.textContent = t.error || ''
   }
   function renderTurns(turns, reset) {
-    const pinned = reset || feed.scrollHeight - feed.clientHeight - feed.scrollTop < 65
     if (!turns.length) feed.innerHTML = intro()
     else {
       const agent = providers.find((x) => x.id === thread?.provider)?.name
-      if (reset || feed.firstElementChild?.dataset.turn !== turns[0].id) feed.replaceChildren()
+      // A queued transition returns the most recent window. Preserve earlier
+      // messages the creator has already loaded above the first matching turn.
+      let offset = reset ? -1 : [...feed.children].findIndex((x) => x.dataset.turn === turns[0].id)
+      if (offset < 0) {
+        feed.replaceChildren()
+        offset = 0
+      }
       for (const [index, t] of turns.entries()) {
-        let section = feed.children[index]
+        let section = feed.children[offset + index]
         if (!section) {
           section = message(t, agent)
           feed.append(section)
@@ -190,28 +346,41 @@ export function createChat({ api, toast, refresh }) {
         reply(section, t)
       }
     }
-    if (pinned) feed.scrollTop = feed.scrollHeight
   }
   function draw(result, reset = false) {
+    const pinned = reset || feed.scrollHeight - feed.clientHeight - feed.scrollTop < 65
     if (result.providers) providers = result.providers
     threads = result.threads
     const wasRunning = live
     live = result.live
-    if (!live || live.id !== wasRunning?.id) $('[data-chat=stop]').disabled = false
+    if (!live || live.id !== wasRunning?.id) {
+      stopButton.disabled = false
+      started = live?.started || Date.now()
+    }
     thread = threads.find((t) => t.id === result.current)
     cursor = result.key
     if (reset) configure()
     if (result.delta && feed.lastElementChild?.dataset.turn === result.delta.id) {
-      const pinned = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 65
       reply(feed.lastElementChild, result.delta)
-      if (pinned) feed.scrollTop = feed.scrollHeight
     }
-    if (!result.delta && (result.turns || reset)) $('.agent-older').hidden = !result.older
-
-    if (result.turns || !thread) renderTurns(result.turns || [], reset)
+    if (result.turns || !thread) {
+      const first = feed.firstElementChild
+      renderTurns(result.turns || [], reset)
+      if (
+        !thread ||
+        reset ||
+        first !== feed.firstElementChild ||
+        result.turns?.[0]?.id === first?.dataset.turn
+      )
+        $('.agent-older').hidden = !result.older
+    }
     const ask = live?.approval
-    progress.hidden = !live
-    progress.textContent = live ? (ask ? 'Waiting for permission' : live.status) : ''
+    activityBar()
+    question(live)
+    renderQueue(result, reset)
+    const waiting = live?.question || live?.approval
+    const previouslyWaiting = wasRunning?.question || wasRunning?.approval
+    if (queued.length && !reset && !!waiting !== !!previouslyWaiting) foldQueue(!!waiting)
     if (ask?.id !== permission.dataset.request) {
       permission.replaceChildren()
       if (ask) {
@@ -220,8 +389,11 @@ export function createChat({ api, toast, refresh }) {
       } else delete permission.dataset.request
     }
     permission.hidden = !ask
+    if (notice.dataset.project === project.id && (expanded || !(ask || live?.question)))
+      notice.hidden = true
     controls()
-    if (wasRunning && !live) refresh(project.id)
+    if (pinned) feed.scrollTop = feed.scrollHeight
+    if (wasRunning && wasRunning.id !== live?.id) refresh(project.id)
     clearTimeout(poll)
     if (live) poll = setTimeout(() => read(live.chat, false), 400)
     context()
@@ -267,6 +439,11 @@ export function createChat({ api, toast, refresh }) {
       epoch++
       clearTimeout(poll)
       thread = live = cursor = undefined
+      question(null)
+      queued = []
+      answering = false
+      queue.hidden = true
+      items.replaceChildren()
       submitting = false
       feed.replaceChildren()
       $('.agent-older').hidden = true
@@ -285,6 +462,11 @@ export function createChat({ api, toast, refresh }) {
     if (!project) return
     $('.agent-top strong').textContent = project.name
     if (switched) field.value = drafts.get(draftKey()) || ''
+    if (jump === project.id) {
+      jump = null
+      open()
+      return
+    }
     if (!expanded) {
       context()
       return
@@ -293,34 +475,25 @@ export function createChat({ api, toast, refresh }) {
     else if (!thread && !live) feed.innerHTML = intro()
     context()
   }
-  async function submit(e) {
-    e.preventDefault()
-    if (!field.value.trim() || submitting || live || field.disabled) return
+  async function mutate(action, body, success) {
+    if (submitting) return
+    // An overlapping poll must never overwrite a fresh queue or consume the
+    // sequence number while an acknowledgement is in flight.
+    clearTimeout(poll)
     const token = ++epoch
     submitting = true
-    const text = field.value
-    const selection = settings.get()
-    const provider = select.value
     showError()
     controls()
     try {
-      const result = await send('send', {
-        text,
-        provider,
-        ...selection,
-        id: thread?.id,
-        last: feed.lastElementChild?.dataset.turn,
-        surface: snapshot()
-      })
+      const result = await send(action, body)
       if (token !== epoch) return
-      localStorage.setItem(pref('provider'), provider)
-      settings.save(selection)
-      settings.close()
-      drafts.delete(draftKey())
-      if (field.value === text) field.value = ''
+      success?.()
       draw(result)
     } catch (e) {
-      if (token === epoch) showError(e.message)
+      if (token === epoch) {
+        showError(e.message)
+        if (live) poll = setTimeout(() => read(live.chat, false), 1500)
+      }
     } finally {
       if (token === epoch) {
         submitting = false
@@ -328,7 +501,27 @@ export function createChat({ api, toast, refresh }) {
       }
     }
   }
-  $('form').onsubmit = submit
+  async function submit(e) {
+    e.preventDefault()
+    if (!field.value.trim() || submitting || field.disabled || submitButton.disabled) return
+    const text = field.value
+    const selection = settings.get()
+    const provider = select.value
+    const stack = stacking()
+    const body = { id: thread?.id, text, surface: snapshot() }
+    if (!stack)
+      Object.assign(body, { provider, ...selection, last: feed.lastElementChild?.dataset.turn })
+    await mutate(stack ? 'queue' : 'send', body, () => {
+      if (!stack) {
+        localStorage.setItem(pref('provider'), provider)
+        settings.save(selection)
+        settings.close()
+      }
+      drafts.delete(draftKey())
+      if (field.value === text) field.value = ''
+    })
+  }
+  $('.agent-composer').onsubmit = submit
   select.onchange = () => {
     settings.reset()
     controls()
@@ -362,6 +555,10 @@ export function createChat({ api, toast, refresh }) {
           el.disabled = false
         }
       }
+      if (action === 'fold') foldQueue(!items.hidden)
+      if (action === 'dequeue')
+        return mutate('dequeue', { id: thread.id, queueId: el.closest('li').dataset.id })
+      if (action === 'resume-queue') return mutate('resume-queue', { id: thread.id })
       if (action === 'hide') hide()
       if (action === 'clear') {
         beat = null
@@ -408,6 +605,10 @@ export function createChat({ api, toast, refresh }) {
         ])
         toast('Project context copied')
       }
+      if (action === 'cancel-worker') {
+        el.disabled = true
+        await send(action, { turn: live.id, workerId: el.dataset.worker })
+      }
       if (['stop', 'allow', 'deny'].includes(action)) {
         el.disabled = true
         await send(action === 'stop' ? 'stop' : 'approve', {
@@ -439,6 +640,30 @@ export function createChat({ api, toast, refresh }) {
   return {
     bind,
     context,
+    activity(ids, projects, questions = []) {
+      const match = projects.find(
+        (p) =>
+          (ids.includes(p.id) || questions.includes(p.id)) &&
+          !(project?.id === p.id && expanded && (live?.approval || live?.question))
+      )
+      notice.hidden = !match
+      if (!match) return
+      notice.dataset.project = match.id
+      notice.textContent =
+        (questions.includes(match.id) ? 'Answer question · ' : 'Review permission · ') + match.name
+      notice.onclick = () => {
+        notice.hidden = true
+        if (project?.id === match.id) {
+          remember()
+          thread = undefined
+          field.value = ''
+          open()
+        } else {
+          jump = match.id
+          location.hash = 'p/' + match.id
+        }
+      }
+    },
     toggle() {
       if (expanded) hide()
       else open()

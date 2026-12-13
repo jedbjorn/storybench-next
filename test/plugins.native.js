@@ -1,0 +1,108 @@
+// Confirm onboarding actually reaches the installed clients in empty user profiles.
+import { launchBrowser } from './browser-driver.js'
+import { start } from '../lib/server.js'
+import { mkdtemp, mkdir, realpath, rm, symlink, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench onboarding ')))
+let browser, page, server
+try {
+  const { STORYBENCH_TEST_PLUGINS: source } = process.env
+  assert.ok(source, 'Set STORYBENCH_TEST_PLUGINS to the local pipeline checkout.')
+  const bin = join(home, 'bin')
+  await mkdir(bin)
+  for (const id of ['codex', 'claude', 'opencode']) {
+    const client = process.env['STORYBENCH_TEST_' + id.toUpperCase()]
+    assert.ok(client, 'Set STORYBENCH_TEST_' + id.toUpperCase() + ' to an installed CLI.')
+    await symlink(resolve(client), join(bin, id))
+  }
+  const env = {
+    PATH: bin + ':' + process.env.PATH,
+    HOME: home,
+    STORYBENCH_PLUGINS: resolve(source),
+    TMPDIR: home,
+    CODEX_HOME: join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: join(home, '.claude'),
+    XDG_CONFIG_HOME: join(home, '.config'),
+    XDG_DATA_HOME: join(home, '.local/share'),
+    XDG_CACHE_HOME: join(home, '.cache'),
+    XDG_STATE_HOME: join(home, '.local/state'),
+    NO_PROXY: '127.0.0.1,localhost',
+    HTTPS_PROXY: 'http://127.0.0.1:1',
+    HTTP_PROXY: 'http://127.0.0.1:1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    DISABLE_AUTOUPDATER: '1',
+    OPENCODE_DISABLE_AUTOUPDATE: 'true',
+    OPENCODE_DISABLE_MODELS_FETCH: 'true'
+  }
+  for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, 'test-results'])
+    await mkdir(dir, { recursive: true })
+  const root = join(home, 'Library')
+  const app = await start(root, 0, { home, env })
+  server = app.server
+  browser = await launchBrowser()
+  page = await browser.newPage({ viewport: { width: 1366, height: 960 } })
+  page.setDefaultTimeout(45000)
+  const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
+  const link = (name) => page.getByRole('link', { name, exact: true }).first().click()
+  await page.goto(app.url)
+  await link('Set up agents')
+  await click('Install for all detected clients')
+  await click('Install plugins')
+  await page.locator('[data-client] [data-dg=remove]').nth(2).waitFor()
+  assert.equal(
+    await page.getByText('Installed', { exact: true }).count(),
+    3,
+    await page.locator('#view').innerText()
+  )
+  await page.screenshot({ path: 'test-results/native-plugins.png' })
+  const opencode = join(bin, 'opencode')
+  const { stdout } = await promisify(execFile)(opencode, ['debug', 'skill'], {
+    env,
+    cwd: root,
+    timeout: 30000
+  })
+  for (const name of ['storybench-video', 'storybench-slides']) {
+    assert.ok(stdout.includes(name))
+    assert.ok(
+      (await readFile(join(root, '.opencode/skills', name, 'SKILL.md'), 'utf8')).includes(
+        'pipeline_skill'
+      )
+    )
+  }
+  await link('Delegation')
+  await page.getByText('Not yet configured', { exact: true }).waitFor()
+  await page.locator('.dg-role').first().scrollIntoViewIfNeeded()
+  const models = await page
+    .getByLabel('Design choice 1 Model', { exact: true })
+    .locator('option')
+    .count()
+  assert.ok(models > 1)
+  await page.evaluate(() => document.querySelector('.dg-table-heading').scrollIntoView())
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: 'test-results/native-routing.png' })
+  await click('Save defaults')
+  await page.getByText('Library defaults saved', { exact: true }).waitFor()
+  await link('Plugins')
+  for (const id of ['codex', 'claude', 'opencode']) {
+    const remove = page.locator('[data-client=' + id + '] [data-dg=remove]')
+    await remove.click()
+    await click('Remove plugins')
+    await remove.waitFor({ state: 'hidden' })
+  }
+  assert.equal(await page.getByText('Installed', { exact: true }).count(), 0)
+  console.log(
+    'PASS browser installed and removed both pipelines for all three real CLIs, verified OpenCode skill discovery and saved live delegation defaults'
+  )
+} catch (e) {
+  if (page) console.error((await page.locator('#view').innerText()).slice(0, 1200))
+  throw e
+} finally {
+  await browser?.close()
+  server?.closeAllConnections()
+  server?.close()
+  await rm(home, { recursive: true, force: true })
+}

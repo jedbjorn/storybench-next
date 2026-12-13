@@ -1,0 +1,217 @@
+import { launchBrowser } from './browser-driver.js'
+import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises'
+import path from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { start } from '../lib/server.js'
+import { mcpConfig } from '../lib/agents.js'
+
+const home = await realpath(await mkdtemp(path.join(tmpdir(), 'Storybench crew ')))
+const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
+await mkdir(out, { recursive: true })
+const calls = [],
+  clients = [],
+  errors = []
+let browser, page, projectId, other, lead
+for (const x of ['codex', 'claude', 'opencode'])
+  await writeFile(path.join(home, x), '#!/bin/sh\necho 1.2.3\n', { mode: 0o700 })
+async function connect(config) {
+  const client = new Client({ name: 'delegation-test', version: '1' })
+  clients.push(client)
+  await client.connect(new StdioClientTransport(config))
+  return {
+    client,
+    call: async (name, args = {}) => {
+      const r = await client.callTool({ name, arguments: { projectId, ...args } })
+      if (r.isError) throw Error(r.content[0].text)
+      return JSON.parse(r.content[0].text)
+    }
+  }
+}
+async function runAgent(input) {
+  const { mcp, signal, model, effort, prompt, approve, onText, executable } = input
+  if (mcp.env.STORYBENCH_WORKER === '1') {
+    calls.push({ model, effort, cli: path.basename(executable) })
+    assert.equal(input.cwd, path.join(store.root, 'The Tideglass Line'))
+    assert.ok(!mcp.env.STORYBENCH_TURN)
+    const { client } = await connect(mcp)
+    const tools = (await client.listTools()).tools.map((x) => x.name)
+    assert.ok(!tools.includes('delegate_task'))
+    assert.ok(tools.includes('project_context'))
+    if (prompt.includes('Slow job')) await delay(60000, null, { signal })
+    if (prompt.includes('Read scenes')) {
+      if (!(await approve({ title: 'Read scenes?', detail: 'scenes.txt' }))) throw Error('Read denied')
+      onText('Scene 2 · Keep the last reveal.')
+    } else onText('Verified all three stages.')
+    return
+  }
+  lead = await connect(mcp)
+  const { call } = lead
+  try {
+    assert.match(prompt, /delegate_task/)
+    assert.match(prompt, /"id":"design"/)
+    const plan = await call('delegation_plan')
+    assert.equal(plan.policy.mode, 'auto')
+    await assert.rejects(
+      call('delegate_task', { projectId: other, role: 'design', task: 'Hidden' }),
+      /bound/
+    )
+    const available = await call('available_agents', { search: 'Opus' })
+    assert.equal(available.total, 1)
+    await assert.rejects(
+      call('delegate_task', { role: 'design', task: 'Cut', model: 'unlisted' }),
+      /unavailable/
+    )
+    const a = await call('delegate_task', { role: 'design', task: 'Read scenes', model: 'Opus' })
+    const b = await call('delegate_task', { role: 'bulk', task: 'Slow job' })
+    await assert.rejects(call('delegate_task', { role: 'bulk', task: 'Extra work' }), /limit/)
+    for (const job of [a, b]) {
+      const done = await call('agent_status', { workerId: job.workerId, waitSeconds: 15 })
+      assert.equal(done.status, job === a ? 'Completed' : 'Stopped', JSON.stringify(done))
+    }
+    const c = await call('delegate_task', { role: 'design', task: 'Inspect stages' })
+    const report = await call('agent_status', { workerId: c.workerId, waitSeconds: 15 })
+    assert.match(report.report, /Verified/)
+    onText('Reviewed the draft and checked each reveal.')
+  } catch (error) {
+    errors.push(error)
+    onText(error.message)
+  }
+}
+const { server, url, store } = await start(path.join(home, 'Library'), 0, {
+  home,
+  env: { PATH: home, HOME: home },
+  runAgent,
+  listModels: async ({ executable }) => [
+    {
+      id: { codex: 'test-astra', claude: 'opus', opencode: 'local/sol' }[path.basename(executable)],
+      name: path.basename(executable),
+      efforts: ['adaptive', 'focused'],
+      default: true
+    }
+  ]
+})
+const post = async (path, data, origin = url) => {
+  const response = await fetch(url + '/api/' + path, {
+    method: 'POST',
+    headers: { origin, 'x-storybench': '1' },
+    body: JSON.stringify(data)
+  })
+  const result = await response.json()
+  if (!response.ok) throw Error(result.error)
+  return result
+}
+try {
+  const p = await store.createSample()
+  projectId = p.id
+  other = (await store.create({ name: 'Other project', template: 'blank' })).id
+  const policy = {
+    mode: 'auto',
+    allowed: ['codex', 'claude', 'opencode'],
+    limit: 2,
+    fallback: 'ask',
+    roles: [
+      {
+        id: 'design',
+        label: 'Design',
+        choices: [{ provider: 'codex', model: 'test-astra', effort: 'adaptive' }]
+      },
+      {
+        id: 'bulk',
+        label: 'Production',
+        choices: [
+          { provider: 'claude', model: 'gone', effort: '' },
+          { provider: 'opencode', model: 'local/sol', effort: 'focused' }
+        ]
+      }
+    ]
+  }
+  await assert.rejects(
+    post('delegation', { action: 'save', policy }, 'https://example.com'),
+    /Local use/
+  )
+  await assert.rejects(post('worker', {}), /local MCP/)
+  await post('delegation', { action: 'save', policy })
+  browser = await launchBrowser()
+  page = await browser.newPage({ viewport: { width: 1450, height: 940 } })
+  page.setDefaultTimeout(15500)
+  page.on('pageerror', (e) => errors.push(e.message))
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const click = (name) => button(name).click()
+  const card = (text) => page.locator('.agent-worker').filter({ hasText: text })
+  const done = () => button('Stop agent').waitFor({ state: 'hidden' })
+  await page.goto(url + '/#p/' + projectId + '/review')
+  await click('Next slide')
+  await click('Agent')
+  await page
+    .getByLabel('Message agent')
+    .fill('Get Opus to check the scenes and run the production checks.')
+  await click('Send message')
+  await button('Allow once').waitFor()
+  await page.locator('.agent-permission').filter({ hasText: 'opus · Read scenes?' }).waitFor()
+  const slow = card('Slow job')
+  await slow.locator('summary').click()
+  await page.screenshot({ path: path.join(out, 'worker-approval.png') })
+  await click('Stop worker')
+  await slow.getByText('Stopped', { exact: true }).waitFor()
+  await click('Allow once')
+  await done()
+  assert.deepEqual(errors, [])
+  assert.deepEqual(calls, [
+    { cli: 'claude', model: 'opus', effort: '' },
+    { cli: 'opencode', model: 'local/sol', effort: 'focused' },
+    { cli: 'codex', model: 'test-astra', effort: 'adaptive' }
+  ])
+  await page.reload()
+  await click('Agent')
+  await card('Read scenes').locator('summary').click()
+  await page.getByText('Scene 2 · Keep the last reveal.', { exact: true }).waitFor()
+  await page.screenshot({ path: path.join(out, 'worker-history.png') })
+  await assert.rejects(lead.call('delegate_task', { role: 'design', task: 'Late' }), /ended/)
+  console.log(
+    'PASS three CLI adapters, explicit model, fallback, limit, one-time permission, cancel one, scoped tools, durable reports'
+  )
+  const config = mcpConfig(store.root)
+  config.env = { ...config.env, STORYBENCH_PORT: new URL(url).port }
+  const external = await connect(config)
+  const unrelated = await connect(config)
+  const task = { role: 'bulk', task: 'Check printed stages' }
+  const pending = await external.call('delegate_task', task)
+  assert.equal(pending.status, 'Needs permission')
+  const workerId = pending.workerId
+  await assert.rejects(unrelated.call('cancel_agent', { workerId }), /another connection/)
+  await assert.rejects(external.call('agent_status', { workerId, projectId: other }), /unavailable/)
+  await page.getByRole('button', { name: /Review permission/ }).click()
+  await click('Deny')
+  await done()
+  const denied = await external.call('agent_status', { workerId, waitSeconds: 2 })
+  assert.equal(denied.status, 'Denied')
+  assert.equal(calls.length, 3)
+  const allowed = await external.call('delegate_task', task)
+  await page.reload()
+  await click('Agent')
+  await click('Allow once')
+  await done()
+  assert.equal((await external.call('agent_status', { workerId: allowed.workerId })).status, 'Completed')
+  await post('delegation', { action: 'save', projectId, policy: { ...policy, mode: 'off' } })
+  await assert.rejects(external.call('delegate_task', task), /off/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS external MCP requires permission under auto, connection isolation, deny and allow, project override and mobile'
+  )
+} catch (e) {
+  console.error(errors)
+  if (page) console.error((await page.locator('#agent-pane').innerText()).slice(-900))
+  throw e
+} finally {
+  await browser?.close()
+  await Promise.all(clients.map((c) => c.close()))
+  server.close()
+  server.closeAllConnections()
+  await rm(home, { recursive: true, force: true })
+}

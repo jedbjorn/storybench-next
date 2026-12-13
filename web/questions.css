@@ -1,0 +1,95 @@
+.agent-question {
+  margin: 8px 14px;
+  padding: 14px 15px;
+  border: 1px solid #eec2aa;
+  background: #fffbf6;
+  border-radius: 14px;
+  max-height: 48dvh;
+  overflow: auto;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.agent-question header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.agent-question header svg {
+  color: var(--accent);
+  flex: none;
+}
+.agent-question header small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.agent-question small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.45;
+  font-weight: 450;
+}
+.agent-prompt {
+  font-size: 14px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.agent-question .agent-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  background: white;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.agent-question .agent-pick:has(:checked) {
+  background: #fff1e9;
+  border-color: var(--accent);
+}
+.agent-pick input {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin: 1px 0 0;
+}
+.agent-question textarea {
+  width: 100%;
+  margin: 5px 0;
+  min-height: 3.6em;
+  font-size: 13px;
+}
+.agent-question .actions {
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+.agent-exchanges details {
+  border-left: 2px solid #dfd6cb;
+  margin: 7px 0 13px;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.agent-exchanges summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.agent-exchanges div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-question .actions {
+  position: sticky;
+  bottom: -14px;
+  padding: 10px 0;
+  background: #fffbf6;
+  margin-bottom: -10px;
+}
+.agent-question {
+  scroll-padding-bottom: 62px;
+}

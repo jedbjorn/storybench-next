@@ -22,11 +22,17 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 ## Talk to your agent beside the draft
 
-Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. The CLI handles sign-in, model execution and delegation. You can also use an external agent through **Connect agents**, or work without a running agent.
+Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. Use **Connect agents → Plugins** to install both production pipelines for selected clients. Under **Delegation**, review the suggested roles, choose permitted clients and save your defaults. [Set up the team](docs/agents.md#choose-who-does-the-work) or skip setup to work solo. You can also use an external agent through **Connect agents**, or work without a running agent.
 
 Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 
 ![Storybench showing the live model and effort picker alongside the second reveal of a slide](docs/chat.png)
+
+Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. A request such as “Get Opus to review this title” can override the usual choice for that task. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
+
+![An in-app question beside the selected slide](docs/question.png)
+
+[View the delegation table](docs/delegation.png) · [See the message queue](docs/queue.png)
 
 ## Try a live presentation
 
@@ -119,4 +125,7 @@ export STORYBENCH_TEST_CLAUDE="$(command -v claude)"
 export STORYBENCH_TEST_OPENCODE="$(command -v opencode)"
 node --test test/chat*.test.js
 node test/chat.native.js
+node test/workers.native.js
+# Set STORYBENCH_TEST_PLUGINS to the local checkout (prepared copy on Mac).
+node test/plugins.native.js
 ```
