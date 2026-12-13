@@ -1,22 +1,24 @@
 # Storybench 2.0
 
-A private Arch Linux alpha for planning, reviewing and delivering videos and presentations with your own coding agent. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
+A private macOS and Arch Linux alpha for planning, reviewing and delivering videos and presentations with your own coding agent. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
 
 ![Video review with a rectangle on a specific control and a time range](docs/review.png)
 
-## Start on Arch Linux
+## Install on macOS or Arch Linux
 
-Use Node.js 24 or newer, npm, FFmpeg, Poppler and xdg-utils. The Arch packages are `nodejs npm ffmpeg poppler xdg-utils`. Use a local filesystem supporting SQLite locking and hard links. The installer uses your home directory and the npm registry.
+Use a regular desktop account with access to this private repository. On macOS have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
 
 ```sh
 gh repo clone jedbjorn/storybench-next
 cd storybench-next
-./scripts/install-arch.sh --open --root "$HOME/Storybench"
+./install.sh --deps --plugins
 ```
 
-On subsequent runs use `~/.local/bin/storybench-next --open`. The library defaults to `~/Storybench`. Use `--root "/path/to/library"` each time for a different root, or set `STORYBENCH_ROOT`. Keep personal and work projects in separate roots. The original Storybench application and data are independent. There is no automatic migration.
+This installs dependencies with Homebrew or pacman, connects the local video and slide tools and opens Storybench. It uses a trusted existing `~/Repos/ai-plugins` checkout or clones the tested version. Omit `--plugins` to skip plugin setup. Omit `--deps` if you already have the tools.
 
-The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops the web server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
+Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. The original Storybench application and data are independent. There is no automatic migration.
+
+The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
 ## Try a live presentation
 
@@ -25,11 +27,11 @@ Select **New production → Try sample deck → Create sample**. The Tideglass L
 ![Reviewing the completed route in The Tideglass Line](docs/sample-review.png)
 
 * **Story** lets you add an optional **Visual idea** and **Speaker notes** to any beat. For example, “Draw the railway across the river when I introduce the bridge. Pause before revealing the coast.” Use **Agent brief** to hand your connected agent an editable prompt. The agent reads the actual production through MCP.
-* **Review** lets you step between slides and individual diagram stages or clips. Replay a build, draw a box and leave a note. Click a note to return to the same reveal. Your agent can request a marked still of that moment. Capturing deck stills requires the Arch `chromium` package or the `CHROMIUM` executable setting.
+* **Review** lets you step between slides and individual diagram stages or clips. Replay a build, draw a box and leave a note. Click a note to return to the same reveal. Your agent can request a marked still of that moment. Capturing deck stills uses a Chromium-family browser. Set `CHROMIUM` to override detection.
 * **Rehearse** opens the plugin’s [audience view](docs/sample-present.png). Press **N** in that window to open the synchronized [presenter view](docs/sample-notes.png) with notes, timer and controls. Share only the audience window. Use Up and Down for slides and Left and Right for reveals in the sample.
 * **ZIP** includes all visible files in the draft folder, including speaker notes. For an audience copy, ask your agent to run the plugin's `package --without-notes` export and verify it before sharing.
 
-The live player accepts decks from the [supported Arch presentation engine](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/arch-linux/presentation-pipeline), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
+The live player accepts decks from the [supported presentation engine](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/arch-linux/presentation-pipeline), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
 
 ## Try a walkthrough
 
@@ -75,7 +77,7 @@ Open the folder beside a production title to see the actual files. Back up the e
 Update by rerunning the installer from a newer checkout. Stop the old process first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
 
 ```sh
-~/.local/share/storybench-next/current/scripts/install-arch.sh --uninstall
+./install.sh --uninstall
 ```
 
 ## Development and verification
@@ -83,10 +85,18 @@ Update by rerunning the installer from a newer checkout. Stop the old process fi
 ```sh
 npm ci
 npm start -- --open --root "$HOME/Storybench"
-STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" npm test
+export STORYBENCH_TEST_SOURCE="$HOME/Repos/ai-plugins"
+export STORYBENCH_TEST_PLUGINS="$STORYBENCH_TEST_SOURCE"
+if [ "$(uname -s)" = Darwin ]; then
+  export STORYBENCH_TEST_PLUGINS="$HOME/.local/share/storybench-next/ai-plugins"
+  export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"
+fi
+npm test
 npm run test:browser
 ```
 
-The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser tests use Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. The sample runs independently. Live build and embedded clip checks also run when an Arch plugin checkout is available. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser tests use Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. The sample runs independently. Live build and embedded clip checks also run when a compatible plugin checkout is available. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
 
-The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and the Arch installer live separately in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows, macOS, desktop client registration and remote hosting are outside this alpha.
+For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
+
+The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows and in-app updates are on the [release roadmap](docs/desktop.md#release-roadmap).

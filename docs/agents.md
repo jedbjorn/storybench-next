@@ -1,4 +1,4 @@
-# Connect an agent on Arch Linux
+# Connect an agent on macOS or Arch Linux
 
 Storybench has no provider account or built-in conversation. A local client starts
 a stdio MCP process against the same directory as the UI. An agent can read
@@ -17,6 +17,8 @@ leaves the production intact.
    making edits. Keep the client's normal trust and tool approval settings.
    A remote host without access to this filesystem cannot use the local paths.
 
+For desktop apps with a local `mcpServers` configuration, use **Desktop MCP (JSON)** in the panel. Merge the entry into your settings and restart the app. Keep existing servers. The absolute launcher path works without a login shell.
+
 For manual setup, the server command is `storybench-next mcp --root "/path/to/library"`.
 Use the absolute executable path if the client's PATH differs from your shell.
 
@@ -29,9 +31,10 @@ Use the absolute executable path if the client's PATH differs from your shell.
 ### Use the video and slide pipelines
 
 The optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout supplies
-the actual Arch skills and production tools. The companion reads these in place.
-It works with an existing checkout, including your own changes. If you need a copy,
-install it before connecting your agent.
+the skills and production tools. Use `./install.sh --plugins` before connecting your agent.
+On macOS this generates a private Mac copy from your trusted checkout.
+See [Mac preparation and tool checks](desktop.md#macos). On Arch the tools run
+in place. For a manual Arch install use the following commands.
 
 ```sh
 git clone https://github.com/jedbjorn/ai-plugins "$HOME/Repos/ai-plugins"
@@ -41,7 +44,7 @@ python3 presentation-pipeline/tools/deck.py check
 ```
 
 The check commands report production dependencies. If the checkout is elsewhere,
-set `STORYBENCH_PLUGINS` to its absolute top-level directory when launching
+set `STORYBENCH_PLUGINS` to its absolute top-level directory (the prepared root on macOS) when launching
 Storybench. Reopen the agent connection panel and register again after moving
 the installation, library or plugin checkout.
 
@@ -157,9 +160,9 @@ outside this operation. Registration keeps the file in place and applies the
 work retention policy. The files scope reports its `managed` status. Avoid
 copying intermediates into `Work` or running a second cleanup using the plugin.
 
-For a real local integration check from a checkout, run
+For a real local integration check on Arch, run
 `STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" node --test test/agents.test.js`.
-This uses FFmpeg to synthesize footage in a temporary workspace. The Arch video
+This uses FFmpeg to synthesize footage in a temporary workspace. The video
 plugin creates the project, resolves a paper edit and renders the cut.
 
 ### Thumbnail and slide graphic options
@@ -193,7 +196,7 @@ proofs. Keep unchosen alternatives available for review.
 
 ### Develop a style from references
 
-This flow works with a connected MCP client alone. The optional Arch plugins
+This flow works with a connected MCP client alone. The optional plugins
 add local inspection tools. Storybench does not run them, start an agent, fetch
 URLs or send source files. A client with a suitable reader can perform the
 same work itself. Existing clients can restart to discover the new tools
@@ -272,7 +275,7 @@ a fresh inspection after its file or instructions change.
 
 #### Optional local readers
 
-On Arch, `handoff.optional.argv` gives the agent individual arguments for a
+`handoff.optional.argv` gives the agent individual arguments for a
 local tool. Replace `PRIVATE_TEMP_DIR` with a fresh private directory and
 remove temporary outputs after recording findings. Use `ingest.py` from the
 presentation pipeline to inspect documents, images, brand files and stylesheets.

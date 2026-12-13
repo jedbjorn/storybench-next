@@ -1,0 +1,12 @@
+#!/bin/bash
+# Finder and MCP clients don't necessarily run a login shell.
+set -eu
+# Resolve the install from the launcher. Desktop clients can override HOME.
+entry=$0
+if [[ -L $entry ]]; then entry=$(/usr/bin/readlink "$entry"); fi
+release=$(cd "${entry%/*}/../.." && pwd -P)
+export PATH="$(<"$release/runtime-path"):${PATH:-/usr/bin:/bin}"
+if [[ ${1:-} == --mac-probe ]]; then
+  exec node "$release/lib/instance.js" "$HOME/Storybench"
+fi
+exec node "$release/bin/storybench.js" "$@"
