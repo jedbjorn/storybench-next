@@ -58,11 +58,11 @@ export function story(p, media, poster) {
  <article class="panel"><h3>Creative direction</h3><p>${t.name} · ${Object.keys(p.style).length} custom field${Object.keys(p.style).length === 1 ? '' : 's'}</p><a class="textlink" href="#p/${p.id}/direction">Edit project style ${icon('arrow-right', 14)}</a></article></div></div>`
 }
 export function editBeat(p, b) {
-  return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="4" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
+  return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="5" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
  <section class="beat-direction" aria-label="Optional creative direction">
    <div class="beat-cues">
-     <label>Visual idea<textarea name="visualIdea" rows="3" maxlength="4000" placeholder="What should we see, and when?">${esc(b?.visualIdea)}</textarea></label>
-     <label>Speaker notes<textarea name="speakerNotes" rows="3" maxlength="16000" placeholder="What would you say aloud?">${esc(b?.speakerNotes)}</textarea></label>
+     <label>Visual idea<textarea name="visualIdea" rows="5" maxlength="4000" placeholder="What should we see, and when?">${esc(b?.visualIdea)}</textarea></label>
+     <label>Speaker notes<textarea name="speakerNotes" rows="5" maxlength="16000" placeholder="What would you say aloud?">${esc(b?.speakerNotes)}</textarea></label>
    </div>
    <div class="beat-example">
      <svg viewBox="0 0 106 60" width="92" height="52" aria-hidden="true">
@@ -81,7 +81,10 @@ export function editBeat(p, b) {
      <div><strong>Try a visual cue</strong>“As I name each stop, trace the route on an SVG map. Keep the whole journey visible at the end.”</div>
    </div>
  </section>
- ${p.files.length ? '<h3>Attach resources</h3><div class="checks">' + p.files.map((f) => `<label><input type="checkbox" name="assets" value="${esc(f.id)}" ${b?.assets.includes(f.id) ? 'checked' : ''}>${esc(f.path)}</label>`).join('') + '</div>' : '<p>Add files in Assets to attach them to a beat.</p>'}`
+ <details class="beat-resources">
+   <summary>Attach resources <small>${b?.assets.length || 0} selected</small></summary>
+   ${p.files.length ? '<div class="checks">' + p.files.map((f) => `<label><input type="checkbox" name="assets" value="${esc(f.id)}" ${b?.assets.includes(f.id) ? 'checked' : ''}>${esc(f.path)}</label>`).join('') + '</div>' : '<p>Add files in Assets to attach them to a beat.</p>'}
+ </details>`
 }
 export function uploadDialog(kind, mode, files) {
   return `<p>Files are copied into your production. Existing files are preserved.</p>

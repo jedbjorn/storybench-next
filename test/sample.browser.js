@@ -70,6 +70,24 @@ try {
   await click('Close dialog')
   await page.getByRole('button', { name: 'Visual idea', exact: true }).first().click()
   assert.match(await page.locator('textarea[name="speakerNotes"]').inputValue(), /clock/)
+  await page.screenshot({ path: path.join(out, 'beat-editor.png') })
+  for (const name of ['body', 'visualIdea', 'speakerNotes']) {
+    const field = page.locator('dialog textarea[name="' + name + '"]')
+    for (const count of [1, 6, 8, 12, 2]) {
+      await field.fill(Array(count).fill('One line').join('\n'))
+      const metrics = await field.evaluate((el) => {
+        const css = getComputedStyle(el)
+        return {
+          rows:
+            (el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)) /
+            parseFloat(css.lineHeight),
+          scrolls: el.scrollHeight > el.clientHeight && css.overflowY === 'auto'
+        }
+      })
+      assert.equal(metrics.rows, Math.min(8, Math.max(5, count)), name + ' with ' + count + ' lines')
+      assert.equal(metrics.scrolls, count > 8)
+    }
+  }
   await click('Cancel')
   await page.setViewportSize({ width: 390, height: 844 })
   await tab('Review')

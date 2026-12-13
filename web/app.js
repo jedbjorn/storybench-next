@@ -612,6 +612,13 @@ document.addEventListener('click', async (e) => {
   }
 })
 document.addEventListener('change', (e) => {
+  if (e.target.name === 'assets') {
+    const resources = e.target.closest('.beat-resources')
+    if (resources)
+      resources.querySelector('small').textContent =
+        resources.querySelectorAll('input:checked').length + ' selected'
+    return
+  }
   if (e.target.name !== 'pick') return
   if (e.target.checked) picked.add(e.target.value)
   else picked.delete(e.target.value)

@@ -1,6 +1,28 @@
 dialog:has(.beat-direction) {
   width: min(620px, 94vw);
 }
+dialog:has(.beat-direction) textarea {
+  field-sizing: content;
+  /* Include vertical padding and borders in the border-box height. */
+  min-height: calc(5lh + 22px);
+  max-height: calc(8lh + 22px);
+  overflow-y: auto;
+}
+@supports (field-sizing: content) {
+  dialog:has(.beat-direction) textarea {
+    resize: none;
+  }
+}
+.beat-resources {
+  border-top: 1px solid var(--line);
+}
+.beat-resources summary {
+  padding: 14px 0 4px;
+}
+.beat-resources small {
+  float: right;
+  font-weight: 400;
+}
 .beat-direction {
   margin-bottom: 20px;
 }
