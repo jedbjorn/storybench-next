@@ -12,7 +12,13 @@ $work = [IO.Path]::GetFullPath($Work)
 $stage = "$work\stage"
 $version = (Get-Content -Raw "$root\package.json" | ConvertFrom-Json).version
 if ($version -notmatch '^(\d+\.\d+\.\d+)(?:-alpha\.(\d+))?$') { throw "Unsupported version $version" }
-$numeric = "$($Matches[1]).$([int]$Matches[2])"
+# Order final builds above the alphas of the same version in Windows file metadata.
+$revision = 65535
+if ($Matches[2]) {
+    $revision = [int]$Matches[2]
+    if ($revision -ge 65535) { throw 'Alpha number must be below 65535' }
+}
+$numeric = "$($Matches[1]).$revision"
 $node = 'node-v24.24.0-win-x64'
 $plugins = '0ca6dd6a9638a651dd613057dc8dea4a265e60bb'
 

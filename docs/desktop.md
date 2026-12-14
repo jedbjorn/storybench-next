@@ -4,7 +4,7 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.0 alpha 9](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.9/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.9) includes a SHA-256 checksum.
+1. Download [Storybench 2.0](https://designs-os.com/storybench/). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases) includes a SHA-256 checksum.
 2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Production work can require Python and other tools. The sample and manual review work without those clients.
@@ -38,7 +38,7 @@ The app needs Node.js 24+, npm, FFmpeg with ffprobe, Poppler and a local filesys
 
 ### macOS
 
-Open **Storybench Next** in **Finder → Home → Applications**. Drag it to the Dock if useful. The installer uses the system AppleScript compiler, AppKit and a local ad hoc signature. There is no Apple Developer ID or notarized download in this alpha. Use a work Mac only where local builds are allowed.
+Open **Storybench Next** in **Finder → Home → Applications**. Drag it to the Dock if useful. The installer uses the system AppleScript compiler, AppKit and a local ad hoc signature. This release has no Apple Developer ID or notarized download. Use a work Mac only where local builds are allowed.
 
 In the menu bar, **Open Storybench** returns to the workspace, **Show Library in Finder** opens the actual files and **Quit Storybench** stops the server the app launched. A server you started in Terminal stays under your control. This build has been exercised on an Apple Silicon macOS 26.6.2 VM. Intel Homebrew paths are supported in code and covered by path-selection tests, with no Intel hardware run yet.
 
@@ -86,7 +86,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## In-app updates
 
-Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Alpha builds include newer alphas. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. Version 2.0.0 alpha 9 can update directly to the stable release. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 
