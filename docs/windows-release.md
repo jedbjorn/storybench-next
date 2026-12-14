@@ -8,10 +8,10 @@ Use a clean checkout in a disposable Windows profile. The default build installs
 
 ```powershell
 ./scripts/windows/build.ps1
-./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe
+./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe -Production
 ```
 
-The smoke test requires an empty profile without Storybench and a free port 4716. It installs offline, launches the tray, creates the sample in a temporary library and verifies that a second launch reuses the service. It quits and reinstalls with review tools, checks the executables and original project, uninstalls, then confirms the library survived. Logs stay in the reported test directory.
+The smoke test requires an empty profile without Storybench and a free port 4716. It installs offline, launches the tray, creates the sample in a temporary library and verifies that a second launch reuses the service. It quits and reinstalls with review tools, checks the executables and original project, uninstalls, then confirms the library survived. With `-Production`, the repair also installs the agent tools, downloads the 1.6 GB Whisper model and repeats the checks offline. Logs stay in the reported test directory.
 
 Run `npm test` and `npm run test:browser` in a development checkout with Node 24+, Edge or Chrome and media tools on PATH. Use a separate profile for live agent tests. [Desktop checks](../.github/workflows/desktop.yml) can also run on disposable Windows and macOS hosts. The workflows use standard public GitHub runners when local isolated testing or signing is unavailable. Never run a public checkout with access to a persistent signing identity.
 

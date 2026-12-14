@@ -11,7 +11,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## First five minutes
 
-1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Clear that checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
+1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** when available for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
 2. **Try the sample.** Choose **Try sample deck → Create sample**. If you already have productions, choose **New production** first. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
@@ -24,7 +24,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.2.0.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.2.0.zip), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -32,7 +32,7 @@ cd storybench-next
 ./install.sh --deps --plugins
 ```
 
-This installs dependencies with Homebrew or pacman, connects the local video and slide tools and opens Storybench. It uses a trusted existing `~/Repos/ai-plugins` checkout or clones the tested version. Omit `--plugins` to skip plugin setup. Omit `--deps` if you already have the tools.
+This installs dependencies with Homebrew or pacman, checks the video and slide tools, prepares [local Whisper](docs/agents.md#local-transcription) with a 1.6 GB model download and opens Storybench. It uses a trusted existing `~/Repos/ai-plugins` checkout or clones the tested version. Omit `--plugins` to skip plugin setup. Omit `--deps` if you already have the tools.
 
 Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 2 replaces the retired original app and uses a separate library.
 
@@ -44,7 +44,7 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 ## Talk to your agent beside the draft
 
-Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. Use **Connect agents → Plugins** to install both production pipelines for selected clients. Under **Delegation**, review the suggested roles, choose permitted clients and save your defaults. [Set up the team](docs/agents.md#choose-who-does-the-work) or skip setup to work solo. You can also use an external agent through **Connect agents**, or work without a running agent.
+Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. Use **Connect agents → Plugins** to install both production pipelines for selected clients. Delegation starts automatically with **Balanced**. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
 
 Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 

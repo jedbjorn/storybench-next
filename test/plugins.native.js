@@ -22,6 +22,12 @@ try {
   const env = {
     PATH: bin + ':' + process.env.PATH,
     HOME: home,
+    UV_CACHE_DIR: process.env.UV_CACHE_DIR || join(process.env.HOME, '.cache/uv'),
+    UV_PYTHON_INSTALL_DIR:
+      process.env.UV_PYTHON_INSTALL_DIR || join(process.env.HOME, '.local/share/uv/python'),
+    UV_OFFLINE: '1',
+    HF_HOME: process.env.HF_HOME || join(process.env.HOME, '.cache/huggingface'),
+    HF_HUB_OFFLINE: '1',
     STORYBENCH_PLUGINS: resolve(source),
     TMPDIR: home,
     CODEX_HOME: join(home, '.codex'),
@@ -74,10 +80,7 @@ try {
     )
   }
   await link('Delegation')
-  await page.getByText('Not yet configured', { exact: true }).waitFor()
-  await link('Edit model preferences')
-  await page.getByText('Model preferences', { exact: true }).waitFor()
-  await click('Customize model choices')
+  await click('Customize preset')
   if (!(await page.getByLabel('Design choice 1 Model', { exact: true }).count()))
     await page.locator('.dg-role').first().getByRole('button', { name: 'Add choice' }).click()
   const models = await page
@@ -88,11 +91,9 @@ try {
   await page.evaluate(() => document.querySelector('.dg-table-heading').scrollIntoView())
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'test-results/native-routing.png' })
-  await click('Save model preferences')
-  await page.getByText('Custom', { exact: true }).waitFor()
-  await page.getByLabel('Profile scope', { exact: true }).selectOption('')
-  await click('Save permissions')
-  await page.locator('#view').getByText('Library permissions saved', { exact: true }).waitFor()
+  await page.getByLabel('Design choice 1 Model', { exact: true }).selectOption({ index: 1 })
+  await click('Save preset')
+  await page.getByText('Customized', { exact: true }).waitFor()
   await link('Plugins')
   for (const id of ['codex', 'claude', 'opencode']) {
     const remove = page.locator('[data-client=' + id + '] [data-dg=remove]')

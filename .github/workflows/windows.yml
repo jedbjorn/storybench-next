@@ -55,7 +55,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           & ./dist/inno/ISCC.exe /Q "/DVersion=$version" /DNumericVersion=0.0.0.0 "/DStage=$pwd\dist\stage" "/O$pwd\dist" scripts/windows/setup.iss
           if ($LASTEXITCODE) { throw 'Packing failed' }
-          ./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe
+          ./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe -Production
 
   sign-parts:
     needs: build

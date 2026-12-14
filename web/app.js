@@ -112,11 +112,10 @@ function sampleButton() {
   return '<button class="btn" data-do="sample">' + icon('train-front', 16) + ' Try sample deck</button>'
 }
 function home() {
-  const onboarding =
-    data.delegationConfigured || localStorage.getItem('agents-setup:' + data.root)
-      ? ''
-      : `<aside class="dg-welcome">${icon('workflow', 22)}
-    <div><h3>Bring your agents</h3><p>Install video and slide plugins, then choose which agents can share work.</p></div>
+  const onboarding = localStorage.getItem('agents-setup:' + data.root)
+    ? ''
+    : `<aside class="dg-welcome">${icon('workflow', 22)}
+    <div><h3>Bring your agents</h3><p>Install video and slide plugins or customize your delegation preset.</p></div>
     <a class="btn" href="#agents">Set up agents ${icon('arrow-right', 15)}</a>
     <button class="icon-btn" data-do="skip-setup" aria-label="Dismiss setup">${icon('x', 16)}</button></aside>`
   return `<header class="heading"><div><div class="eyebrow">Workspace</div><h1>Productions</h1></div><div class="actions">${data.projects.length ? '' : sampleButton()}<button class="btn primary" data-do="new">${icon('plus')} New production</button></div></header>
@@ -124,7 +123,7 @@ function home() {
    !data.projects.length
      ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point. Switch between video and slides at any time.</p><div class="cards templates">${templateCards()}</div></section>
  <div class="setup"><div>${icon('swatch-book', 26)}<h3>Make it yours</h3><p>Set a default voice and visual style for this library.</p><a href="#style">Set global style ${icon('arrow-right', 15)}</a></div>
- <div>${icon('unplug', 26)}<h3>Bring your agents</h3><p>Install video and slide plugins, then choose how your agents share work.</p><a href="#agents">Set up agents ${icon('arrow-right', 15)}</a></div></div>`
+ <div>${icon('unplug', 26)}<h3>Bring your agents</h3><p>Install video and slide plugins or customize your delegation preset.</p><a href="#agents">Set up agents ${icon('arrow-right', 15)}</a></div></div>`
      : `${onboarding}<section id="library"></section>`
  }
  `
@@ -140,7 +139,7 @@ function project() {
     history: 'History'
   }
   const open = openNotes(p, p.mode).length
-  return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><a href="#agents/delegation/${pid}" class="dg-entry" aria-label="Production delegation" title="Production delegation">${icon('workflow', 16)} <span>Delegation</span></a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
+  return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><a href="#agents/delegation" class="dg-entry" aria-label="Delegation presets" title="Delegation presets">${icon('workflow', 16)} <span>Delegation</span></a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
  <header class="heading"><div class="title"><h1>${esc(p.name)}</h1><button class="icon-btn" data-do="rename" title="Rename production">${icon('pencil', 16)}</button><button class="icon-btn" data-do="folder" title="Open folder">${icon('folder-open', 18)}</button></div>
  <div class="switch">${Object.entries(modes)
    .map(
@@ -283,7 +282,7 @@ async function render() {
   chat.bind(p, page, data.root, selection, () => reviewContext?.())
   const view = $('#view')
   if (page === 'agents' && view) {
-    mountSettings(view, { api, data, section: id, projectId: tab, promptForm, toast })
+    mountSettings(view, { api, section: id, promptForm, toast })
   }
   if (page === 'home' && data.projects.length) teardown = mountLibrary($('#library'), data.projects, api)
   if (page === 'style' || page === 'direction') {

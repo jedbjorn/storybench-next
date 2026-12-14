@@ -199,7 +199,7 @@ test('manual approvals are single-use, use the turn setting and clear on cancel'
   assert.equal(response.status, 403)
 })
 
-test('worker tool permissions never authorize a worker launch or an external worker request', async (t) => {
+test('in-app workers start automatically while external workers need separate approvals', async (t) => {
   const { chat, p, call, input, store } = await setup(t, async (x) => {
     if (x.env.STORYBENCH_WORKER === '1') {
       x.onText((await x.approve({ title: 'Use CLI tool?', detail: 'demo' })) ? 'Allowed' : 'Denied')
@@ -212,19 +212,14 @@ test('worker tool permissions never authorize a worker launch or an external wor
   chat.connect(4716)
   await chat.setup('delegation', {
     action: 'save',
-    policy: {
-      mode: 'ask',
-      limit: 1,
-      allowed: ['codex'],
-      fallback: 'self',
-      roles: [
-        {
-          id: 'design',
-          label: 'Design',
-          choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
-        }
-      ]
-    }
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'design',
+        label: 'Design',
+        choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
+      }
+    ]
   })
   const session = randomUUID()
   const dispatch = (name, args, leadToken) =>
@@ -244,9 +239,7 @@ test('worker tool permissions never authorize a worker launch or an external wor
   const read = () => call({ action: 'read' })
   const lead = await call(input)
   const internal = await delegate(token)
-  assert.equal(internal.status, 'Needs permission')
-  assert.match((await read()).live.approval.title, /^Delegate to /)
-  await approve(await read(), true)
+  assert.notEqual(internal.status, 'Needs permission')
   assert.equal((await status(internal.workerId, token)).report, 'Allowed')
   await call({ action: 'stop', turn: lead.live.id })
 

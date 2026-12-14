@@ -168,6 +168,16 @@ test('pipeline bridge resolves external plugin paths per production, checks step
     }
     const plan = await call('pipeline_skill', { projectId, mode, step })
     assert.equal(plan.skill, skill)
+    assert.match(plan.check, /check --deep/)
+    assert.match(plan.handoff.join(' '), /preset controls delegation/)
+    if (step === 'draft') {
+      assert.match(plan.speech.extract, /-ac 1 -ar 16000 -c:a pcm_s16le/)
+      assert.match(
+        plan.speech.transcribe,
+        /uv run --python 3.12 --with faster-whisper .*transcribe\.py' work\/audio.wav work/
+      )
+      assert.match(plan.speech.instructions, /transcript.json/)
+    }
     if (localThumbnails) assert.match(plan.handoff.join(' '), /individual local JPG proofs/)
     assert.equal(plan.configured, false)
     assert.match(plan.style.video, /No intro/)

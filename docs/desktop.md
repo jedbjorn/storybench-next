@@ -5,9 +5,9 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 ## Windows x64
 
 1. Download [Storybench 2.2](https://github.com/jedbjorn/storybench-next/releases/download/v2.2.0/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.2.0) includes a SHA-256 checksum.
-2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. You can rerun setup later to add the tools.
+2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For agent production work in builds with **Install production tools for agents**, select that option too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
-4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Production work can require Python and other tools. The sample and manual review work without those clients.
+4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Check any production setup error in `media/production/setup.log` inside the installation folder. The sample and manual review work without those clients.
 
 Use the notification area (including hidden icons) to reopen Storybench, show your library or quit. Closing the tab leaves the server running. Your library defaults to `%USERPROFILE%\Storybench`. The app lives under `%LOCALAPPDATA%\Programs\Storybench Next`. Keep your creative files outside the app directory.
 
@@ -31,10 +31,10 @@ cd storybench-next
 ```
 
 * `--deps` lets Homebrew install or upgrade packages on macOS. On an up-to-date Arch system it invokes `sudo pacman -S --needed` for dependencies. The app itself installs in your home directory. Omit the flag if your machine already has the tools or your employer manages them.
-* `--plugins` uses your existing trusted `~/Repos/ai-plugins` checkout, including local edits. When absent, it clones [the tested revision](https://github.com/jedbjorn/ai-plugins/commit/6231acae566ab782a92ac4f11677bcece53772ca) there. It runs both local dependency checks. Leave it off for a standalone workspace. The sample and manual work do not need the pipelines.
+* `--plugins` uses your existing trusted `~/Repos/ai-plugins` checkout, including local edits. When absent, it clones [the tested revision](https://github.com/jedbjorn/ai-plugins/commit/6231acae566ab782a92ac4f11677bcece53772ca) there. It tests both pipelines and prepares [local Whisper](agents.md#local-transcription), including the default model download of about 1.6 GB. Leave it off for a standalone workspace. The sample and manual work do not need the pipelines.
 * `--no-open` finishes installation without starting the app. Use `./install.sh --verify` to check the installed launcher and CLI.
 
-The app needs Node.js 24+, npm, FFmpeg with ffprobe, Poppler and a local filesystem with SQLite locking and hard links. On Arch include xdg-utils, python-gobject and a StatusNotifierItem host for the tray, plus libnotify for startup warnings. KDE has tray support. On GNOME use an AppIndicator extension or the application menu actions. Both plugin checks cover Python, Pillow and media dependencies. Optional website downloads, transcription models, provider accounts and Canva remain separate.
+The app needs Node.js 24+, npm, FFmpeg with ffprobe, Poppler and a local filesystem with SQLite locking and hard links. On Arch include xdg-utils, python-gobject and a StatusNotifierItem host for the tray, plus libnotify for startup warnings. KDE has tray support. On GNOME use an AppIndicator extension or the application menu actions. Both plugin checks cover Python, Pillow and media dependencies. Website downloads, additional speech models, provider accounts and Canva remain separate.
 
 ### macOS
 
@@ -55,7 +55,7 @@ For manual pipeline checks use the same Python as the installer.
 ```sh
 export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"
 P="$HOME/.local/share/storybench-next/ai-plugins/plugins/macos"
-python3 "$P/video-pipeline/tools/channel.py" check
+python3 "$P/video-pipeline/tools/channel.py" check --deep
 python3 "$P/presentation-pipeline/tools/deck.py" check --deep
 ```
 

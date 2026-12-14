@@ -54,7 +54,8 @@ async function runAgent(input) {
     assert.match(prompt, /delegate_task/)
     assert.match(prompt, /"id":"design"/)
     const plan = await call('delegation_plan')
-    assert.equal(plan.policy.mode, 'auto')
+    assert.equal(plan.preset, 'balanced')
+    assert.equal(plan.externalApproval, false)
     await assert.rejects(
       call('delegate_task', { projectId: other, role: 'design', task: 'Hidden' }),
       /bound/
@@ -89,7 +90,7 @@ const { server, url, store } = await start(path.join(home, 'Library'), 0, {
     {
       id: { codex: 'test-astra', claude: 'opus', opencode: 'local/sol' }[clientName(executable)],
       name: clientName(executable),
-      efforts: ['adaptive', 'focused'],
+      efforts: ['medium', 'high'],
       default: true
     }
   ]
@@ -108,33 +109,11 @@ try {
   const p = await store.createSample()
   projectId = p.id
   other = (await store.create({ name: 'Other project', template: 'blank' })).id
-  const policy = {
-    mode: 'auto',
-    allowed: ['codex', 'claude', 'opencode'],
-    limit: 2,
-    fallback: 'ask',
-    roles: [
-      {
-        id: 'design',
-        label: 'Design',
-        choices: [{ provider: 'codex', model: 'test-astra', effort: 'adaptive' }]
-      },
-      {
-        id: 'bulk',
-        label: 'Production',
-        choices: [
-          { provider: 'claude', model: 'gone', effort: '' },
-          { provider: 'opencode', model: 'local/sol', effort: 'focused' }
-        ]
-      }
-    ]
-  }
   await assert.rejects(
-    post('delegation', { action: 'save', policy }, 'https://example.com'),
+    post('delegation', { action: 'select', preset: 'eco' }, 'https://example.com'),
     /Local use/
   )
   await assert.rejects(post('worker', {}), /local MCP/)
-  await post('delegation', { action: 'save', policy })
   await post('chat/' + projectId, { action: 'set-permissions', toolPermissions: 'ask' })
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1450, height: 940 } })
@@ -153,7 +132,7 @@ try {
     .fill('Get Opus to check the scenes and run the production checks.')
   await click('Send message')
   await button('Allow once').waitFor()
-  await page.locator('.agent-permission').filter({ hasText: 'opus · Read scenes?' }).waitFor()
+  await page.locator('.agent-permission').filter({ hasText: 'opus · high · Read scenes?' }).waitFor()
   const slow = card('Slow job')
   await slow.locator('summary').click()
   await page.screenshot({ path: path.join(out, 'worker-approval.png') })
@@ -163,9 +142,9 @@ try {
   await done()
   assert.deepEqual(errors, [])
   assert.deepEqual(calls, [
-    { cli: 'claude', model: 'opus', effort: '' },
-    { cli: 'opencode', model: 'local/sol', effort: 'focused' },
-    { cli: 'codex', model: 'test-astra', effort: 'adaptive' }
+    { cli: 'claude', model: 'opus', effort: 'high' },
+    { cli: 'opencode', model: 'local/sol', effort: 'high' },
+    { cli: 'codex', model: 'test-astra', effort: 'high' }
   ])
   await page.reload()
   await click('Agent')
@@ -199,13 +178,15 @@ try {
   await click('Allow once')
   await done()
   assert.equal((await external.call('agent_status', { workerId: allowed.workerId })).status, 'Completed')
-  await post('delegation', { action: 'save', projectId, policy: { ...policy, mode: 'off' } })
-  await assert.rejects(external.call('delegate_task', task), /off/)
+  await assert.rejects(
+    post('delegation', { action: 'select', projectId, preset: 'eco' }),
+    /Invalid delegation/
+  )
   await page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
   console.log(
-    'PASS external MCP requires permission under auto, connection isolation, deny and allow, project override and mobile'
+    'PASS external MCP requires permission, connection isolation, deny and allow, rejected production override and mobile'
   )
 } catch (e) {
   console.error(errors)

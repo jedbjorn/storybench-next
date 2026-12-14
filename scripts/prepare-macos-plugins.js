@@ -60,7 +60,7 @@ async function adapt(root) {
         'Use Homebrew Python 3.10+ and Pillow. Check ffmpeg includes libx264 and AAC. Set DECK_BROWSER or CHROMIUM to override Chrome, Brave, Chromium or Edge.\n\n' +
         '`brew install python@3.14 pillow ffmpeg librsvg imagemagick fontconfig tesseract uv poppler`\n\n' +
         '`export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"`\n\n' +
-        'Optional yt-dlp and uv packages require separate downloads. Request permission before fetching media or models.'
+        'Storybench prepares faster-whisper through uv. Request permission before fetching external media or missing speech models.'
     )
   }
   await writeFile(join(root, stamp), identity)

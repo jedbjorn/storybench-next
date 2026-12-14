@@ -32,7 +32,8 @@ SignedUninstallerDir={#SignDir}
 #endif
 
 [Tasks]
-Name: media; Description: "Download FFmpeg and Poppler for video frames and PDF review (156 MB)"; GroupDescription: "Review tools (optional)"
+Name: media; Description: "Download FFmpeg and Poppler for video frames and PDF review (156 MB)"; GroupDescription: "Review and production tools (optional)"; Flags: checkablealone
+Name: media\production; Description: "Install production tools for agents including Python, graphics, OCR and Whisper (1.6 GB model plus dependencies)"; Flags: unchecked
 Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"; Flags: unchecked
 
 [Files]
@@ -50,6 +51,7 @@ Filename: "{app}\Storybench.exe"; Description: "Open Storybench Next"; Flags: po
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\media\ffmpeg"
 Type: filesandordirs; Name: "{app}\media\poppler"
+Type: filesandordirs; Name: "{app}\media\production"
 Type: dirifempty; Name: "{app}\media"
 
 [Code]
@@ -59,7 +61,7 @@ var
 procedure InitializeWizard;
 begin
   Downloads := CreateDownloadPage('Downloading review tools',
-    'Storybench verifies both downloads before opening them.', nil);
+    'Storybench verifies these downloads before opening them.', nil);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -71,6 +73,15 @@ begin
     'ffmpeg.zip', 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd');
   Downloads.Add('https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip',
     'poppler.zip', '7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0');
+  if WizardIsTaskSelected('media\production') then
+  begin
+    Downloads.Add('https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-pc-windows-msvc.zip',
+      'uv.zip', 'acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c');
+    Downloads.Add('https://github.com/msys2/msys2-installer/releases/download/2026-11-20/msys2-base-x86_64-20261120.tar.xz',
+      'msys2.tar.xz', 'bd267f65e3656706d5e3b27d4f7d6c498e8ee3a54fcc3be200b7079bfc01f74a');
+    Downloads.Add('https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata',
+      'eng.traineddata', '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2');
+  end;
   Downloads.Show;
   try
     try
@@ -98,10 +109,20 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('media') then
   begin
     ExtractTool('ffmpeg');
     ExtractTool('poppler');
+    if WizardIsTaskSelected('media\production') then
+    begin
+      WizardForm.StatusLabel.Caption := 'Preparing Python, graphics, OCR and Whisper. This can take several minutes...';
+      if not Exec(ExpandConstant('{app}\runtime\node.exe'),
+        'app\scripts\windows\production.js "' + ExpandConstant('{tmp}') + '"',
+        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+        RaiseException('Production tools failed. See ' + ExpandConstant('{app}\media\production\setup.log') + ' and rerun setup.');
+    end;
   end;
 end;

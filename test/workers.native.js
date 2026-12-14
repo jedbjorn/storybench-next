@@ -163,7 +163,7 @@ stream_max_retries=0
   }
   app = await start(join(home, 'Library'), 0, { home, env })
   projectId = (await app.store.create({ name: 'Title fixture', template: 'walkthrough' })).id
-  const { catalogs } = await post('delegation', { action: 'read', projectId, refresh: true })
+  const { catalogs } = await post('delegation', { action: 'read', refresh: true })
   const model = (id) =>
     catalogs.find((c) => c.id === id)?.models.find((m) => m.id !== 'default' && m.efforts.length)
   const supervisor = model('codex'),
@@ -173,16 +173,10 @@ stream_max_retries=0
   const choice = { provider: 'claude', model: worker.id, effort: worker.efforts[0] }
   const settings = await post('delegation', {
     action: 'save',
-    projectId,
-    policy: {
-      mode: 'ask',
-      limit: 1,
-      allowed: ['claude'],
-      fallback: 'ask',
-      roles: [{ id: 'review', label: 'Review', choices: [choice] }]
-    }
+    preset: 'balanced',
+    roles: [{ id: 'review', label: 'Review', choices: [choice] }]
   })
-  assert(settings.configured && !settings.inherited)
+  assert.deepEqual(settings.customized, ['balanced'])
   const chat = (body) => post('chat/' + projectId, body)
   let state = await chat({
     action: 'send',
@@ -192,24 +186,16 @@ stream_max_retries=0
     text: 'Delegate a review.',
     surface: { mode: 'video', page: 'story' }
   })
-  let approved = false
   const deadline = Date.now() + 60000
   while (state.live) {
     assert(Date.now() < deadline, 'Timed out waiting for delegation: ' + state.live.status)
     const { approval, id } = state.live
     if (approval) {
-      if (approval.title === 'Allow one MCP request?') {
-        assert.match(
-          approval.detail,
-          /^storybench\nAllow the storybench MCP server to run tool "(delegate_task|agent_status)"\?$/
-        )
-      } else {
-        assert(!approved)
-        assert.match(approval.title, /^Delegate to claude/)
-        assert(approval.detail.includes(task))
-        assert.equal(workers.length, 0)
-        approved = true
-      }
+      assert.equal(approval.title, 'Allow one MCP request?')
+      assert.match(
+        approval.detail,
+        /^storybench\nAllow the storybench MCP server to run tool "(delegate_task|agent_status)"\?$/
+      )
       await chat({ action: 'approve', turn: id, request: approval.id, allow: true })
     }
     await delay(100)
@@ -217,7 +203,7 @@ stream_max_retries=0
   }
   const turn = state.turns.at(-1)
   assert(!turn.error, turn.error)
-  assert(approved && workerId, 'Worker approval or job ID missing')
+  assert(workerId, 'Worker job ID missing')
   assert.equal(turn.reply, 'Review collected.')
   assert.equal(turn.workers.length, 1)
   assert.equal(turn.workers[0].workerId, workerId)
@@ -228,7 +214,9 @@ stream_max_retries=0
   assert(JSON.stringify(workers[0].messages).includes(task))
   assert.equal(lead[0].model, supervisor.id)
   assert(lead.length >= 3 && JSON.stringify(lead.at(-1).input).includes(proof))
-  console.log('PASS native Codex lead → approved Claude worker → MCP agent_status → saved worker report')
+  console.log(
+    'PASS native Codex lead → automatic Claude worker → MCP agent_status → saved worker report'
+  )
 } catch (error) {
   for (const data of lead.slice(-2)) {
     const tool = data.input.findLast((x) =>

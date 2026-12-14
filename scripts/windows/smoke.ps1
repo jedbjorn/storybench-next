@@ -1,5 +1,5 @@
 # Use only on a disposable Windows desktop. Exercise the normal per-user location.
-param([Parameter(Mandatory)][string]$Installer, [switch]$Signed)
+param([Parameter(Mandatory)][string]$Installer, [switch]$Signed, [switch]$Production)
 $ErrorActionPreference = 'Stop'
 $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
 $shortcut = "$([Environment]::GetFolderPath('Programs'))\Storybench Next.lnk"
@@ -17,6 +17,9 @@ function Run-Setup($program, $name, $tasks) {
     $job = Start-Process $program -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=""$test\$name.log"" $tasks" -PassThru -Wait
     if ($job.ExitCode) {
         Get-Content "$test\$name.log" -Tail 30
+        if (Test-Path "$app\media\production\setup.log") {
+            Get-Content "$app\media\production\setup.log" -Tail 30
+        }
         throw "$name failed with exit code $($job.ExitCode)"
     }
 }
@@ -39,7 +42,19 @@ if ($Signed) { & "$PSScriptRoot\verify.ps1" $installer }
 Run-Setup $installer 'offline' '/TASKS="!media"'
 if (!(Test-Path $shortcut) -or (Test-Path "$app\media")) { throw 'Offline install failed' }
 $id = Test-App
-Run-Setup $installer 'repair' '/TASKS="media"'
+if ($Production) {
+    Run-Setup $installer 'repair' '/TASKS="media,media\production"'
+    if (!(Test-Path "$app\media\production\setup.log") -or
+        (Get-Content "$app\media\production\setup.log" -Raw).Trim() -ne 'Production checks passed.') {
+        throw 'Production setup did not complete'
+    }
+    $env:UV_OFFLINE = '1'
+    $env:HF_HUB_OFFLINE = '1'
+    & "$app\runtime\node.exe" "$app\app\lib\production-tools.js" "$app\ai-plugins\plugins\windows"
+    if ($LASTEXITCODE) { throw 'Installed production tools failed the offline checks' }
+} else {
+    Run-Setup $installer 'repair' '/TASKS="media"'
+}
 foreach ($file in $exe,"$app\unins000.exe") {
     if ($Signed) { & "$PSScriptRoot\verify.ps1" $file }
 }

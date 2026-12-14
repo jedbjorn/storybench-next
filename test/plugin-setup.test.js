@@ -22,7 +22,7 @@ import { pluginDirectory, pluginName } from '../lib/agents.js'
 import { directoryLink, shellFixture, windows } from './test-platform.js'
 
 const open = { id: 'opencode', name: 'OpenCode', executable: process.execPath }
-function make(t, clients = [open]) {
+function make(t, clients = [open], prepare = async () => {}) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "Storybench owner's plugins ")))
   t.after(() => rmSync(home, { force: true, recursive: true }))
   const root = join(home, 'My library')
@@ -47,7 +47,7 @@ function make(t, clients = [open]) {
       : {})
   }
   for (const path of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, root]) mkdirSync(path)
-  const call = (data) => pluginSetup({ home, root, env, clients }, data)
+  const call = (data) => pluginSetup({ home, root, env, clients, prepare }, data)
   const run = (action) => call({ action, providers: clients.map((c) => c.id) })
   return { env, home, root, run, call }
 }
@@ -77,6 +77,21 @@ test('setup requires consent before provisioning and rejects unknown providers o
   const result = await call({ action: 'install', providers: ['opencode'], download: true })
   assert(result.error)
   assert.deepEqual(readdirSync(join(home, 'Repos', 'ai-plugins')), [])
+})
+
+test('production dependencies are verified before installation and never on status or removal', async (t) => {
+  const calls = []
+  const { home, root, run } = make(t, [open], async (tools, env) => {
+    calls.push([tools, env.HOME])
+    throw Error('Whisper unavailable')
+  })
+  fixture(home)
+  await run('status')
+  const result = await run('install')
+  assert.equal(result.error, 'Whisper unavailable')
+  assert(!existsSync(join(root, '.opencode')))
+  await run('remove')
+  assert.deepEqual(calls, [[pluginDirectory(join(home, 'Repos', 'ai-plugins')), home]])
 })
 
 test('library skills install, repair and remove only unchanged managed copies', async (t) => {
@@ -179,6 +194,11 @@ for (const id of ['codex', 'claude']) {
         assert(fresh.providers[0].versions.includes(version(name)))
         assert(existsSync(join(target, 'skills', skill, 'SKILL.md')))
         assert(!existsSync(join(target, '.app.json')))
+        const guide = name === 'video-pipeline' ? 'storybench-video' : 'storybench-slides'
+        assert.deepEqual(
+          readFileSync(join(target, 'skills', guide, 'SKILL.md')),
+          readFileSync(join('plugins', guide, 'SKILL.md'))
+        )
         const manifest = JSON.parse(readFileSync(join(target, '.' + id + '-plugin/plugin.json'), 'utf8'))
         assert.equal(manifest.name, name)
         assert(!manifest.mcpServers)

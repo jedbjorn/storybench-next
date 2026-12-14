@@ -5,7 +5,7 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 usage='Usage: ./install.sh [--deps] [--plugins] [--no-open] | --verify | --uninstall
   Default: install the app and open your library.
   --deps     Install dependencies with Homebrew or Arch pacman.
-  --plugins  Use a trusted ~/Repos/ai-plugins checkout or clone the tested revision there.
+  --plugins  Prepare both pipelines and local Whisper (about 1.6 GB for the model).
   --no-open  Install without launching the desktop app.'
 cd "$(dirname "$0")"
 deps=no
@@ -66,8 +66,7 @@ if [[ $plugins == yes ]]; then
     node scripts/prepare-macos-plugins.js "$checkout"
     tools="$HOME/.local/share/storybench-next/ai-plugins/plugins/macos"
   fi
-  python3 -B "$tools/video-pipeline/tools/channel.py" check
-  python3 -B "$tools/presentation-pipeline/tools/deck.py" check
+  node lib/production-tools.js "$tools"
 fi
 if [[ $launch == yes ]]; then exec /bin/bash "$installer" --open; fi
 exec /bin/bash "$installer"

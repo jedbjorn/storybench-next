@@ -6,7 +6,7 @@
 
 For individual decisions, open **Agent → Model settings → Tool permissions → Ask each time** before sending a message. Use **Allow once** or **Deny** for each request. The choice applies to new turns across this library on this desktop account, including queued messages when they start. A running turn keeps its original setting. Moving to a different library restores that library’s preference, which defaults to **Allow all**.
 
-CLI restrictions still apply. Storybench never answers creative questions for you. Delegation rules, approval for an external MCP worker, plugin installation and style proposal decisions remain separate.
+CLI restrictions still apply. Storybench never answers creative questions for you. External worker requests, plugin installation and style proposals still need your approval.
 
 ## Set up the production tools
 
@@ -17,29 +17,33 @@ Open **Connect agents → Plugins**. Install both pipelines for one client or se
 * Refresh after changing a client. **Update** means the local plugin source or the bundled OpenCode skills have changed. Version suffixes identify local contents. On macOS, rerun `./install.sh --plugins` to prepare a new Mac copy after updating your source checkout. Storybench does not fetch newer upstream releases in the background.
 * **Reinstall** can restore missing managed files. **Remove** targets installations Storybench manages. Customized files are preserved. If setup reports edits, review the indicated directory before choosing how to reconcile them. Finish active work first and restart the selected clients after installation.
 
+### Local transcription
+
+Production setup checks both pipelines, renders a test slide, reads text from a generated clip and loads the default Whisper model on the CPU. The first run uses `uv` to prepare Python 3.12 and `faster-whisper`, then downloads `large-v3-turbo` (about 1.6 GB) from Hugging Face. Subsequent installs reuse the user cache. Keep that cache if you plan to work offline. Setup uses no production footage.
+
+For transcription, ask the agent to call `pipeline_skill` with mode `video` and step `draft`. The result includes the platform setup under `shell` where needed, a dependency check and `speech` commands. The agent extracts a local 16 kHz mono WAV, runs the pipeline’s `transcribe.py` through `uv` and reads `transcript.txt` and `transcript.json` with word times. The same instructions apply to workers. Agents should ask before downloading a different model. Transcription runs locally. Text shared with a coding client can reach its provider.
+
 ### Windows production tools
 
 For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and choose your client. The in-app connection is automatic. **MCP setup** is for external clients.
 
-The Windows installer includes the two pipeline sources. An existing trusted checkout in `$HOME\Repos\ai-plugins` takes precedence. You can change the source with `STORYBENCH_PLUGINS`. Check the displayed source before approving plugin installation. For production builds, use Python 3.10+ as `python` and install the dependencies listed by the appropriate check. These PowerShell commands check the bundled copies.
+The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. An existing trusted checkout in `$HOME\Repos\ai-plugins` takes precedence. You can change the source with `STORYBENCH_PLUGINS`. Check the displayed source before approving plugin installation. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
 
 ```powershell
 $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
 $tools = "$app\ai-plugins\plugins\windows"
-$env:Path = "$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
-python "$tools\presentation-pipeline-windows\tools\deck.py" check
-python "$tools\video-pipeline-windows\tools\channel.py" check
+$prod = "$app\media\production"
+$env:Path = "$prod\python\Scripts;$prod\uv;$prod\ucrt64\bin;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
+$env:TESSDATA_PREFIX = "$prod\ucrt64\share\tessdata"
+python "$tools\presentation-pipeline-windows\tools\deck.py" check --deep
+python "$tools\video-pipeline-windows\tools\channel.py" check --deep
 ```
 
 The [presentation](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/presentation-pipeline-windows) and [video](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/video-pipeline-windows) guides cover additional tools for rendering, OCR and transcription. The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
 
 ## Choose who does the work
 
-In **Connect agents → Delegation**, choose **Desktop model preferences**.
-These choices follow your desktop account across libraries, video and slides.
-Storybench checks each role’s preferences against the installed clients and
-shows unavailable models or effort levels. Choose **Customize model choices**
-for a different order or additional roles.
+Delegation starts automatically with **Balanced**. Open **Connect agents → Delegation** to switch presets. A click applies your choice immediately across all libraries, videos and slides on this desktop account. To change the order, client, model, effort or roles, choose **Customize preset → Save preset**. Each preset remembers its own edits. **Restore original preset** resets just the one you’re editing.
 
 | Role | Balanced | Eco | Quality |
 | --- | --- | --- | --- |
@@ -47,23 +51,15 @@ for a different order or additional roles.
 | Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High |
 | Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High |
 
-Choose **Library permissions** to enable delegation, select permitted clients,
-set a concurrency limit and choose a fallback. No worker runs until you save a
-policy. Automatic delegation can consume extra quota. Each permitted client
-can send project material to providers on its account.
+Storybench checks each role against installed clients. The lead can run two workers at once and handles the work itself if no choice is available. Workers use their own client accounts and quota and may share production content with those providers.
 
-Existing library or production model overrides take priority. Use **Use
-inherited model choices** and save to return to the parent choices. A production
-can preview a pipeline profile and save its own override. Import leaves the
-pipeline files unchanged.
-
-Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence within the permitted clients. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
+Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence for that assignment. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
 
 The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, collect short reports with `agent_status`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
 
-External MCP clients can use these tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar, even in Automatic mode. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
+External MCP clients can use these tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
 
-Settings live under `~/.local/state/storybench-next` for this desktop account. Permissions are keyed by library path and optional production ID. Moving a library requires reviewing settings again. Sharing a production does not transfer your delegation permissions.
+Storybench stores the active preset and edits in `~/.local/state/storybench-next/delegation-presets.json`. Earlier delegation settings and pipeline profiles have no effect on routing. Sharing a production leaves your presets private.
 
 ## In-app chat
 
@@ -151,11 +147,11 @@ in place. For a manual Arch install use the following commands.
 ```sh
 git clone https://github.com/jedbjorn/ai-plugins "$HOME/Repos/ai-plugins"
 cd "$HOME/Repos/ai-plugins/plugins/arch-linux"
-python3 video-pipeline/tools/channel.py check
-python3 presentation-pipeline/tools/deck.py check
+python3 video-pipeline/tools/channel.py check --deep
+python3 presentation-pipeline/tools/deck.py check --deep
 ```
 
-The check commands report production dependencies. If the checkout is elsewhere,
+The checks report missing dependencies and whether Whisper is cached. Use **Connect agents → Plugins** to prepare the model. If the checkout is elsewhere,
 set `STORYBENCH_PLUGINS` to its absolute top-level directory (the prepared root on macOS) when launching
 Storybench. Reopen the agent connection panel and register again after moving
 the installation, library or plugin checkout.
@@ -235,7 +231,7 @@ handoffs include an optional path to the sample's editable source.
   Style keys merge. An empty value restores inheritance. For approved changes
   across the whole library, use `update_global_style` with `globalVersion`.
 * `pipeline_skill` supplies one job's instructions. Respect host capabilities and
-  creator preferences. If permitted, delegate expensive verification with input
+  creator preferences. Delegate expensive verification with input
   and output paths, a stop rule and a short return report. Keep editorial
   decisions and user questions with the designated agent.
 * `register_artifact` takes a project-relative path like `Drafts/Video/Cut 3.mp4`.
@@ -386,7 +382,7 @@ or JSON `null` for the whole library. Keep source versions within their scope.
 - `record_findings` accepts `id`, the ready reference's `version` and up to 4,000
   characters of observations. Cite pages or timestamps, surface uncertainties,
   and avoid copying sensitive material. Leave unreadable sources ready and
-  report the problem. Delegate only if allowed. Give each reader one source,
+  report the problem. Use the active preset for independent readers. Give each reader one source,
   a narrow question and a short return format.
 - `propose_style` takes the new analyzed versions returned by `record_findings`.
   Include only the style fields that should change. Use `register_artifact` on
