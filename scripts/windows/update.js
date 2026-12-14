@@ -24,7 +24,7 @@ export async function windowsUpdate(bytes) {
           createHash('sha256').update(bytes).digest('hex'),
           String(process.ppid)
         ],
-        { cwd, detached: true, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+        { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
       )
       verifier.once('error', fail)
       verifier.once('exit', () =>
