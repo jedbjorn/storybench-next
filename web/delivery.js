@@ -78,21 +78,74 @@ export function editDetails(file, ctx, copy) {
   )
 }
 
-export function recordUse(file, ctx) {
+export function cleanupDeadline(file) {
+  const due = file.assetCleanup.dueAt
+  const label = new Date(due).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  })
+  return `<time datetime="${esc(due)}">${esc(label)}</time>`
+}
+
+function cleanupFields(file, project, plan) {
+  const scheduled = file.assetCleanup
+  if (!scheduled && !plan) return ''
+  if (plan?.blocked) return `<p class="ga-blocked">${esc(plan.blocked)}</p>`
+  const sources = scheduled && new Map(project.files.map((f) => [f.id, f]))
+  const files = scheduled
+    ? scheduled.items.map((item) => sources.get(item.id)).filter(Boolean)
+    : plan.items
+  if (!scheduled && !files.length) return '<p class="ga-blocked">No unused files to remove.</p>'
+  const total = plan?.bytes ?? files.reduce((sum, f) => sum + f.size, 0)
+  return `<section class="ga-cleanup">
+    <label class="check"><input type="checkbox" name="cleanup" checked aria-describedby="cleanup-warning">
+      ${scheduled ? 'Keep scheduled cleanup' : 'Remove these unused files after 3 days'}</label>
+    <p id="cleanup-warning"><span>${
+      scheduled
+        ? `Permanent deletion is scheduled for ${cleanupDeadline(file)}. Uncheck and save to cancel.`
+        : 'Storybench will permanently delete these files 72 hours after you mark this video consumed. Cancel before then in Edit usage or move the release back to Staged.'
+    }</span><span>${scheduled ? 'Save changes to cancel this cleanup.' : 'No cleanup will be scheduled for this video.'}</span></p>
+    <b>${files.length} ${files.length === 1 ? 'file' : 'files'} · ${size(total)}</b>
+    <ul tabindex="0" aria-label="Unused files">${files
+      .map((f) => `<li><span>${esc(f.path)}</span><small>${size(f.size)}</small></li>`)
+      .join('')}</ul>
+  </section>`
+}
+
+export async function recordUse(file, ctx, button) {
   const { project, post, promptForm, render, toast } = ctx
+  let plan
+  if (!file.consumed && videoPackage(file)) {
+    button.disabled = true
+    try {
+      plan = await ctx.api('consumption/' + project.id + '?fileId=' + encodeURIComponent(file.id))
+    } finally {
+      button.disabled = !!document.querySelector('#view [data-dirty]')
+    }
+    if (!button.isConnected || button.disabled || document.querySelector('dialog[open]')) return
+    if (plan.revision !== project.revision)
+      return toast('This production changed. Refresh before marking the video consumed.')
+  }
   const today = new Date()
   const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString()
   promptForm(
     file.consumed ? 'Edit usage' : 'Mark consumed',
-    `<p>${esc(draftName(file))}</p><label>Date used<input type="date" name="consumedAt" required value="${esc((file.consumedAt || local).slice(0, 10))}"></label>
-     <label>Published URL <small>Optional</small><input type="url" name="url" placeholder="https://" maxlength="2048" value="${esc(file.url)}"></label>`,
+    `<p class="ga-usage-name">${esc(draftName(file))}</p>
+     <div class="ga-usage-fields"><label>Date used<input type="date" name="consumedAt" required value="${esc((file.consumedAt || local).slice(0, 10))}"></label>
+     <label>Published URL <small>Optional</small><input type="url" name="url" placeholder="https://" maxlength="2048" value="${esc(file.url)}"></label></div>
+     ${cleanupFields(file, project, plan)}`,
     file.consumed ? 'Save changes' : 'Mark consumed',
     async (values) => {
-      await post('deliverable', {
-        fileId: file.id,
-        revision: project.revision,
-        patch: { consumed: true, ...Object.fromEntries(values) }
-      })
+      const patch = {
+        consumed: true,
+        consumedAt: values.get('consumedAt'),
+        url: values.get('url').trim()
+      }
+      if (plan?.digest && values.has('cleanup')) patch.cleanupDigest = plan.digest
+      if (file.assetCleanup && !values.has('cleanup')) patch.cleanupDigest = ''
+      await post('deliverable', { fileId: file.id, revision: project.revision, patch })
       await render()
       toast(file.consumed ? 'Usage updated' : 'Marked consumed')
     }
@@ -248,6 +301,10 @@ export function mountRelease(el, ctx, file) {
   const id = esc(file.id)
   const title = draftName(file)
   const publishing = videoPackage(file)
+  const consumed = 'Consumed ' + esc(file.consumedAt?.slice(0, 10))
+  const usage = file.assetCleanup
+    ? `<small>${consumed}</small>`
+    : `<button class="textlink" data-usage="${id}" title="Edit usage">${consumed} ${icon('pencil', 14)}</button>`
   const zip = new URLSearchParams(packageIds(file).map((id) => ['id', id]))
   const action = (op, label, symbol) =>
     `<button class="icon-btn" title="${label}" aria-label="${label}" data-do="${op}" data-id="${id}">${icon(symbol, 16)}</button>`
@@ -262,13 +319,14 @@ export function mountRelease(el, ctx, file) {
         ${copy('title', 'title')}
         ${
           file.consumed
-            ? `<button class="textlink" data-usage>Consumed ${esc(file.consumedAt?.slice(0, 10))} ${icon('pencil', 14)}</button>
+            ? `${usage}
           ${file.url ? `<a class="textlink" href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Published link ${icon('external-link', 13)}</a>` : ''}`
             : '<span class="ga-staged">Staged</span>'
         }
         <button class="btn" data-do="edit-file" data-id="${id}">${icon('pencil', 15)} Edit details</button>
         <button class="btn primary" data-state-file="${id}">${icon(file.consumed ? 'rotate-ccw' : 'check-check', 16)} ${file.consumed ? 'Move to staged' : 'Mark consumed'}</button>
       </div>
+      ${file.assetCleanup ? `<div class="ga-pending">${icon('clock', 16)} <span>Unused files scheduled for deletion on ${cleanupDeadline(file)}</span><button class="textlink" data-usage="${id}">Edit usage</button></div>` : ''}
       <div class="ga-release">
         <div>
           <div class="ga-preview"></div>
@@ -311,7 +369,9 @@ export function mountRelease(el, ctx, file) {
       // Chat may have filled in another field while this form was open.
       // Retry only independent edits against the freshly checked revision.
       if (error.status !== 409 || !el.querySelector('[data-dirty]')) throw error
-      const fresh = (await ctx.api('state')).projects.find((p) => p.id === project.id)
+      const fresh = (await ctx.api('state?project=' + project.id)).projects.find(
+        (p) => p.id === project.id
+      )
       const current = fresh?.files.find((f) => f.id === file.id)
       if (!current || fresh.revision === project.revision) throw error
       const fields = ['path', 'changedAt', 'consumed', ...Object.keys(patch)]
@@ -335,7 +395,6 @@ export function mountRelease(el, ctx, file) {
       await navigator.clipboard.writeText(text)
       toast('Copied')
     }
-  if (file.consumed) el.querySelector('[data-usage]').onclick = () => recordUse(file, ctx)
   const close = preview(el.querySelector('.ga-preview'), file, ctx)
   return () => {
     if (dispose) dispose()

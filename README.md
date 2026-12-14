@@ -99,6 +99,8 @@ The agent can reuse saved findings between sessions. For a changed website, use 
 
 ## Compare options without leaving the library
 
+Search **Productions** for production names, filenames, tags, publishing copy or open feedback across the library. Results take you to the matching review, release or asset. Use Back to return to your search.
+
 **Assets** groups clips, thumbnails, images, audio, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
 
 Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. The selection follows you between modes. Replacing the selected file on disk clears that choice.
@@ -111,7 +113,9 @@ Canva is optional. Ask your agent to supply local proofs and, if you opt in to i
 
 Open the folder beside a production title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
 
-**Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. Managed work files default to seven days. Only previously superseded legacy drafts use the thirty-day draft setting. New and retired drafts are protected. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
+**Mark consumed** shows the unused files Storybench can remove and their total size. The three-day cleanup option starts checked when eligible files exist. Clear it to keep everything. To cancel later, open **Edit usage** or move the release back to Staged. Deletion is permanent. Pin anything an external editor still uses.
+
+**Storage** controls a separate retention policy that starts off. Preview eligible files before enabling it. Managed work files default to seven days. Only previously superseded legacy drafts use the thirty-day draft setting. New and retired drafts are protected. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
 
 Choose **Updates** in the sidebar to check for releases. Save your work and finish exports before choosing **Update now**. On Windows, finish Setup. On macOS and Arch, quit and reopen the desktop app after installation. [Update and recovery guide](docs/desktop.md#in-app-updates).
 

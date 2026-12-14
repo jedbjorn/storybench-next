@@ -2,7 +2,7 @@ import { art, esc, icon, size, when } from './ui.js'
 import { draftName, isDeck, reviewFiles } from './deck.js'
 import { mountReview } from './review.js'
 import { isImage, isPdf, isVideo } from './review-media.js'
-import { mountRelease, recordUse } from './delivery.js'
+import { mountRelease, recordUse, cleanupDeadline } from './delivery.js'
 import { canvaLinks } from './thumbnails.js'
 
 export function openNotes(project, mode) {
@@ -77,6 +77,7 @@ function card(file, ctx, count) {
       <small>${date} · ${size(file.size)}</small>
       ${tags.length ? '<div class="ga-tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : ''}
     </a>
+    ${file.assetCleanup ? `<button class="ga-pending" data-usage="${id}" title="Edit usage">${icon('clock', 13)} Cleanup ${cleanupDeadline(file)}</button>` : ''}
     ${!draft ? canvaLinks(file, project) : ''}
     ${!draft ? `<input type="checkbox" name="pick" value="${id}" aria-label="Select ${esc(file.name)}" ${picked.has(file.id) ? 'checked' : ''}>` : ''}
     <div class="ga-foot">
@@ -241,10 +242,17 @@ export function mountGallery(el, ctx) {
   let dispose
   if (current) dispose = draft ? viewer(el, ctx, current) : mountRelease(el, ctx, current)
   else gallery(el, ctx, active, past)
+  for (const button of el.querySelectorAll('[data-usage]'))
+    button.onclick = () =>
+      recordUse(
+        project.files.find((f) => f.id === button.dataset.usage),
+        ctx,
+        button
+      )
   for (const button of el.querySelectorAll('[data-state-file]'))
     button.onclick = async () => {
       const file = project.files.find((f) => f.id === button.dataset.stateFile)
-      if (!draft && !file.consumed) return recordUse(file, ctx)
+      if (!draft && !file.consumed) return recordUse(file, ctx, button)
       const patch = draft ? { retired: !file.retired } : { consumed: false }
       await post('deliverable', { fileId: file.id, patch, revision: project.revision })
       ctx.picked.delete(file.id)

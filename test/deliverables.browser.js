@@ -3,6 +3,7 @@ import { fixtureClient } from './test-platform.js'
 import { start } from '../lib/server.js'
 import { mkdtemp, mkdir, writeFile, rm, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
+import { Readable } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -232,6 +233,8 @@ try {
   assert.equal((await page.request.get(zip.href)).status(), 200)
   await click('Mark consumed')
   await $('dialog [name=url]').fill('https://example.com/tour')
+  assert.match(await $('.ga-blocked').innerText(), /active drafts/)
+  assert.equal(await $('dialog [name=cleanup]').count(), 0)
   await $('dialog button.primary').click()
   await $('[data-usage]').waitFor()
   await page.reload()
@@ -242,6 +245,80 @@ try {
   assert.equal(release.consumed, false)
   assert.equal(release.title, titles[1])
   assert.equal(release.thumbnailId, release.thumbnailIds[1])
+  // Once all the other drafts are retired the cleanup plan can be reviewed.
+  for (const draft of (await store.get(id)).files.filter(
+    (f) => f.kind === 'draft' && f.id !== staged.sourceId
+  ))
+    await store.deliverable(id, draft.id, { retired: true })
+  const unused = []
+  for (const kind of ['asset', 'work']) {
+    const name = kind + '-unused.txt'
+    unused.push(await store.addFile(id, { kind, name }, Readable.from('Test')))
+  }
+  await click('Mark consumed')
+  await $('.toast').filter({ hasText: 'Refresh before marking' }).waitFor()
+  assert.equal(await $('dialog[open]').count(), 0)
+  await page.reload()
+  await click('Mark consumed')
+  const remove = page.getByLabel('Remove these unused files after 3 days')
+  assert(await remove.isChecked())
+  assert.match(await $('#cleanup-warning').innerText(), /permanently delete.*72 hours/)
+  assert.deepEqual(
+    (await $('.ga-cleanup li span').allTextContents()).sort(),
+    unused.map((f) => f.path).sort()
+  )
+  assert.match(await $('.ga-cleanup b').innerText(), /2 files · 8 B/)
+  assert(await $('dialog').evaluate((el) => el.scrollHeight <= el.clientHeight))
+  await shot('release-cleanup')
+  const submitUsage = async () => {
+    await $('dialog button.primary').click()
+    await $('dialog[open]').waitFor({ state: 'hidden' })
+  }
+  const currentRelease = async () => (await store.get(id)).files.find((f) => f.id === staged.id)
+  await remove.uncheck()
+  assert.match(await $('#cleanup-warning').innerText(), /No cleanup/)
+  await submitUsage()
+  assert.equal((await currentRelease()).assetCleanup, undefined)
+  await page.goto(route + '/release/' + staged.id)
+  await $('[data-usage]').click()
+  assert.equal(await $('dialog [name=cleanup]').count(), 0)
+  await click('Cancel')
+  await click('Move to staged')
+  await $('.ga-card').first().waitFor()
+  await page.goto(route + '/release/' + staged.id)
+  await click('Mark consumed')
+  await $('dialog [name=consumedAt]').fill('2020-01-08')
+  await submitUsage()
+  const deadline = (await currentRelease()).assetCleanup.dueAt
+  assert.equal(await $('.ga-pending time').getAttribute('datetime'), deadline)
+  await shot('release-cleanup-pending')
+  await click('Edit usage')
+  const keep = page.getByLabel('Keep scheduled cleanup')
+  assert(await keep.isChecked())
+  await $('dialog [name=url]').fill('https://example.com/new')
+  await submitUsage()
+  assert.equal((await currentRelease()).assetCleanup.dueAt, deadline)
+  await $('[data-back]').click()
+  assert.equal(await $('.ga-card .ga-pending time').getAttribute('datetime'), deadline)
+  await $('.ga-card .ga-pending').click()
+  await keep.uncheck()
+  await submitUsage()
+  assert.equal((await currentRelease()).assetCleanup, undefined)
+  assert.equal(await $('.ga-pending').count(), 0)
+  const switchStatus = async (label) => {
+    await $('.ga-card').waitFor({ state: 'detached' })
+    await $('.ga-status a').filter({ hasText: label }).click()
+    await $('.ga-card').waitFor()
+  }
+  await click('Move to staged')
+  await switchStatus('Staged')
+  await click('Mark consumed')
+  await submitUsage()
+  await switchStatus('Consumed')
+  await $('.ga-pending').waitFor()
+  await click('Move to staged')
+  await switchStatus('Staged')
+  assert.equal((await currentRelease()).assetCleanup, undefined)
   // The documented recovery for outside edits must not split one package into separate cards.
   await rename(await store.path(id, release.titlesId), join(home, 'saved-titles.txt'))
   await page.reload()
@@ -263,7 +340,7 @@ try {
   assert.equal(calls[2].context.selected[0].id, direct.id)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS 1280×720 grouped reviews, retirement, dedicated release tab, agent launch, Canva, manual thumbnails, packaging and consumption'
+    'PASS 1280×720 grouped reviews, retirement, dedicated release tab, agent launch, Canva, manual thumbnails, packaging, consumption and scheduled cleanup'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'gallery-failure.png') })

@@ -7,7 +7,8 @@ import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
 import { editDetails, packageIds, videoPackage } from './delivery.js'
-import { isDeck, reviewFiles } from './deck.js'
+import { isDeck } from './deck.js'
+import { mountLibrary, libraryBytes } from './library.js'
 import { templates } from './templates.js'
 import { mountAssets, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
 const $ = (q) => document.querySelector(q),
@@ -37,11 +38,11 @@ function toast(message) {
   clearTimeout(timer)
   timer = setTimeout(() => (el.hidden = true), 4500)
 }
-async function api(url, body) {
+async function api(url, body, signal) {
   const res = await fetch(
     '/api/' + url,
     body == null
-      ? {}
+      ? { signal }
       : {
           method: 'POST',
           headers: { 'X-Storybench': '1' },
@@ -85,10 +86,7 @@ const poster = (f) => '/poster/' + p.id + '/' + f.id
 const nav = (to, label, n, active = page === to) =>
   `<a href="#${to}" aria-label="${esc(label)}" title="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
 function sidebar() {
-  const total =
-    data.detached.bytes +
-    data.references.reduce((a, r) => a + (r.size || 0), 0) +
-    data.projects.flatMap((x) => x.files).reduce((a, b) => a + b.size, 0)
+  const total = libraryBytes(data)
   return `<aside class="rail">
  <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
  <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>
@@ -127,34 +125,7 @@ function home() {
      ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point. Switch between video and slides at any time.</p><div class="cards templates">${templateCards()}</div></section>
  <div class="setup"><div>${icon('swatch-book', 26)}<h3>Make it yours</h3><p>Set a default voice and visual style for this library.</p><a href="#style">Set global style ${icon('arrow-right', 15)}</a></div>
  <div>${icon('unplug', 26)}<h3>Bring your agents</h3><p>Install video and slide plugins, then choose how your agents share work.</p><a href="#agents">Set up agents ${icon('arrow-right', 15)}</a></div></div>`
-     : `${onboarding}<div class="bar"><h2>All productions <small>${data.projects.length}</small></h2><label class="search">${icon('search', 16)}<input type="search" aria-label="Search productions" placeholder="Search productions"></label></div>
- <div class="cards library">${data.projects
-   .map((x) => {
-     const f = x.files
-       .filter(
-         (f) =>
-           f.kind === 'draft' &&
-           !f.retired &&
-           !f.missing &&
-           f.mode === x.mode &&
-           /\.(jpg|jpeg|webp|png|mp4|webm|mov|pdf)$/i.test(f.name)
-       )
-       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-     const n = openNotes(x).length
-     const active = reviewFiles(x, 'video').length + reviewFiles(x, 'slides').length
-     const releases = releaseFiles(x, null)
-     const consumed = releases.filter((f) => f.consumed).length
-     const progress = [
-       active && active + (active === 1 ? ' review' : ' reviews'),
-       n && n + (n === 1 ? ' open note' : ' open notes'),
-       releases.length > consumed && releases.length - consumed + ' staged',
-       consumed && consumed + ' consumed'
-     ]
-       .filter(Boolean)
-       .join(' · ')
-     return `<a href="#p/${x.id}" class="card production" data-name="${esc(x.name.toLowerCase())}"><div class="cover">${f ? '<img loading="lazy" src="/' + (/\.(mp4|mov|webm|pdf)$/i.test(f.name) ? 'poster' : 'media') + '/' + x.id + '/' + f.id + '" alt="">' : art(x.template)}<span>${icon(x.mode === 'video' ? 'video' : 'presentation', 15)} ${modes[x.mode]}</span></div><div><h3>${esc(x.name)}</h3><p>${progress || x.beats.length + (x.beats.length === 1 ? ' beat' : ' beats') + ' · ' + x.files.length + (x.files.length === 1 ? ' file' : ' files')}</p><small>${when(x.updatedAt)}</small></div></a>`
-   })
-   .join('')}</div><p id="none" hidden>No matching productions.</p>`
+     : `${onboarding}<section id="library"></section>`
  }
  `
 }
@@ -259,7 +230,7 @@ async function save(patch) {
 async function render() {
   const seq = ++renderId
   const [route, id, tab, detail] = location.hash.slice(1).split('/')
-  const state = await api('state')
+  const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
   if (seq !== renderId) return
   teardown?.()
   teardown = null
@@ -314,18 +285,7 @@ async function render() {
   if (page === 'agents' && view) {
     mountSettings(view, { api, data, section: id, projectId: tab, promptForm, toast })
   }
-  if (page === 'home') {
-    const input = $('.search input')
-    if (input)
-      input.oninput = () => {
-        let any = false
-        for (const a of document.querySelectorAll('.production')) {
-          a.hidden = !a.dataset.name.includes(input.value.trim().toLowerCase())
-          any ||= !a.hidden
-        }
-        $('#none').hidden = any
-      }
-  }
+  if (page === 'home' && data.projects.length) teardown = mountLibrary($('#library'), data.projects, api)
   if (page === 'style' || page === 'direction') {
     const section = p ? detail : id
     const base = p ? '#p/' + pid + '/direction' : '#style'
@@ -413,6 +373,11 @@ async function render() {
             other.setAttribute('aria-pressed', String(other === size))
         }
     } else if (page === 'assets') {
+      if (detail !== assetState.target) {
+        const target = detail && p.files.find((f) => f.id === detail)
+        assetState = { ...assetDefaults(), target: detail, query: target?.path || '' }
+        if (detail && !target) toast('That file is no longer available.')
+      }
       mountAssets(view, p, assetState, picked, media, poster)
     } else view.innerHTML = story(p, media, poster)
   }
@@ -800,14 +765,13 @@ setInterval(async () => {
   try {
     const next = await api('changes')
     chat.activity(next.approvals || [], data.projects, next.questions || [])
+    const current = new Map(data.projects.map((project) => [project.id, project]))
     if (
       next.projects.length !== data.projects.length ||
-      next.projects.some(
-        (x) =>
-          !data.projects.some(
-            (y) => y.id === x.id && y.revision === x.revision && x.stale === !!y.proposal?.stale
-          )
-      ) ||
+      next.projects.some(({ id, revision, stale }) => {
+        const project = current.get(id)
+        return !project || revision !== project.revision || stale !== !!project.proposal?.stale
+      }) ||
       JSON.stringify(next.referenceVersions) !== JSON.stringify(data.references.map((r) => r.version)) ||
       next.proposalId !== data.proposal?.id ||
       next.stale !== !!data.proposal?.stale ||

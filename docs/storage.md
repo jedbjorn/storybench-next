@@ -12,6 +12,8 @@ Creative/
   .storybench/
     settings.json             Global style and retention settings, once saved
     lock.db                   SQLite mutex for the app and MCP processes
+    index.sqlite              Rebuildable production summaries and file search
+    cleanup.key               Local key created on first scheduled cleanup
   Product tour/
     .storybench.json          Story, profile overrides, review notes, file IDs, revisions
     Source/                   Original media
@@ -28,6 +30,22 @@ from your file manager with Storybench closed. Removing the application leaves
 this directory alone. The readable JSON manifests are authoritative. History
 records changes and their authors, not full backups of previous revisions.
 Store and MCP write manifests by atomic replacement under a shared lock.
+
+## Library search
+
+The local API loads summaries for Home and full details for the production
+you open. Search includes file paths, titles, tags, descriptions and open
+feedback on active drafts. It returns up to 30 file matches. Narrow your
+query to find a particular file. Home shows 24 production cards at a time.
+
+The first visit checks the production folders and builds a local SQLite
+index. Subsequent visits check manifest versions and filesystem events.
+Storybench periodically checks folders again to catch missed events. Search
+text, including feedback, can remain in the database on disk. Treat the
+index as private. You can close all Storybench processes and remove
+`index.sqlite` to rebuild it. If the index is unavailable, the app can scan
+the manifests directly. Media access, writes and deletion always use the
+production records and filesystem checks.
 
 ## Adding material
 
@@ -68,8 +86,37 @@ the corresponding text in the app. Consumed releases stay on disk.
 
 ## Cleanup
 
-Automatic cleanup starts **off**. If enabled, the web server sweeps on startup
-and hourly while running. Deletion is permanent. Use manual preview first.
+### When a video is consumed
+
+**Mark consumed** shows the exact files and estimated space savings. Review
+the list before saving. The checkbox starts selected when files qualify.
+Uncheck it to keep them. A saved schedule takes effect **72 hours after
+confirmation**, even if you enter an earlier date of use. The app checks at
+startup and hourly while running. If the app was closed at the deadline, it
+checks when you next open it. Deletion is permanent.
+
+The deadline appears in Release. Open **Edit usage**, uncheck **Keep scheduled
+cleanup** and save to cancel, or move the video back to Staged. Editing the
+URL or date leaves the deadline unchanged. Older consumed videos have no
+schedule. Agents cannot authorize cleanup.
+
+Only managed files in `Work/` and unused managed raster images, plain text
+and SRT or VTT captions in `Assets/` qualify. Storybench checks links to story
+beats, notes, comparisons, style references, thumbnails and captions. It keeps
+source media, reviews, release packages, pinned files and unmanaged files.
+It cannot infer what an external editor used from a finished render. Pin
+anything you may need again or keep originals in `Source/`.
+
+Another staged release or an active draft without a corresponding consumed
+release prevents scheduling across the production. Starting a new cut
+cancels a pending schedule. The approval is signed with the workspace key.
+At the deadline Storybench verifies the approved list and rechecks every
+candidate. Added, edited, newly linked and pinned files are spared.
+
+### Work and legacy draft retention
+
+The separate policy in **Storage** starts **off**. If enabled, the web server
+sweeps on startup and hourly while running. Use manual preview first.
 Choose 0–3650 days for each category. Zero days allows immediate cleanup.
 Pin anything you need to keep.
 
