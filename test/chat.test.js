@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, readFile, rm, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { randomUUID } from 'node:crypto'
 import { Store } from '../lib/store.js'
 import { chatService } from '../lib/chat.js'
 import { start } from '../lib/server.js'
@@ -128,20 +129,61 @@ test('history survives restart, pages, resumes with new choices, and can be dele
   assert.equal((await call({ action: 'read' })).threads.length, 0)
   assert.equal((await store.get(p.id)).revision, p.revision)
 })
-test('approvals are single-use, cancel clears pending requests, chat never accepts a foreign origin', async (t) => {
+test('tool requests are allowed by default and malformed or stopped requests are denied', async (t) => {
+  const { call, chat, input } = await setup(t, async (x) => {
+    agent = x
+    await delay(60000, null, { signal: x.signal })
+  })
+  let agent
+  assert.equal((await call({ action: 'read' })).toolPermissions, 'allow')
+  const started = await call(input)
+  const request = { title: 'Write?', detail: 'demo' }
+  assert.equal(await agent.approve(request), true)
+  assert.equal((await call({ action: 'read' })).live.approval, undefined)
+  for (const invalid of [null, {}, { ...request, title: 12 }, { ...request, detail: 'x'.repeat(24001) }])
+    assert.equal(await agent.approve(invalid), false)
+  assert.equal(chat.busy(), true)
+  await call({ action: 'stop', turn: started.live.id })
+  assert.equal(await agent.approve(request), false)
+})
+
+test('tool permissions are saved per library and shared across its productions', async (t) => {
+  const { home, store, p, other, options, call, chat, cleanup } = await setup(t)
+  const select = (toolPermissions) => call({ action: 'set-permissions', toolPermissions })
+  await assert.rejects(select('always'), { status: 400 })
+  await assert.rejects(select(undefined), { status: 400 })
+  assert.deepEqual(await select('ask'), { toolPermissions: 'ask' })
+  assert.equal((await chat.action(other.id, { action: 'read' })).toolPermissions, 'ask')
+  const reopened = chatService(store, options)
+  cleanup.push(() => reopened.close())
+  assert.equal((await reopened.action(p.id, { action: 'read' })).toolPermissions, 'ask')
+  const separate = new Store(join(home, 'Separate library'))
+  const production = await separate.create({ name: 'Separate', template: 'blank' })
+  const another = chatService(separate, options)
+  cleanup.push(() => another.close())
+  assert.equal((await another.action(production.id, { action: 'read' })).toolPermissions, 'allow')
+  assert.deepEqual(await select('allow'), { toolPermissions: 'allow' })
+  assert.equal((await reopened.action(p.id, { action: 'read' })).toolPermissions, 'allow')
+})
+
+test('manual approvals are single-use, use the turn setting and clear on cancel', async (t) => {
   const { root, options, p, call, input, cleanup } = await setup(t, async (x) => {
     x.onText('Starting')
     x.onText((await x.approve({ title: 'Write?', detail: 'demo' })) ? ' Granted' : ' Declined')
     await x.approve({ title: 'Again?', detail: 'demo2' })
   })
+  await call({ action: 'set-permissions', toolPermissions: 'ask' })
   const first = await call(input)
   const reply = { action: 'approve', turn: first.live.id, request: first.live.approval.id, allow: true }
+  await call({ action: 'set-permissions', toolPermissions: 'allow' })
+  assert.equal((await call({ action: 'read', since: first.key })).toolPermissions, 'allow')
   await assert.rejects(call(input), /running/)
   await assert.rejects(call({ action: 'delete', id: first.current }), /Stop/)
   await assert.rejects(call({ ...reply, turn: 'stale' }), /ended/)
   await call(reply)
   await assert.rejects(call(reply), /expired/)
   const progress = await call({ action: 'read', since: first.key })
+  assert.equal(progress.live.approval.title, 'Again?')
   assert.equal(progress.delta.reply, 'Starting Granted')
   assert.equal(progress.turns, undefined)
   await call({ action: 'stop', turn: first.live.id })
@@ -152,9 +194,75 @@ test('approvals are single-use, cancel clears pending requests, chat never accep
   const response = await fetch(url + '/api/chat/' + p.id, {
     method: 'POST',
     headers: { 'X-Storybench': '1' },
-    body: JSON.stringify(input)
+    body: JSON.stringify({ action: 'set-permissions', toolPermissions: 'ask' })
   })
   assert.equal(response.status, 403)
+})
+
+test('worker tool permissions never authorize a worker launch or an external worker request', async (t) => {
+  const { chat, p, call, input, store } = await setup(t, async (x) => {
+    if (x.env.STORYBENCH_WORKER === '1') {
+      x.onText((await x.approve({ title: 'Use CLI tool?', detail: 'demo' })) ? 'Allowed' : 'Denied')
+    } else {
+      token = x.mcp.env.STORYBENCH_TURN
+      await delay(60000, null, { signal: x.signal })
+    }
+  })
+  let token
+  chat.connect(4716)
+  await chat.setup('delegation', {
+    action: 'save',
+    policy: {
+      mode: 'ask',
+      limit: 1,
+      allowed: ['codex'],
+      fallback: 'self',
+      roles: [
+        {
+          id: 'design',
+          label: 'Design',
+          choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
+        }
+      ]
+    }
+  })
+  const session = randomUUID()
+  const dispatch = (name, args, leadToken) =>
+    chat.dispatch({
+      root: store.root,
+      session,
+      token: leadToken,
+      name,
+      args: { projectId: p.id, ...args }
+    })
+  const delegate = (leadToken) =>
+    dispatch('delegate_task', { role: 'design', task: 'Review a slide' }, leadToken)
+  const status = (workerId, leadToken) =>
+    dispatch('agent_status', { workerId, waitSeconds: 2 }, leadToken)
+  const approve = (state, allow) =>
+    call({ action: 'approve', turn: state.live.id, request: state.live.approval.id, allow })
+  const read = () => call({ action: 'read' })
+  const lead = await call(input)
+  const internal = await delegate(token)
+  assert.equal(internal.status, 'Needs permission')
+  assert.match((await read()).live.approval.title, /^Delegate to /)
+  await approve(await read(), true)
+  assert.equal((await status(internal.workerId, token)).report, 'Allowed')
+  await call({ action: 'stop', turn: lead.live.id })
+
+  const external = await delegate()
+  assert.equal(external.status, 'Needs permission')
+  assert.match((await read()).live.approval.title, /^External request · Delegate to /)
+  await approve(await read(), true)
+  let prompt
+  for (let i = 0; i < 100; i++) {
+    prompt = await read()
+    if (prompt.live?.approval) break
+    await delay(10)
+  }
+  assert.match(prompt.live?.approval?.title, /Use CLI tool\?$/)
+  await approve(prompt, false)
+  assert.equal((await status(external.workerId)).report, 'Denied')
 })
 
 test('queued follow-ups persist across restarts without running on startup, and belong to one chat', async (t) => {
