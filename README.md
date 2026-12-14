@@ -1,17 +1,17 @@
-# Storybench 2.2
+# Storybench 2.3
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
 
 Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.2.0/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.2.0)
+**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.3.0)
 
-**Updating from 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
+**Updating from 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
 
 ## First five minutes
 
-1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** when available for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
+1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
 2. **Try the sample.** Choose **Try sample deck → Create sample**. If you already have productions, choose **New production** first. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
@@ -24,7 +24,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.2.0.zip), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the release archive](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-source.tar.gz), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git

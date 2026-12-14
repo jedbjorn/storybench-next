@@ -4,8 +4,8 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.2](https://github.com/jedbjorn/storybench-next/releases/download/v2.2.0/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.2.0) includes a SHA-256 checksum.
-2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For agent production work in builds with **Install production tools for agents**, select that option too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
+1. Download [Storybench 2.3](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.3.0) includes a SHA-256 checksum.
+2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For video and slide creation, select **Install production tools for agents** too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Check any production setup error in `media/production/setup.log` inside the installation folder. The sample and manual review work without those clients.
 
@@ -86,7 +86,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## In-app updates
 
-Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.2.0. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.3.0. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 
