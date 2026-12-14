@@ -23,7 +23,7 @@ python "$tools\presentation-pipeline-windows\tools\deck.py" check
 python "$tools\video-pipeline-windows\tools\channel.py" check
 ```
 
-The [presentation](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/windows/presentation-pipeline-windows) and [video](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/windows/video-pipeline-windows) guides cover additional tools for rendering, OCR and transcription. The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
+The [presentation](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/presentation-pipeline-windows) and [video](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/video-pipeline-windows) guides cover additional tools for rendering, OCR and transcription. The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
 
 ## Choose who does the work
 
