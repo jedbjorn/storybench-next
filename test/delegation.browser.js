@@ -1,6 +1,7 @@
 import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { fixtureClient } from './test-platform.js'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict'
 const home = await mkdtemp(join(tmpdir(), 'storybench-delegation-'))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-for (const id of ['codex', 'claude', 'opencode']) await symlink(process.execPath, join(home, id))
+for (const id of ['codex', 'claude', 'opencode']) await fixtureClient(home, id)
 const { url, store, server } = await start(join(home, 'Library'), 0, {
   home,
   env: { PATH: home },

@@ -1,6 +1,6 @@
 import { fixturePDF, launchBrowser, codec, movieType } from './browser-driver.js'
 import { runtimeEnv } from '../lib/platform.js'
-import { mkdtemp, mkdir, rm, writeFile, readFile, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -8,13 +8,14 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
+import { fixtureClient } from './test-platform.js'
 
 const tmp = await mkdtemp(join(tmpdir(), 'storybench-browser-')),
   root = join(tmp, 'Studio')
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 let videoHandoff
-await symlink(process.execPath, join(tmp, 'codex'))
+await fixtureClient(tmp, 'codex')
 const { url, store, server } = await start(root, 0, {
   home: tmp,
   env: { PATH: tmp },

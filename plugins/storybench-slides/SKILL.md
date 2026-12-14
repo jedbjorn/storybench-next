@@ -1,11 +1,13 @@
 ---
 name: storybench-slides
-description: Use Storybench and the presentation pipeline on Arch Linux or macOS to outline, build, review or export a deck. Use also for turning an existing Storybench video into slides.
+description: Use Storybench and the presentation pipeline on Arch Linux, macOS or Windows to outline, build, review or export a deck. Use also for turning an existing Storybench video into slides.
 ---
 
 Call Storybench's workspace_overview, then project_context on the selected project.
 On macOS, use the prepared tools and Homebrew PATH from pipeline_skill for
 every command and worker. Verify deck.py check --deep before rendering.
+On Windows, use the Windows tools from pipeline_skill and run `python` in
+PowerShell.
 Use its shared story and assets. Read style and unresolved feedback for slide work.
 When converting a video, use the transcript for speaker notes and preserve footage.
 

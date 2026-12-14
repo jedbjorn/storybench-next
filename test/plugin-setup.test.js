@@ -9,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
   existsSync,
+  renameSync,
   symlinkSync,
   realpathSync,
   unlinkSync,
@@ -17,7 +18,8 @@ import {
 import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pluginSetup } from '../lib/plugin-setup.js'
-import { pluginDirectory } from '../lib/agents.js'
+import { pluginDirectory, pluginName } from '../lib/agents.js'
+import { directoryLink, shellFixture, windows } from './test-platform.js'
 
 const open = { id: 'opencode', name: 'OpenCode', executable: process.execPath }
 function make(t, clients = [open]) {
@@ -32,7 +34,17 @@ function make(t, clients = [open]) {
     CLAUDE_CONFIG_DIR: join(home, '.claude'),
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     HTTPS_PROXY: 'http://127.0.0.1:1',
-    HTTP_PROXY: 'http://127.0.0.1:1'
+    HTTP_PROXY: 'http://127.0.0.1:1',
+    ...(windows
+      ? {
+          SystemRoot: process.env.SystemRoot,
+          USERPROFILE: home,
+          LOCALAPPDATA: join(home, 'AppData/Local'),
+          APPDATA: join(home, 'AppData/Roaming'),
+          TEMP: home,
+          TMP: home
+        }
+      : {})
   }
   for (const path of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, root]) mkdirSync(path)
   const call = (data) => pluginSetup({ home, root, env, clients }, data)
@@ -41,7 +53,10 @@ function make(t, clients = [open]) {
 }
 function fixture(home) {
   const source = join(home, 'Repos', 'ai-plugins')
-  const files = ['video-pipeline/tools/channel.py', 'presentation-pipeline/tools/deck.py']
+  const files = [
+    join(pluginName('video-pipeline'), 'tools/channel.py'),
+    join(pluginName('presentation-pipeline'), 'tools/deck.py')
+  ]
   for (const path of files) {
     const file = join(pluginDirectory(source), path)
     mkdirSync(dirname(file), { recursive: true })
@@ -87,7 +102,7 @@ test('unmanaged skills and library symlinks remain untouched', async (t) => {
   fixture(home)
   const external = join(home, 'external')
   mkdirSync(external)
-  symlinkSync(external, join(root, '.opencode'))
+  symlinkSync(external, join(root, '.opencode'), directoryLink)
   assert((await run('install')).providers[0].error)
   assert.deepEqual(readdirSync(external), [])
   unlinkSync(join(root, '.opencode'))
@@ -100,13 +115,16 @@ test('unmanaged skills and library symlinks remain untouched', async (t) => {
 })
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS
-test('Codex checks every local marketplace without waiting for a remote catalog', async (t) => {
-  const client = { id: 'codex', name: 'Codex' }
-  const { home, run } = make(t, [client])
-  client.executable = join(home, 'codex')
-  writeFileSync(
-    client.executable,
-    `#!/bin/sh
+test(
+  'Codex checks every local marketplace without waiting for a remote catalog',
+  shellFixture,
+  async (t) => {
+    const client = { id: 'codex', name: 'Codex' }
+    const { home, run } = make(t, [client])
+    client.executable = join(home, 'codex')
+    writeFileSync(
+      client.executable,
+      `#!/bin/sh
 case "$*" in
   'plugin marketplace list --json')
     echo '{"marketplaces":[{"name":"personal"},{"name":"work"}]}' ;;
@@ -116,15 +134,16 @@ case "$*" in
     echo '{"installed":[{"pluginId":"presentation-pipeline@work","enabled":true}]}' ;;
   *) exit 1 ;;
 esac`,
-    { mode: 0o755 }
-  )
-  const {
-    providers: [result]
-  } = await run('status')
-  assert.equal(result.error, undefined)
-  assert.equal(result.installed, true)
-  assert.equal(result.managed, false)
-})
+      { mode: 0o755 }
+    )
+    const {
+      providers: [result]
+    } = await run('status')
+    assert.equal(result.error, undefined)
+    assert.equal(result.installed, true)
+    assert.equal(result.managed, false)
+  }
+)
 
 for (const id of ['codex', 'claude']) {
   const executable = process.env['STORYBENCH_TEST_' + id.toUpperCase()]
@@ -165,7 +184,7 @@ for (const id of ['codex', 'claude']) {
         assert(!manifest.mcpServers)
         assert.deepEqual(
           readFileSync(join(catalog, name, 'skills', skill, 'SKILL.md')),
-          readFileSync(join(pluginDirectory(checkout), name, 'skills', skill, 'SKILL.md'))
+          readFileSync(join(pluginDirectory(checkout), pluginName(name), 'skills', skill, 'SKILL.md'))
         )
       }
       const skill = join(cache, 'video-pipeline', version('video-pipeline'), 'skills/draft/SKILL.md')
@@ -177,7 +196,10 @@ for (const id of ['codex', 'claude']) {
       assert.deepEqual(readFileSync(skill), original)
       const previous = version('video-pipeline')
       const slidesVersion = version('presentation-pipeline')
-      writeFileSync(join(local, 'video-pipeline/skills/draft/SKILL.md'), original + '\nRevised draft.\n')
+      writeFileSync(
+        join(local, pluginName('video-pipeline'), 'skills/draft/SKILL.md'),
+        original + '\nRevised draft.\n'
+      )
       assert((await run('status')).providers[0].updateAvailable)
       writeFileSync(skill, 'user-customized')
       assert(!(await run('install')).providers[0].installed)
@@ -210,9 +232,18 @@ for (const id of ['codex', 'claude']) {
       // Add only slides, then remove just those again.
       const personal = join(home, 'Personal marketplace')
       cpSync(catalog, personal, { recursive: true })
+      const ownerVideo = pluginName('video-pipeline')
+      if (windows) {
+        renameSync(join(personal, 'video-pipeline'), join(personal, ownerVideo))
+        for (const kind of ['claude', 'codex']) {
+          const manifest = join(personal, ownerVideo, '.' + kind + '-plugin/plugin.json')
+          const value = JSON.parse(readFileSync(manifest, 'utf8'))
+          writeFileSync(manifest, JSON.stringify({ ...value, name: ownerVideo }))
+        }
+      }
       for (const path of ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json']) {
         const file = join(personal, path)
-        const value = JSON.parse(readFileSync(file, 'utf8'))
+        const value = JSON.parse(readFileSync(file, 'utf8').replaceAll('video-pipeline', ownerVideo))
         writeFileSync(file, JSON.stringify({ ...value, name: 'personal-tools' }))
       }
       const cli = (...args) =>
@@ -220,13 +251,15 @@ for (const id of ['codex', 'claude']) {
           env,
           cwd: home,
           encoding: 'utf8',
-          stdio: 'pipe'
+          stdio: 'pipe',
+          windowsHide: true
         })
       cli('marketplace', 'add', personal)
-      cli(id === 'codex' ? 'add' : 'install', 'video-pipeline@personal-tools')
+      cli(id === 'codex' ? 'add' : 'install', ownerVideo + '@personal-tools')
       const own = join(
         profile,
-        'plugins/cache/personal-tools/video-pipeline',
+        'plugins/cache/personal-tools',
+        ownerVideo,
         version('video-pipeline'),
         'skills/draft/SKILL.md'
       )
@@ -235,7 +268,7 @@ for (const id of ['codex', 'claude']) {
       assert(mixed.providers[0].installed, JSON.stringify(mixed))
       assert(!cli('list', '--json').includes('video-pipeline@storybench-local'))
       assert(!(await run('remove')).providers[0].error)
-      assert(cli('list', '--json').includes('video-pipeline@personal-tools'))
+      assert(cli('list', '--json').includes(ownerVideo + '@personal-tools'))
       assert.equal(readFileSync(own, 'utf8'), 'my personal skill')
     }
   )

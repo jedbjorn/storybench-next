@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Store } from '../lib/store.js'
 import { delegationService } from '../lib/delegation.js'
+import { directoryLink, windows } from './test-platform.js'
 
 const alpha = { provider: 'alpha', model: 'a-v4', effort: 'focus' }
 const beta = { provider: 'beta', model: 'vendor/b-v3', effort: 'fast' }
@@ -94,7 +95,7 @@ test('library defaults, project overrides and resets stay private and require no
   const dir = join(home, '.local/state/storybench-next')
   const files = await readdir(dir)
   assert.equal(files.length, 2)
-  for (const name of files) assert.equal((await stat(join(dir, name))).mode & 0o077, 0)
+  if (!windows) for (const name of files) assert.equal((await stat(join(dir, name))).mode & 0o077, 0)
   assert.doesNotMatch(
     await readFile(join(project, '.storybench.json'), 'utf8'),
     /Story direction|delegation/
@@ -232,7 +233,8 @@ test('rejects unsafe profiles, malformed settings and links outside the producti
     await assert.rejects(preview(), /working.agents/)
   }
   await rm(target)
-  await symlink(join(temp, 'elsewhere'), target)
+  await mkdir(join(temp, 'elsewhere'))
+  await symlink(join(temp, 'elsewhere'), target, directoryLink)
   await assert.rejects(preview(), /symbolic link/)
   assert.equal((await api.read()).configured, false)
 })
@@ -271,9 +273,9 @@ test('an in-flight catalog lookup cannot dispatch with a withdrawn policy', asyn
 
 test('starter routing follows the plugin template for live families and preserves CLI effort names', async (t) => {
   const { temp, service, catalogs, projectId } = await fixture(t)
-  const { pluginDirectory } = await import('../lib/agents.js')
+  const { pluginDirectory, pluginName } = await import('../lib/agents.js')
   const checkout = join(temp, 'plugins')
-  const target = join(pluginDirectory(checkout), 'video-pipeline/templates')
+  const target = join(pluginDirectory(checkout), pluginName('video-pipeline'), 'templates')
   await mkdir(target, { recursive: true })
   await writeFile(
     join(target, 'channel.json'),

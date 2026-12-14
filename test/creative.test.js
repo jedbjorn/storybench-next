@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcp } from '../lib/mcp.js'
-import { pluginDirectory } from '../lib/agents.js'
+import { pluginDirectory, pluginName } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 
 async function session(t) {
@@ -108,7 +108,7 @@ test('Creative pipeline guidance is scoped to production steps', async (t) => {
     ['video', 'video-pipeline', 'channel.py', 'draft'],
     ['slides', 'presentation-pipeline', 'deck.py', 'build']
   ]) {
-    const base = join(pluginDirectory(checkout), plugin)
+    const base = join(pluginDirectory(checkout), pluginName(plugin))
     for (const relative of [
       'delegation.md',
       'tools/' + entry,

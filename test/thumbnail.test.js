@@ -1,20 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { pluginDirectory } from '../lib/agents.js'
+import { pluginDirectory, pluginName } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
+import { python } from './test-platform.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS
+const tool =
+  checkout && resolve(pluginDirectory(checkout), pluginName('video-pipeline'), 'tools/thumbnail_set.py')
 const run = promisify(execFile)
 
 test(
   'Thumbnail pipeline produces local proofs, a saved choice and a two-page editable Canva ZIP',
   {
-    skip: checkout ? false : 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout',
+    skip: !checkout
+      ? 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout'
+      : !existsSync(tool) && 'The selected pipeline has no thumbnail_set.py',
     timeout: 30000
   },
   async (t) => {
@@ -22,7 +28,6 @@ test(
     t.after(() => rm(temp, { recursive: true, force: true }))
     const store = new Store(join(temp, 'Library'))
     const { id } = await store.create({ name: 'Feature tour', template: 'walkthrough' })
-    const tool = resolve(pluginDirectory(checkout), 'video-pipeline/tools/thumbnail_set.py')
     const options = {
       cwd: temp,
       env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp },
@@ -68,7 +73,7 @@ test(
       bg: i ? '#134743' : layout.bg
     }))
     await writeFile(join(temp, 'concepts.json'), JSON.stringify(ideas))
-    await run('python3', ['-B', tool, 'brand.json', 'proofs', '--episode', 'concepts.json'], options)
+    await run(python, ['-B', tool, 'brand.json', 'proofs', '--episode', 'concepts.json'], options)
     const graphics = []
     for (const [i, idea] of ideas.entries()) {
       const source = join(temp, 'proofs', '0' + (i + 1) + '-tutorial.jpg')
@@ -84,7 +89,7 @@ test(
     assert.deepEqual(project.options, graphics)
     assert.equal(project.choice, graphics[1].fileId)
     const { stdout } = await run(
-      'python3',
+      python,
       [
         '-I',
         '-c',

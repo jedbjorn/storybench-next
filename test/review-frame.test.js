@@ -7,8 +7,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { Store } from '../lib/store.js'
 import { reviewFrame } from '../lib/review-frame.js'
+import { runtimeEnv } from '../lib/platform.js'
+import { directoryLink, windows } from './test-platform.js'
 
-const run = promisify(execFile)
+const exec = promisify(execFile)
+const run = (tool, args, options) => exec(tool, args, { env: runtimeEnv(), ...options })
 const box = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 }
 
 async function fixture(t) {
@@ -70,7 +73,7 @@ test('extracts the start of a video range, marks its normalized box and protects
   const extract = await annotate(file, { time: 1.2, end: 1.8, box })
   const output = path.join(dir, 'note.png')
   assert.equal(await extract(output), output)
-  assert.equal((await stat(output)).mode & 0o077, 0)
+  if (!windows) assert.equal((await stat(output)).mode & 0o077, 0)
   const pixel = await pixels(output)
   assert.ok(pixel(32, 32).every((n) => n > 230))
   const [r, g, b] = pixel(16, 26)
@@ -78,7 +81,7 @@ test('extracts the start of a video range, marks its normalized box and protects
   await assert.rejects(extract(output), /EEXIST/)
   await assert.rejects(extract(path.join(store.root, 'preview.png')), /outside the library/)
   const link = path.join(dir, 'alias')
-  await symlink(store.root, link)
+  await symlink(store.root, link, directoryLink)
   await assert.rejects(extract(path.join(link, 'preview.png')), /outside the library/)
 })
 

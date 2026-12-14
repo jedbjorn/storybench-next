@@ -14,7 +14,7 @@ const tmp = await mkdtemp(join(tmpdir(), 'storybench-style-'))
 const root = join(tmp, 'Library')
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-const { url, store, server } = await start(root)
+const { url, store, server } = await start(root, 0, { home: tmp })
 let browser, page, client
 
 // Produce a synthetic style guide and two independent slides on this machine.

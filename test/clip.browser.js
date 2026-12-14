@@ -8,10 +8,11 @@ import { tmpdir } from 'node:os'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 import { start } from '../lib/server.js'
-import { pluginCheckout, pluginDirectory } from '../lib/agents.js'
+import { pluginCheckout, pluginDirectory, pluginName } from '../lib/agents.js'
+import { python } from './test-platform.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(pluginDirectory(checkout), 'presentation-pipeline')
+const plugin = checkout && resolve(pluginDirectory(checkout), pluginName('presentation-pipeline'))
 if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
   console.log('SKIP clip review. Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout.')
   process.exit(0)
@@ -21,7 +22,7 @@ const exec = promisify(execFile)
 const run = (tool, args, options) => exec(tool, args, { env: runtimeEnv(), ...options })
 const tmp = await mkdtemp(join(tmpdir(), 'storybench-clip-'))
 const root = join(tmp, 'Library')
-const { url, store, server, deckOrigin } = await start(root)
+const { url, store, server, deckOrigin } = await start(root, 0, { home: tmp })
 let browser
 try {
   const { id, folder } = await store.create({ name: 'Clip review', template: 'presentation' })
@@ -68,7 +69,7 @@ try {
     ]
   }
   await writeFile(join(tmp, 'deck.json'), JSON.stringify(deck))
-  await run('python3', [
+  await run(python, [
     '-B',
     join(plugin, 'tools/build.py'),
     tmp,

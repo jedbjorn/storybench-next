@@ -9,12 +9,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Store } from '../lib/store.js'
 import { pdfPages } from '../lib/review-pdf.js'
+import { runtimeEnv } from '../lib/platform.js'
+import { captureFromCommand, python } from './test-platform.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS
 const bin = fileURLToPath(new URL('../bin/storybench.js', import.meta.url))
 
 test(
-  'Arch presentation pipeline builds, reviews and packages a shared production',
+  'Presentation pipeline builds, reviews and packages a shared production',
   {
     skip: checkout ? false : 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout',
     timeout: 90000
@@ -50,11 +52,11 @@ test(
     })
     const { items: beats } = await call('project_context', { projectId, scope: 'story' })
     const run = (...args) =>
-      execFileSync('python3', ['-B', join(tools, 'deck.py'), ...args], {
+      execFileSync(python, ['-B', join(tools, 'deck.py'), ...args], {
         cwd: project,
         timeout: 30000,
         encoding: 'utf8',
-        env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp, LANG: 'C.UTF-8' }
+        env: { ...runtimeEnv(), HOME: temp, TMPDIR: temp, LANG: 'C.UTF-8' }
       })
     run('init', workspace)
     run('new', 'demo', '--title', 'Feature tour', '--dir', workspace)
@@ -83,8 +85,7 @@ test(
     assert.equal(feedback.items[0].slide, 2)
     assert.equal(feedback.items[0].path, pdfPath)
     const output = join(temp, 'marked slide.png')
-    const command = feedback.frameCommand.replace('NOTE_ID', feedback.items[0].id) + ' --output "$1"'
-    execFileSync('/bin/sh', ['-c', command, 'frame', output])
+    captureFromCommand(feedback.frameCommand.replace('NOTE_ID', feedback.items[0].id), output)
     assert.equal(readFileSync(output).toString('ascii', 1, 4), 'PNG')
     run('package', deck, '--without-notes')
     const release = 'Release/Slides/demo.zip'
@@ -97,7 +98,7 @@ test(
       mode: 'slides'
     })
     assert.equal(delivered.items[0].id, archive.fileId)
-    execFileSync('python3', [
+    execFileSync(python, [
       '-B',
       '-c',
       [

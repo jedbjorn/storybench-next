@@ -93,7 +93,7 @@ function sidebar() {
      )
      .join('') || '<p>Your recent productions will appear here.</p>'
  }</div>
- <button class="root" data-do="root" title="${esc(data.root)}">${icon('folder-open', 19)}<span><b>${esc(data.root.split('/').pop() || 'Library')}</b><small>${size(total)} in library</small></span>${icon('arrow-up-right', 15)}</button></aside>`
+ <button class="root" data-do="root" title="${esc(data.root)}">${icon('folder-open', 19)}<span><b>${esc(data.root.split(/[\\/]/).filter(Boolean).pop() || 'Library')}</b><small>${size(total)} in library</small></span>${icon('arrow-up-right', 15)}</button></aside>`
 }
 const templateCards = () =>
   Object.entries(templates)

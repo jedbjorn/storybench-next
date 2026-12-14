@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { writeFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { codexModels, runCodex } from '../lib/chat-codex.js'
+import { nativeFixtureTest } from './test-platform.js'
 
 function workspace(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'Codex isolated ')))
@@ -372,7 +373,7 @@ createInterface({input:process.stdin}).on('line',line=>{
   }
 }
 
-test('Codex discovers current models and new efforts across pages without starting a thread', async (t) => {
+nativeFixtureTest('Codex discovers current models and new efforts across pages without starting a thread', async (t) => {
   const options = fixture(t, 'list')
   assert.deepEqual(await codexModels(options), [
     {
@@ -397,7 +398,7 @@ test('Codex discovers current models and new efforts across pages without starti
   await assert.rejects(codexModels({ ...options, signal: AbortSignal.abort() }), { name: 'AbortError' })
 })
 
-test('Configured alias and effort remain scoped to that model, with no other config values exposed', async (t) => {
+nativeFixtureTest('Configured alias and effort remain scoped to that model, with no other config values exposed', async (t) => {
   const entries = await codexModels(fixture(t, 'alias'))
   assert.deepEqual(
     entries.filter((m) => m.default),
@@ -424,7 +425,7 @@ test('Configured alias and effort remain scoped to that model, with no other con
   assert.equal(params.model, 'new-model')
 })
 
-test('Codex streams only the current thread and turn, preserves settings and asks once per action', async (t) => {
+nativeFixtureTest('Codex streams only the current thread and turn, preserves settings and asks once per action', async (t) => {
   const options = fixture(t, 'approve')
   const prompts = [],
     statuses = [],
@@ -477,7 +478,7 @@ test('Codex streams only the current thread and turn, preserves settings and ask
   assert.match(answer('f')._meta.message, /Question for you:/)
   assert.equal(messages.at(-1).error.code, -32601)
 })
-test('Codex noninteractive mode denies approvals and refuses thread substitution', async (t) => {
+nativeFixtureTest('Codex noninteractive mode denies approvals and refuses thread substitution', async (t) => {
   const options = fixture(t, 'default')
   await runCodex({ ...options, sessionId: 'thread' })
   const messages = options.log()
@@ -488,7 +489,7 @@ test('Codex noninteractive mode denies approvals and refuses thread substitution
   assert.equal(messages.find((m) => m.id === 'g').result.action, 'decline')
   await assert.rejects(runCodex({ ...fixture(t, 'default'), sessionId: 'another' }), /requested thread/)
 })
-test('Codex stop interrupts the exact turn while approval is pending', async (t) => {
+nativeFixtureTest('Codex stop interrupts the exact turn while approval is pending', async (t) => {
   const options = fixture(t, 'stop')
   const abort = new AbortController()
   await assert.rejects(
@@ -507,7 +508,7 @@ test('Codex stop interrupts the exact turn while approval is pending', async (t)
   assert.deepEqual(stop.params, { threadId: 'thread', turnId: 'turn' })
   await assert.rejects(runCodex({ ...options, signal: abort.signal }), { name: 'AbortError' })
 })
-test('Codex reports RPC errors, provider failures and premature exits', async (t) => {
+nativeFixtureTest('Codex reports RPC errors, provider failures and premature exits', async (t) => {
   await assert.rejects(runCodex(fixture(t, 'bad')), /login required/)
   await assert.rejects(runCodex(fixture(t, 'error')), /model unavailable/)
   await assert.rejects(runCodex(fixture(t, 'exit')), /exited before/)
@@ -516,7 +517,7 @@ test('Codex reports RPC errors, provider failures and premature exits', async (t
   })
 })
 
-test('Codex respects explicit, untrusted, managed and named permissions and falls back on legacy hosts', async (t) => {
+nativeFixtureTest('Codex respects explicit, untrusted, managed and named permissions and falls back on legacy hosts', async (t) => {
   for (const name of ['strict', 'untrusted', 'managed', 'profile', 'legacy']) {
     const options = fixture(t, name)
     await runCodex(options)
@@ -525,7 +526,7 @@ test('Codex respects explicit, untrusted, managed and named permissions and fall
   }
 })
 
-test('Codex maps creator choices and typed answers serially and skips unsupported or secret requests', async (t) => {
+nativeFixtureTest('Codex maps creator choices and typed answers serially and skips unsupported or secret requests', async (t) => {
   const options = fixture(t, 'question')
   const seen = []
   let pending = false

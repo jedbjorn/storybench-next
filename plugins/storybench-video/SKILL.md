@@ -1,11 +1,13 @@
 ---
 name: storybench-video
-description: Use Storybench and the video pipeline on Arch Linux or macOS to plan, cut, revise or deliver a video. Use also for turning an existing Storybench deck into a narrated video.
+description: Use Storybench and the video pipeline on Arch Linux, macOS or Windows to plan, cut, revise or deliver a video. Use also for turning an existing Storybench deck into a narrated video.
 ---
 
 Call Storybench's workspace_overview, then project_context on the selected project.
 On macOS, use the prepared tools and Homebrew PATH from pipeline_skill for
 every command and worker. Verify channel.py check before rendering.
+On Windows, use the Windows tools from pipeline_skill and run `python` in
+PowerShell. The Windows thumbnail guide renders individual local JPG proofs.
 Use its shared story and assets. Read style and unresolved feedback for video work.
 When converting from slides, consult approved deck material and retain slide files.
 

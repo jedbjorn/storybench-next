@@ -10,8 +10,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { connections, installSkills, pluginDirectory } from '../lib/agents.js'
+import { connections, installSkills, pluginDirectory, pluginName } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
+import { captureFromCommand, directoryLink, powershell, python, windows } from './test-platform.js'
 
 const bin = fileURLToPath(new URL('../bin/storybench.js', import.meta.url))
 
@@ -100,10 +101,13 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   const reviewed = await store.update(projectId, { notes: [note] }, 'user')
   const feedback = await get('feedback')
   assert.equal(feedback.revision, reviewed.revision)
-  const frameArgs = execFileSync('/bin/sh', ['-c', 'printf "%s\\n" ' + feedback.frameCommand], {
-    encoding: 'utf8'
-  })
-  assert.deepEqual(frameArgs.trimEnd().split('\n'), [
+  const frameArgs = windows
+    ? powershell(
+        '([System.Management.Automation.Language.Parser]::ParseInput($env:FRAME_COMMAND, [ref]$null, [ref]$null)).EndBlock.Statements[0].PipelineElements[0].CommandElements.Value',
+        { FRAME_COMMAND: feedback.frameCommand }
+      )
+    : execFileSync('/bin/sh', ['-c', 'printf "%s\\n" ' + feedback.frameCommand], { encoding: 'utf8' })
+  assert.deepEqual(frameArgs.trimEnd().split(/\r?\n/), [
     process.execPath,
     bin,
     'frame',
@@ -123,8 +127,10 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   await assert.rejects(call('update_project', { projectId, revision: reviewed.revision, notes: [] }))
   await assert.rejects(call('register_artifact', { projectId, path: '../review.mp4' }))
   await assert.rejects(call('register_artifact', { projectId, path: 'Source/recording.mp4' }))
-  symlinkSync(join(folder, relative), join(folder, 'Work', 'link.mp4'))
-  await assert.rejects(call('register_artifact', { projectId, path: 'Work/link.mp4' }))
+  const linkedPath = windows ? 'Work/link/Review.mp4' : 'Work/link.mp4'
+  if (windows) symlinkSync(dirname(join(folder, relative)), join(folder, 'Work', 'link'), directoryLink)
+  else symlinkSync(join(folder, relative), join(folder, linkedPath))
+  await assert.rejects(call('register_artifact', { projectId, path: linkedPath }))
   await client.close()
   const restarted = await start(root, checkout)
   try {
@@ -151,14 +157,18 @@ test('pipeline bridge resolves external plugin paths per production, checks step
     ['slides', 'build', 'presentation-pipeline', 'deck.py'],
     ['slides', 'outline', 'presentation-pipeline', 'deck.py']
   ]) {
-    const base = join(pluginDirectory(checkout), name)
-    const skill = join(base, 'skills', step, 'SKILL.md')
+    const base = join(pluginDirectory(checkout), pluginName(name))
+    const localThumbnails = windows && step === 'thumbnails'
+    const skill = localThumbnails
+      ? join(base, 'skills', 'publish', 'thumbnails.md')
+      : join(base, 'skills', step, 'SKILL.md')
     for (const file of [skill, join(base, 'tools', entry), join(base, 'delegation.md')]) {
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, 'fixture')
     }
     const plan = await call('pipeline_skill', { projectId, mode, step })
     assert.equal(plan.skill, skill)
+    if (localThumbnails) assert.match(plan.handoff.join(' '), /individual local JPG proofs/)
     assert.equal(plan.configured, false)
     assert.match(plan.style.video, /No intro/)
     if (['thumbnails', 'publish', 'build'].includes(step)) {
@@ -175,26 +185,24 @@ test('generated shell commands preserve paths and install native OpenCode skills
   const root = temp(t)
   // Capture argv with stub functions. Do not write to real client config.
   for (const { id, config } of connections(root)) {
-    if (id === 'desktop') {
-      const entry = JSON.parse(config).mcpServers.storybench
-      assert.deepEqual(
-        [entry.command, ...entry.args],
-        [process.execPath, bin, 'mcp', '--root', resolve(root)]
-      )
+    const expected = [process.execPath, bin, 'mcp', '--root', resolve(root)]
+    if (id === 'desktop' || (windows && id === 'opencode')) {
+      const entry = JSON.parse(config)
+      const actual =
+        id === 'desktop'
+          ? [entry.mcpServers.storybench.command, ...entry.mcpServers.storybench.args]
+          : entry.mcp.storybench.command
+      assert.deepEqual(actual, expected)
       continue
     }
-    const args = execFileSync(
-      '/bin/sh',
-      ['-c', id + '() { printf "%s\\n" "$@"; }\n' + config.split('\n')[0]],
-      { encoding: 'utf8' }
-    )
-    assert.deepEqual(args.trimEnd().split('\n').slice(-5), [
-      process.execPath,
-      bin,
-      'mcp',
-      '--root',
-      resolve(root)
-    ])
+    const args = windows
+      ? powershell('function ' + id + ' { $args }; Invoke-Expression $env:MCP_COMMAND', {
+          MCP_COMMAND: config
+        })
+      : execFileSync('/bin/sh', ['-c', id + '() { printf "%s\\n" "$@"; }\n' + config.split('\n')[0]], {
+          encoding: 'utf8'
+        })
+    assert.deepEqual(args.trimEnd().split(/\r?\n/).slice(-5), expected)
   }
   execFileSync(process.execPath, [bin, 'skills', '--root', root])
   await installSkills(root)
@@ -204,7 +212,7 @@ test('generated shell commands preserve paths and install native OpenCode skills
   await assert.rejects(installSkills(root), /Preserving/)
   assert.equal(readFileSync(dest, 'utf8'), 'custom')
   const fresh = temp(t)
-  symlinkSync(root, join(fresh, '.opencode'))
+  symlinkSync(root, join(fresh, '.opencode'), directoryLink)
   await assert.rejects(installSkills(fresh), /directory/)
 })
 
@@ -233,7 +241,7 @@ test('explicit plugin intermediate registration reclaims the cut in place and pr
   if (plugin) {
     const plan = await call('pipeline_skill', { projectId, mode: 'video', step: 'draft' })
     const run = (tool, args) =>
-      execFileSync('python3', ['-B', join(plan.tools, tool), ...args], { cwd: project, timeout: 30000 })
+      execFileSync(python, ['-B', join(plan.tools, tool), ...args], { cwd: project, timeout: 30000 })
     run('channel.py', ['init', plan.workspace])
     run('channel.py', ['project', 'Demo', '--dir', plan.workspace])
     run('channel.py', ['video', 'Demo', 'intro', '--month', '2026-10', '--dir', plan.workspace])
@@ -310,8 +318,7 @@ test('explicit plugin intermediate registration reclaims the cut in place and pr
     })
     const review = await call('project_context', { projectId, scope: 'feedback' })
     const output = join(temp(t), 'frame.png')
-    const command = review.frameCommand.replace('NOTE_ID', review.items[0].id) + ' --output "$1"'
-    execFileSync('/bin/sh', ['-c', command, 'frame', output])
+    captureFromCommand(review.frameCommand.replace('NOTE_ID', review.items[0].id), output)
     assert.equal(readFileSync(output).toString('ascii', 1, 4), 'PNG')
   } else {
     for (const relative of [raw, transcript, edit, resolved, cut]) {
@@ -625,7 +632,7 @@ test(
       findings: 'SVG uses deep teal #103635.'
     })
     const pdf = execFileSync(
-      'python3',
+      python,
       [
         '-B',
         '-c',

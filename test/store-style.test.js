@@ -5,6 +5,7 @@ import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { Store } from '../lib/store.js'
+import { directoryLink, windows } from './test-platform.js'
 
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'storybench-style-'))
@@ -82,7 +83,8 @@ test('Global uploads never overwrite files and changed or missing inputs invalid
   await assert.rejects(store.decide(null, proposed.id, 'approve'), { status: 409 })
   await store.decide(null, proposed.id, 'dismiss')
   fs.unlinkSync(file)
-  fs.symlinkSync(await store.referencePath(null, b.id), file)
+  if (windows) fs.symlinkSync(store.root, file, directoryLink)
+  else fs.symlinkSync(await store.referencePath(null, b.id), file)
   await assert.rejects(store.referencePath(null, a.id))
   assert.equal((await store.list()).references.find((row) => row.id === a.id).status, 'missing')
   const retained = await store.referencePath(null, b.id)

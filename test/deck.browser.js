@@ -10,10 +10,11 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
-import { pluginCheckout, pluginDirectory } from '../lib/agents.js'
+import { pluginCheckout, pluginDirectory, pluginName } from '../lib/agents.js'
+import { python } from './test-platform.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(pluginDirectory(checkout), 'presentation-pipeline')
+const plugin = checkout && resolve(pluginDirectory(checkout), pluginName('presentation-pipeline'))
 if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
   console.log('SKIP live deck browser test. Set STORYBENCH_TEST_PLUGINS to an ai-plugins checkout.')
   process.exit(0)
@@ -25,7 +26,7 @@ const tmp = await mkdtemp(join(tmpdir(), 'storybench-deck-'))
 const root = join(tmp, 'Library')
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-const { url, deckOrigin, store, server } = await start(root)
+const { url, deckOrigin, store, server } = await start(root, 0, { home: tmp })
 let browser, page, client
 const external = [],
   errors = []
@@ -38,7 +39,7 @@ try {
   })
   const version = 'Drafts/Slides/Workflow v1'
   await run(
-    'python3',
+    python,
     [
       '-B',
       join(plugin, 'tools/build.py'),
@@ -200,7 +201,7 @@ try {
   )
   const zip = join(tmp, 'workflow.zip')
   await download.saveAs(zip)
-  await run('python3', [
+  await run(python, [
     '-B',
     '-c',
     `

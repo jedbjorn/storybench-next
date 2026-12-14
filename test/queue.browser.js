@@ -1,6 +1,7 @@
 import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { fixtureClient } from './test-platform.js'
+import { mkdtemp, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,7 +10,7 @@ import assert from 'node:assert/strict'
 const home = await mkdtemp(join(tmpdir(), 'storybench-queue-'))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-await writeFile(join(home, 'codex'), '#!/bin/sh\necho 1.2.3\n', { mode: 0o700 })
+await fixtureClient(home, 'codex')
 const calls = []
 const finish = Promise.withResolvers()
 const { url, store, server } = await start(join(home, 'Library'), 0, {

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { once } from 'node:events'
 import { Store } from '../lib/store.js'
+import { directoryLink, windows } from './test-platform.js'
 
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'storybench-store-'))
@@ -81,7 +82,7 @@ test('Discovers visible files, ignores links, hidden files and corrupt projects,
   const home = path.join(store.root, folder)
   fs.mkdirSync(path.join(home, '.opencode'))
   fs.writeFileSync(path.join(home, '.opencode', 'readme.md'), 'not media')
-  fs.symlinkSync(store.root, path.join(home, 'Loop'))
+  fs.symlinkSync(store.root, path.join(home, 'Loop'), directoryLink)
   const media = path.join(home, 'Work', 'recording.wav')
   fs.writeFileSync(media, 'external')
   const broken = path.join(store.root, 'Broken')
@@ -98,7 +99,7 @@ test('Discovers visible files, ignores links, hidden files and corrupt projects,
   assert.equal((await store.get(id)).files.length, 1)
   assert.equal((await store.cleanup()).bytes, 8)
   fs.renameSync(path.dirname(media), path.join(home, '.old'))
-  fs.symlinkSync(path.join(home, '.old'), path.dirname(media))
+  fs.symlinkSync(path.join(home, '.old'), path.dirname(media), directoryLink)
   await assert.rejects(store.path(id, adopted.id), /symbolic/)
   assert.equal((await store.cleanup(true)).bytes, 0)
   assert.equal(fs.readFileSync(media, 'utf8'), 'external')
@@ -206,7 +207,8 @@ test('Only explicitly registered video pipeline intermediates can expire in plac
   ]) {
     fs.writeFileSync(path.join(dir, name), 'content')
   }
-  fs.symlinkSync(path.join(dir, 'cut.mp4'), path.join(dir, 'source-joined.mp4'))
+  if (windows) fs.symlinkSync(dir, path.join(dir, 'source-joined.mp4'), directoryLink)
+  else fs.symlinkSync(path.join(dir, 'cut.mp4'), path.join(dir, 'source-joined.mp4'))
   fs.linkSync(path.join(dir, 'unknown.mp4'), path.join(dir, 'short.wav'))
   await store.configure({ policy: { workDays: 0 } })
   const original = (await store.get(id)).files.find((file) => file.name === 'cut.mp4')

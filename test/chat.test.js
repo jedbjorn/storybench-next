@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Store } from '../lib/store.js'
 import { chatService } from '../lib/chat.js'
 import { start } from '../lib/server.js'
+import { fixtureClient, shellFixture, windows } from './test-platform.js'
 
 async function setup(
   t,
@@ -20,10 +21,11 @@ async function setup(
   const store = new Store(root)
   const p = await store.create({ name: 'Demo', template: 'walkthrough' })
   const other = await store.create({ name: 'Another', template: 'blank' })
-  const script = join(home, 'codex')
-  await writeFile(
-    script,
-    `#!/bin/sh
+  const script = windows ? await fixtureClient(home, 'codex') : join(home, 'codex')
+  if (!windows)
+    await writeFile(
+      script,
+      `#!/bin/sh
 case "$*" in
   --version) echo 'codex-cli 1.2.3' ;;
   --help) echo '  update  Update CLI' ;;
@@ -31,8 +33,8 @@ case "$*" in
   update) echo invoked > "$HOME/invoked" ;;
   *) exit 1 ;;
 esac`,
-    { mode: 0o700 }
-  )
+      { mode: 0o700 }
+    )
   const options = {
     home,
     env: { HOME: home, PATH: home },
@@ -50,7 +52,9 @@ esac`,
   }
   const chat = chatService(store, options)
   const call = (data) => chat.action(p.id, data)
+  const cleanup = []
   t.after(async () => {
+    for (const dispose of cleanup) await dispose()
     chat.close()
     await rm(home, { recursive: true, force: true })
   })
@@ -60,37 +64,44 @@ esac`,
     provider: 'codex',
     text: 'Question'
   }
-  return { home, root, store, p, other, options, call, chat, input, script }
+  return { home, root, store, p, other, options, call, chat, input, script, cleanup }
 }
 
-test('live model catalog, refreshed choices, guarded updater and rejection of stale or unrelated input', async (t) => {
-  const { home, call, script, input } = await setup(t)
-  const client = { provider: 'codex', action: 'catalog' }
-  const catalog = await call(client)
-  assert.equal(catalog.version, '1.2.3')
-  assert.equal(catalog.update, 'update')
-  assert.deepEqual(catalog.models[0].efforts, ['tiny', 'enormous'])
-  assert.ok(!JSON.stringify(catalog).includes('secret'))
-  const update = { action: 'update-client', provider: 'codex', stamp: catalog.stamp }
-  await assert.rejects(call(update), /active chats/)
-  await assert.rejects(call({ ...update, confirm: true, stamp: 'forged' }), /Refresh/)
-  await assert.rejects(readFile(join(home, 'invoked')))
-  await call({ ...update, confirm: true })
-  assert.equal(await readFile(join(home, 'invoked'), 'utf8'), 'invoked\n')
-  await call(client)
-  await writeFile(script, '#!/bin/sh\necho 2.0.0\n')
-  await assert.rejects(call({ ...update, confirm: true }), /changed/)
-  const next = await call(client)
-  assert.equal(next.version, '2.0.0')
-  assert.equal(next.update, undefined)
-  await assert.rejects(call({ ...input, model: 'second', effort: 'tiny' }), /unavailable/)
-  await assert.rejects(call({ ...input, model: '--bad' }), /Check the agent/)
-  await assert.rejects(call({ ...input, provider: 'not-installed' }), /Check the agent/)
-  await assert.rejects(call({ ...input, cwd: '/' }), /Check the agent/)
-  await assert.rejects(call({ ...input, surface: { ...input.surface, files: ['unknown'] } }), /missing/)
-})
+test(
+  'live model catalog, refreshed choices, guarded updater and rejection of stale or unrelated input',
+  shellFixture,
+  async (t) => {
+    const { home, call, script, input } = await setup(t)
+    const client = { provider: 'codex', action: 'catalog' }
+    const catalog = await call(client)
+    assert.equal(catalog.version, '1.2.3')
+    assert.equal(catalog.update, 'update')
+    assert.deepEqual(catalog.models[0].efforts, ['tiny', 'enormous'])
+    assert.ok(!JSON.stringify(catalog).includes('secret'))
+    const update = { action: 'update-client', provider: 'codex', stamp: catalog.stamp }
+    await assert.rejects(call(update), /active chats/)
+    await assert.rejects(call({ ...update, confirm: true, stamp: 'forged' }), /Refresh/)
+    await assert.rejects(readFile(join(home, 'invoked')))
+    await call({ ...update, confirm: true })
+    assert.equal(await readFile(join(home, 'invoked'), 'utf8'), 'invoked\n')
+    await call(client)
+    await writeFile(script, '#!/bin/sh\necho 2.0.0\n')
+    await assert.rejects(call({ ...update, confirm: true }), /changed/)
+    const next = await call(client)
+    assert.equal(next.version, '2.0.0')
+    assert.equal(next.update, undefined)
+    await assert.rejects(call({ ...input, model: 'second', effort: 'tiny' }), /unavailable/)
+    await assert.rejects(call({ ...input, model: '--bad' }), /Check the agent/)
+    await assert.rejects(call({ ...input, provider: 'not-installed' }), /Check the agent/)
+    await assert.rejects(call({ ...input, cwd: '/' }), /Check the agent/)
+    await assert.rejects(
+      call({ ...input, surface: { ...input.surface, files: ['unknown'] } }),
+      /missing/
+    )
+  }
+)
 test('history survives restart, pages, resumes with new choices, and can be deleted independently of the project', async (t) => {
-  const { store, p, other, call, chat, input, options } = await setup(t)
+  const { store, p, other, call, chat, input, options, cleanup } = await setup(t)
   let id, last
   for (let i = 0; i < 42; i++) {
     const sent = await call({ ...input, text: 'Question ' + i, id, last })
@@ -98,7 +109,7 @@ test('history survives restart, pages, resumes with new choices, and can be dele
     last = sent.turns.at(-1).id
   }
   const restarted = chatService(store, options)
-  t.after(() => restarted.close())
+  cleanup.push(() => restarted.close())
   const read = await restarted.action(p.id, { action: 'read' })
   assert.equal(read.current, id)
   assert.equal(read.turns.length, 40)
@@ -118,7 +129,7 @@ test('history survives restart, pages, resumes with new choices, and can be dele
   assert.equal((await store.get(p.id)).revision, p.revision)
 })
 test('approvals are single-use, cancel clears pending requests, chat never accepts a foreign origin', async (t) => {
-  const { root, options, p, call, input } = await setup(t, async (x) => {
+  const { root, options, p, call, input, cleanup } = await setup(t, async (x) => {
     x.onText('Starting')
     x.onText((await x.approve({ title: 'Write?', detail: 'demo' })) ? ' Granted' : ' Declined')
     await x.approve({ title: 'Again?', detail: 'demo2' })
@@ -137,7 +148,7 @@ test('approvals are single-use, cancel clears pending requests, chat never accep
   await delay(5)
   assert.equal((await call({ action: 'read' })).turns[0].error, 'Stopped')
   const { url, server } = await start(root, 0, options)
-  t.after(() => server.close())
+  cleanup.push(() => new Promise((resolve) => server.close(resolve)))
   const response = await fetch(url + '/api/chat/' + p.id, {
     method: 'POST',
     headers: { 'X-Storybench': '1' },
@@ -148,7 +159,7 @@ test('approvals are single-use, cancel clears pending requests, chat never accep
 
 test('queued follow-ups persist across restarts without running on startup, and belong to one chat', async (t) => {
   const calls = []
-  const { chat, store, options, p, other, input, call } = await setup(t, async (x) => {
+  const { chat, store, options, p, other, input, call, cleanup } = await setup(t, async (x) => {
     calls.push(x.prompt)
     if (calls.length === 1) return delay(60000, null, { signal: x.signal })
     x.onText('Completed')
@@ -163,7 +174,7 @@ test('queued follow-ups persist across restarts without running on startup, and 
   await delay(15)
   chat.close()
   const restarted = chatService(store, options)
-  t.after(() => restarted.close())
+  cleanup.push(() => restarted.close())
   const act = (data) => restarted.action(p.id, data)
   const after = await act({ action: 'read' })
   assert.equal(after.queue.length, 12)

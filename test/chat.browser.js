@@ -1,5 +1,5 @@
 import { launchBrowser } from './browser-driver.js'
-import { mkdtemp, mkdir, rm, symlink, realpath } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -7,18 +7,19 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
+import { clientName, fixtureClient } from './test-platform.js'
 
 // Exercise the entire UI and real project-bound stdio MCP. No subscription or external traffic.
 const home = await realpath(await mkdtemp(path.join(tmpdir(), 'Storybench sidebar ')))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-for (const x of ['codex', 'opencode', 'claude']) await symlink(process.execPath, path.join(home, x))
+for (const x of ['codex', 'opencode', 'claude']) await fixtureClient(home, x)
 const turns = []
 let browser, page
 async function runAgent(input) {
   const { onSession, onText, approve, signal } = input
   turns.push(input)
-  onSession('fixture-' + path.basename(input.executable))
+  onSession('fixture-' + clientName(input.executable))
   if (input.prompt.endsWith('Stop this')) return delay(60000, null, { signal })
   if (turns.length === 1) {
     onText('The second reveal shows Fern Pass.')
@@ -141,7 +142,7 @@ try {
   await page.getByText('Received selection').waitFor()
   await done()
   assert.equal(turns[2].sessionId, undefined)
-  assert.equal(path.basename(turns[2].executable), 'claude')
+  assert.equal(clientName(turns[2].executable), 'claude')
   assert.equal(JSON.parse(turns[2].prompt.split('\n')[1]).selected.length, 1)
   await click('Chat history')
   await page.locator('[data-chat=resume]').filter({ hasText: 'Could the label' }).click()

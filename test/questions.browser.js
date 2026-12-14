@@ -1,6 +1,7 @@
 import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { fixtureClient } from './test-platform.js'
+import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -10,7 +11,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench questions ')))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-await writeFile(join(home, 'codex'), '#!/bin/sh\necho 1.0.0\n', { mode: 0o700 })
+await fixtureClient(home, 'codex')
 const errors = [],
   answers = []
 let browser, page, projectId

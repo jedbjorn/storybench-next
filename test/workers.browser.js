@@ -1,5 +1,5 @@
 import { launchBrowser } from './browser-driver.js'
-import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
+import { clientName, fixtureClient } from './test-platform.js'
 import { mcpConfig } from '../lib/agents.js'
 
 const home = await realpath(await mkdtemp(path.join(tmpdir(), 'Storybench crew ')))
@@ -16,8 +17,7 @@ const calls = [],
   clients = [],
   errors = []
 let browser, page, projectId, other, lead
-for (const x of ['codex', 'claude', 'opencode'])
-  await writeFile(path.join(home, x), '#!/bin/sh\necho 1.2.3\n', { mode: 0o700 })
+for (const x of ['codex', 'claude', 'opencode']) await fixtureClient(home, x)
 async function connect(config) {
   const client = new Client({ name: 'delegation-test', version: '1' })
   clients.push(client)
@@ -34,7 +34,7 @@ async function connect(config) {
 async function runAgent(input) {
   const { mcp, signal, model, effort, prompt, approve, onText, executable } = input
   if (mcp.env.STORYBENCH_WORKER === '1') {
-    calls.push({ model, effort, cli: path.basename(executable) })
+    calls.push({ model, effort, cli: clientName(executable) })
     assert.equal(input.cwd, path.join(store.root, 'The Tideglass Line'))
     assert.ok(!mcp.env.STORYBENCH_TURN)
     const { client } = await connect(mcp)
@@ -87,8 +87,8 @@ const { server, url, store } = await start(path.join(home, 'Library'), 0, {
   runAgent,
   listModels: async ({ executable }) => [
     {
-      id: { codex: 'test-astra', claude: 'opus', opencode: 'local/sol' }[path.basename(executable)],
-      name: path.basename(executable),
+      id: { codex: 'test-astra', claude: 'opus', opencode: 'local/sol' }[clientName(executable)],
+      name: clientName(executable),
       efforts: ['adaptive', 'focused'],
       default: true
     }

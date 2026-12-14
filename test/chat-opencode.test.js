@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openCodeModels, runOpenCode } from '../lib/chat-opencode.js'
+import { nativeFixtureTest } from './test-platform.js'
 
 async function fixture(t) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'storybench-open code-')))
@@ -376,7 +377,7 @@ async function fake(t) {
   return { input, output, read }
 }
 
-test('OpenCode streams only visible assistant text and offers one-time decisions without changing defaults', async (t) => {
+nativeFixtureTest('OpenCode streams only visible assistant text and offers one-time decisions without changing defaults', async (t) => {
   const { input, output, read } = await fake(t)
   await runOpenCode({
     ...input,
@@ -411,7 +412,7 @@ test('OpenCode streams only visible assistant text and offers one-time decisions
   assert.doesNotMatch(requests, /always/)
 })
 
-test('OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions', async (t) => {
+nativeFixtureTest('OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions', async (t) => {
   const { input, read } = await fake(t)
   input.env.TEST_QUESTIONS = '1'
   const questions = []
@@ -438,7 +439,7 @@ test('OpenCode replies to v2 prompts and immediately rejects skipped or malforme
   assert.match(requests, /question\/invalid\/reject/)
   assert.match(requests, /question\/question\/reject/)
 })
-test('OpenCode denies noninteractive requests and stops a turn awaiting approval', async (t) => {
+nativeFixtureTest('OpenCode denies noninteractive requests and stops a turn awaiting approval', async (t) => {
   const { input, read } = await fake(t)
   await runOpenCode({ ...input, approve: undefined })
   assert.doesNotMatch(await read('requests'), /once|always/)
@@ -458,7 +459,7 @@ test('OpenCode denies noninteractive requests and stops a turn awaiting approval
   assert.doesNotMatch(await read('requests'), /once|always/)
 })
 
-test('OpenCode stops on provider errors without copying private provider responses into chat', async (t) => {
+nativeFixtureTest('OpenCode stops on provider errors without copying private provider responses into chat', async (t) => {
   const { input } = await fake(t)
   input.env.TEST_ERROR = 'true'
   await assert.rejects(
@@ -468,7 +469,7 @@ test('OpenCode stops on provider errors without copying private provider respons
   await assert.rejects(runOpenCode({ ...input, model: 'noprovider' }), /provider\/model/)
 })
 
-test('OpenCode projects only public selector fields for connected models and preserves native variant keys', async (t) => {
+nativeFixtureTest('OpenCode projects only public selector fields for connected models and preserves native variant keys', async (t) => {
   const { input, read } = await fake(t)
   assert.deepEqual(await openCodeModels(input), [
     {
@@ -484,7 +485,7 @@ test('OpenCode projects only public selector fields for connected models and pre
   assert.doesNotMatch(await read('requests'), /session/)
 })
 
-test('OpenCode sends per-turn model and variant, and omits the variant to restore native defaults', async (t) => {
+nativeFixtureTest('OpenCode sends per-turn model and variant, and omits the variant to restore native defaults', async (t) => {
   const { input, read } = await fake(t)
   const sessionId = 'ses_fixture'
   await runOpenCode({ ...input, effort: 'custom' })

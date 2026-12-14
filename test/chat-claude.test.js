@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { claudeModels, runClaude } from '../lib/chat-claude.js'
+import { nativeFixtureTest } from './test-platform.js'
 
 async function workspace(t) {
   const cwd = await realpath(await mkdtemp(join(tmpdir(), 'storybench claude-')))
@@ -62,7 +63,7 @@ lines.on('line', line => {
   return { run, wire, cwd, events, executable }
 }
 
-test('Claude model discovery reads only the installed catalog and per-model capabilities', async (t) => {
+nativeFixtureTest('Claude model discovery reads only the installed catalog and per-model capabilities', async (t) => {
   const { executable, cwd, wire } = await fixture(
     t,
     `
@@ -101,7 +102,7 @@ test('Claude model discovery reads only the installed catalog and per-model capa
   await assert.rejects(claudeModels({ ...options, signal: AbortSignal.abort() }), { name: 'AbortError' })
 })
 
-test('Claude applies model and effort per resumed turn, including reset', async (t) => {
+nativeFixtureTest('Claude applies model and effort per resumed turn, including reset', async (t) => {
   const { run, wire } = await fixture(t, `done('ok')`)
   await run({ model: 'one', effort: 'low' })
   await run({ model: 'two', effort: 'extreme', sessionId: 'sid' })
@@ -115,7 +116,7 @@ test('Claude applies model and effort per resumed turn, including reset', async 
   assert.deepEqual(values('--resume'), [null, 'sid', 'sid'])
 })
 
-test('Claude streams once, leaves delegated work out of the transcript and resumes the native session', async (t) => {
+nativeFixtureTest('Claude streams once, leaves delegated work out of the transcript and resumes the native session', async (t) => {
   const { run, wire, cwd, events } = await fixture(
     t,
     `
@@ -174,7 +175,7 @@ test('Claude streams once, leaves delegated work out of the transcript and resum
   })
 })
 
-test('Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions', async (t) => {
+nativeFixtureTest('Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions', async (t) => {
   const { run, wire, events } = await fixture(
     t,
     `
@@ -212,7 +213,7 @@ test('Claude authorizes exactly the reviewed input once and refuses unsupported 
   ])
 })
 
-test('Claude rejects interactive questions without waiting for an approval', async (t) => {
+nativeFixtureTest('Claude rejects interactive questions without waiting for an approval', async (t) => {
   const { run, wire } = await fixture(
     t,
     `
@@ -239,7 +240,7 @@ test('Claude rejects interactive questions without waiting for an approval', asy
   }
 })
 
-test('Claude sends multi-select answers in order and cancels skipped questionnaires', async (t) => {
+nativeFixtureTest('Claude sends multi-select answers in order and cancels skipped questionnaires', async (t) => {
   const { run, wire } = await fixture(
     t,
     `
@@ -272,7 +273,7 @@ test('Claude sends multi-select answers in order and cancels skipped questionnai
   assert.equal(skip.response.response.behavior, 'deny')
 })
 
-test('Claude fails closed with no reviewer and discards late answers to cancelled requests', async (t) => {
+nativeFixtureTest('Claude fails closed with no reviewer and discards late answers to cancelled requests', async (t) => {
   const { run, wire } = await fixture(
     t,
     `
@@ -304,7 +305,7 @@ test('Claude fails closed with no reviewer and discards late answers to cancelle
   assert.equal(answers[0].response.response.behavior, 'deny')
 })
 
-test('Claude stop interrupts even an outstanding permission request', async (t) => {
+nativeFixtureTest('Claude stop interrupts even an outstanding permission request', async (t) => {
   const { run } = await fixture(t, `ask('pending');setInterval(()=>{},1000)`)
   const controller = new AbortController()
   await assert.rejects(
@@ -319,7 +320,7 @@ test('Claude stop interrupts even an outstanding permission request', async (t) 
   )
 })
 
-test('Claude reports native and protocol failures, rejects mismatched sessions and unsafe flags', async (t) => {
+nativeFixtureTest('Claude reports native and protocol failures, rejects mismatched sessions and unsafe flags', async (t) => {
   const { run } = await fixture(
     t,
     `send({type:'result',is_error:true,subtype:'error_during_execution',result:'Sign in first'})`

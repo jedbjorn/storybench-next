@@ -6,6 +6,7 @@ import path from 'node:path'
 import http from 'node:http'
 import { crc32 } from 'node:zlib'
 import { start } from '../lib/server.js'
+import { directoryLink, windows } from './test-platform.js'
 
 async function localServer(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'storybench-http-'))
@@ -259,6 +260,8 @@ test('Sample deck playback has its own origin, exact runtime and only the draft 
   assert.equal(f.mode, 'slides')
   const dir = root + '/' + p.folder + '/' + f.path.slice(0, -10)
   const endpoint = '/api/deck/' + p.id + '/' + f.id
+  const runtime = dir + 'deck.js'
+  await fs.writeFile(runtime, (await fs.readFile(runtime, 'utf8')).replace(/\r?\n/g, '\r\n'))
   const view = await (await get(endpoint)).json()
   const origin = new URL(view.url).origin
   assert.notEqual(origin, url)
@@ -273,7 +276,8 @@ test('Sample deck playback has its own origin, exact runtime and only the draft 
   const asset = new URL('deck.css', view.url)
   assert.equal((await fetch(asset)).status, 200)
   await fs.unlink(dir + 'deck.css')
-  await fs.symlink(root + '/' + p.folder + '/.storybench.json', dir + 'deck.css')
+  if (windows) await fs.symlink(root, dir + 'deck.css', directoryLink)
+  else await fs.symlink(root + '/' + p.folder + '/.storybench.json', dir + 'deck.css')
   assert.equal((await fetch(asset)).status, 404)
   const raw = await get('/media/' + p.id + '/' + f.id)
   assert.equal(raw.headers.get('content-type'), 'application/octet-stream')

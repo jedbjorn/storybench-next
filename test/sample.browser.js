@@ -8,7 +8,7 @@ import { start } from '../lib/server.js'
 const root = await mkdtemp(path.join(tmpdir(), 'storybench-sample-'))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-const { url, store, server, deckOrigin } = await start(root)
+const { url, store, server, deckOrigin } = await start(root, 0, { home: root })
 let browser
 try {
   browser = await launchBrowser()
