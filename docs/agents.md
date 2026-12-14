@@ -1,13 +1,29 @@
-# Connect an agent on macOS or Arch Linux
+# Connect an agent
 
 ## Set up the production tools
 
-Open **Connect agents → Plugins**. Install both pipelines for one client or select **Install for all detected clients**. Review the selected clients and source, then confirm once. This step is optional. The installer’s `--plugins` option prepares the local source and checks dependencies. The onboarding page connects it to the clients you choose. If it needs to download a checkout, the confirmation explains that first. Use `./install.sh --deps --plugins` to install external production dependencies such as FFmpeg and Pillow.
+Open **Connect agents → Plugins**. Install both pipelines for one client or select **Install for all detected clients**. Review the selected clients and source, then confirm once. This step is optional. On macOS and Arch Linux, the installer’s `--plugins` option prepares the local source and checks dependencies. The onboarding page connects it to the clients you choose. If it needs to download a checkout, the confirmation explains that first. Use `./install.sh --deps --plugins` to install external production dependencies such as FFmpeg and Pillow.
 
 * Codex and Claude Code use a local marketplace named `storybench-local` for the desktop user. The generated packages include skills and tools. Connect optional services like Canva separately. Existing plugins from other marketplaces stay in place.
 * OpenCode gets two entry skills for this library. When working outside Storybench, start OpenCode in the library and connect its MCP server under **MCP setup**.
 * Refresh after changing a client. **Update** means the local plugin source or the bundled OpenCode skills have changed. Version suffixes identify local contents. On macOS, rerun `./install.sh --plugins` to prepare a new Mac copy after updating your source checkout. Storybench does not fetch newer upstream releases in the background.
 * **Reinstall** can restore missing managed files. **Remove** targets installations Storybench manages. Customized files are preserved. If setup reports edits, review the indicated directory before choosing how to reconcile them. Finish active work first and restart the selected clients after installation.
+
+### Windows production tools
+
+For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and choose your client. The in-app connection is automatic. **MCP setup** is for external clients.
+
+The Windows installer includes the two pipeline sources. An existing trusted checkout in `$HOME\Repos\ai-plugins` takes precedence. You can change the source with `STORYBENCH_PLUGINS`. Check the displayed source before approving plugin installation. For production builds, use Python 3.10+ as `python` and install the dependencies listed by the appropriate check. These PowerShell commands check the bundled copies.
+
+```powershell
+$app = "$env:LOCALAPPDATA\Programs\Storybench Next"
+$tools = "$app\ai-plugins\plugins\windows"
+$env:Path = "$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
+python "$tools\presentation-pipeline-windows\tools\deck.py" check
+python "$tools\video-pipeline-windows\tools\channel.py" check
+```
+
+The [presentation](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/windows/presentation-pipeline-windows) and [video](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/windows/video-pipeline-windows) guides cover additional tools for rendering, OCR and transcription. The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
 
 ## Choose who does the work
 
@@ -76,7 +92,7 @@ A local client can start a stdio MCP process against the same directory as the U
 1. Choose a library and open Storybench. Keep work and personal libraries in
    separate directories. Connect only a library that this client should see.
 2. Open **Connect agents → MCP setup** and run the command for your client in a
-   terminal. It includes the absolute program and library paths. Restart the
+   terminal. On Windows, use PowerShell for Codex or Claude Code. For OpenCode on Windows, merge the provided JSON into your configuration instead. The panel includes the absolute program and library paths. Restart the
    client. If a registration called `storybench` already exists, inspect its
    target before replacing it. The supplied commands register at **user scope**.
 3. Ask the agent to call `workspace_overview`. Check the returned root before
@@ -96,7 +112,7 @@ Use the absolute executable path if the client's PATH differs from your shell.
 
 ### Use the video and slide pipelines
 
-The optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout supplies
+On Windows, use the [included copies](#windows-production-tools). On Mac and Arch the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout supplies
 the skills and production tools. Use `./install.sh --plugins` before connecting your agent.
 On macOS this generates a private Mac copy from your trusted checkout.
 See [Mac preparation and tool checks](desktop.md#macos). On Arch the tools run

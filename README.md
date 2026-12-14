@@ -1,12 +1,26 @@
 # Storybench 2.0
 
-Storybench is a desktop workspace for planning, reviewing and delivering videos and presentations with your own coding agent. The public alpha supports macOS and Arch Linux. A production has one brief, one ordered story and a shared pool of files. Video and Slides each have their own drafts, review notes and release folder.
+[![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
+[![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
+
+Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
+
+**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.7/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.7)
+
+## First five minutes
+
+1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Clear that checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
+2. **Try the sample.** Choose **Try sample deck → Create sample**. If you already have productions, choose **New production** first. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
+3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
+4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
+
+[Installation and troubleshooting](docs/desktop.md) · [Use a dos-arch document](docs/dos-arch.md) · [How files are stored](docs/storage.md) · [Report a problem](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md)
 
 ![Video review with a rectangle on a specific control and a time range](docs/review.png)
 
 ## Install on macOS or Arch Linux
 
-You need Git and a regular desktop account. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.0.0-alpha.7.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -16,7 +30,7 @@ cd storybench-next
 
 This installs dependencies with Homebrew or pacman, connects the local video and slide tools and opens Storybench. It uses a trusted existing `~/Repos/ai-plugins` checkout or clones the tested version. Omit `--plugins` to skip plugin setup. Omit `--deps` if you already have the tools.
 
-Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. The original Storybench application and data are independent. There is no automatic migration.
+Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 2 replaces the retired original app and uses a separate library.
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
@@ -92,7 +106,7 @@ Open the folder beside a production title to see the actual files. Back up the e
 
 **Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. The suggested ages are seven days for managed work files and thirty days after a managed standalone draft is superseded. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
 
-Update by rerunning the installer from a newer checkout. Stop the old process first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
+On Windows, quit from the tray, then run the new installer or uninstall through Windows Settings. On macOS or Arch, update by rerunning the installer from a newer checkout. Stop the old process first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
 
 ```sh
 ./install.sh --uninstall
@@ -117,7 +131,7 @@ The optional plugin path enables real video, thumbnail and deck builds, plus loc
 
 For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
 
-The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. Windows and in-app updates are on the [release roadmap](docs/desktop.md#release-roadmap).
+The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. See [building and verifying the Windows installer](docs/windows-release.md) and the [update roadmap](docs/desktop.md#release-roadmap).
 
 ### CLI integration checks
 

@@ -1,0 +1,204 @@
+name: Windows installer
+on:
+  push:
+    branches: ['windows-check/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Public, disposable runners isolate the installer tests and signing from
+# developer desktops. Only pushes of reviewed main commits can sign.
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check revision and tag
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Expected v$version" }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw 'Release commit must be on main' }
+      - name: Prepare pinned dependencies, launcher and uninstaller
+        shell: powershell
+        run: ./scripts/windows/build.ps1 -Phase Stage
+      - name: Check the sample in Edge
+        run: |
+          Copy-Item test dist/stage/app/test -Recurse
+          ./dist/stage/runtime/node.exe dist/stage/app/test/sample.browser.js
+          if ($LASTEXITCODE) { throw 'Sample test failed' }
+          Remove-Item dist/stage/app/test -Recurse -Force
+      - name: Store pristine package inputs
+        run: tar -cf package.tar -C dist stage inno uninstaller
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: package
+          path: package.tar
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-parts
+          path: dist/parts/*.exe
+          retention-days: 1
+      - name: Test unsigned setup on a disposable desktop
+        if: github.ref_type != 'tag'
+        shell: powershell
+        run: |
+          Copy-Item dist/parts/Storybench.exe dist/stage
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          & ./dist/inno/ISCC.exe /Q "/DVersion=$version" /DNumericVersion=0.0.0.0 "/DStage=$pwd\dist\stage" "/O$pwd\dist" scripts/windows/setup.iss
+          if ($LASTEXITCODE) { throw 'Packing failed' }
+          ./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe
+
+  sign-parts:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jedbjorn/storybench-next'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-parts
+          path: input
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Designs/OS
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+          files: ${{ github.workspace }}\input\Storybench.exe,${{ github.workspace }}\input\uninstaller.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-parts
+          path: input/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    needs: sign-parts
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: package
+          path: .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: signed-parts
+          path: dist/parts
+      - name: Assemble signed parts with the original compiler
+        shell: powershell
+        run: |
+          tar -xf package.tar -C dist
+          if ($LASTEXITCODE) { throw 'Could not extract package' }
+          ./scripts/windows/build.ps1 -Phase Pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-installer
+          path: dist/Storybench-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-installer:
+    needs: pack
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jedbjorn/storybench-next'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-installer
+          path: input
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Designs/OS
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+          files: ${{ github.workspace }}\input\Storybench-Setup-x64.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-installer
+          path: input/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    needs: sign-installer
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: signed-installer
+          path: dist
+      - name: Verify the signed installer and installed app
+        run: |
+          ./scripts/windows/smoke.ps1 ./dist/Storybench-Setup-x64.exe -Signed
+          $sum = (Get-FileHash ./dist/Storybench-Setup-x64.exe).Hash.ToLowerInvariant()
+          "$sum  Storybench-Setup-x64.exe" | Set-Content -Encoding ascii ./dist/SHA256SUMS.txt
+          Get-Content ./dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

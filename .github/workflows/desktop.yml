@@ -1,0 +1,58 @@
+name: Desktop checks
+on:
+  workflow_dispatch:
+  push:
+    branches: ['desktop-check/**']
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.24.0
+      - name: Verify native app, signature, sample and removal
+        run: |
+          brew install ffmpeg poppler
+          npm ci --ignore-scripts
+          node --test test/macos-launcher.test.js test/platform.test.js
+          bash install.sh --no-open
+          bash install.sh --verify
+          node test/sample.browser.js
+          bash install.sh --uninstall
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test with installed media tools
+        shell: powershell
+        run: |
+          ./scripts/windows/build.ps1
+          $p = Start-Process ./dist/Storybench-Setup-x64.exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=media'
+          if ($p.ExitCode) { throw 'Installation failed' }
+          $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
+          $env:Path = "$app\runtime;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
+          python -m pip install --only-binary=:all: Pillow==13.0.0
+          if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
+          $env:TEMP = "$env:LOCALAPPDATA\Temp"
+          $env:TMP = $env:TEMP
+          $env:STORYBENCH_TEST_PLUGINS = "$app\ai-plugins"
+          Copy-Item test "$app\app\test" -Recurse
+          Set-Location "$app\app"
+          node --test "test/*.test.js"
+          $failed = @()
+          if ($LASTEXITCODE) { $failed += 'unit' }
+          foreach ($script in 'browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','queue.browser','questions.browser') {
+            node "test/$script.js"
+            if ($LASTEXITCODE) { $failed += $script }
+          }
+          if ($failed) { throw "Failed suites: $failed" }

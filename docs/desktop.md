@@ -1,8 +1,26 @@
 # Desktop installation
 
-Install Storybench Next from source on macOS or Arch Linux. The desktop launcher runs a local server and opens your default browser. Drafts stay on disk. Agents start their own stdio processes, so you can quit the desktop app and leave a handoff running.
+Choose the [Windows installer](#windows-x64) or [install from source on macOS or Arch Linux](#macos-or-arch-linux). The desktop launcher runs a local server and opens your default browser. Drafts stay on disk. Agents start their own stdio processes, so you can quit the desktop app and leave a handoff running.
 
-## First install
+## Windows x64
+
+1. Download [Storybench 2.0 alpha 7](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.7/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.7) includes a SHA-256 checksum.
+2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. You can rerun setup later to add the tools.
+3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
+4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Production work can require Python and other tools. The sample and manual review work without those clients.
+
+Use the notification area (including hidden icons) to reopen Storybench, show your library or quit. Closing the tab leaves the server running. Your library defaults to `%USERPROFILE%\Storybench`. The app lives under `%LOCALAPPDATA%\Programs\Storybench Next`. Keep your creative files outside the app directory.
+
+**Update or remove.** Finish any exports, quit from the tray and close external Storybench sessions. Run the new installer to update or repair. To remove the app, uninstall **Storybench Next** under **Settings → Apps**. Your library, chat history and external agent settings remain. Remove unwanted registrations in the client.
+
+**If the tab doesn’t open**, check the tray and visit [the local workspace](http://127.0.0.1:4716/) after Storybench starts. If port 4716 is already in use, close the other Storybench session or start a separate one from PowerShell. Press Ctrl+C to stop the session you started.
+
+```powershell
+$app = "$env:LOCALAPPDATA\Programs\Storybench Next"
+& "$app\runtime\node.exe" "$app\app\bin\storybench.js" --open --root "$HOME\Work Storybench" --port 4717
+```
+
+## macOS or Arch Linux
 
 Use a regular desktop account. You need Git and network access to GitHub and the package registries. You can clone the public repository without signing in. On macOS, install Homebrew first if using `--deps`. Have a Chromium-family browser available for marked slide captures and presentation tooling. The Mac app looks for Chrome, Chromium, Brave or Edge under Applications and ~/Applications. Set `CHROMIUM` to an absolute executable when launching from Terminal to override detection.
 
@@ -55,7 +73,7 @@ The desktop default is `~/Storybench`. Closing the browser tab leaves the deskto
 
 Open **Connect agents** in the correct library. Copy a command for Codex, Claude Code or OpenCode, or use the JSON with a desktop client that supports local stdio MCP. Check the root with `workspace_overview`. Each example uses the name `storybench`. Choose a distinct client profile or registration name to keep two libraries available. See [agent setup](agents.md).
 
-## Updates and removal
+## Updates and removal on macOS or Arch
 
 Quit the app and stop active work before switching releases. In your trusted Storybench checkout, update the source, then rerun the installer with your original options. Existing agent registrations use a stable path under `~/.local/bin`. Restart agent sessions to pick up the new version. Existing plugin checkouts remain under your control.
 
@@ -72,4 +90,4 @@ The alpha uses manual updates. There is no background update check yet.
 
 1. Publish versioned, signed artifacts and a signed manifest with version, platform, architecture, digest and release notes. Keep private builds behind authenticated access. Check from the app without transmitting library data.
 2. Show availability in the workspace and tray, offer **Update now** and **Later**, and let users check manually. Verify signatures and digests before activating the staged build. Defer restarts during writes and exports, preserve libraries and agent paths, and roll back if startup fails.
-3. Exercise upgrades from the previous release, offline use, interrupted downloads, bad signatures, recovery and uninstall on each platform. Provide a notarized Mac distribution for managed environments and a signed Windows EXE with Start menu launch and notification-area controls. Validate Windows plugin selection and path handling on Windows before claiming support.
+3. Exercise upgrades from the previous release, offline use, interrupted downloads, bad signatures, recovery and uninstall on each platform. Provide a notarized Mac distribution for managed environments.
