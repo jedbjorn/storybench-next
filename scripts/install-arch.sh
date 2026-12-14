@@ -42,10 +42,16 @@ stop_desktop() {
     node "$desktop" quit
   fi
 }
+check_runtime() (
+  cd "$1"
+  node --input-type=module -e 'await import("./lib/server.js"); await import("./lib/mcp.js")' ||
+    die 'Cannot load the Storybench runtime. Check Node.js 24+ and reinstall Storybench Next.'
+)
 verify() {
   check_links
   [[ -x "$launcher" && -f "$app" && -f "$desktop" && -f "$base/current/scripts/linux/tray.py" ]] || die 'Incomplete Storybench Next installation.'
   "$launcher" --help >/dev/null
+  check_runtime "$base/current"
   node --check "$desktop"
   node "$base/current/scripts/linux/entry.js" "$base/current" | cmp -s - "$app" || die 'Desktop entry mismatch. Reinstall Storybench Next.'
   if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$app"; fi
@@ -95,7 +101,7 @@ trap 'rm -rf -- "$release"' EXIT
   chmod +x bin/storybench.js scripts/install-arch.sh
   node scripts/linux/entry.js "$base/current" > storybench-next.desktop
   if command -v desktop-file-validate >/dev/null; then desktop-file-validate storybench-next.desktop; fi
-  node --input-type=module -e 'await import("./lib/server.js"); await import("./lib/mcp.js")'
+  check_runtime "$release"
   printf 'storybench-next:%s\n' "$release" > .storybench-release
   ln -s "${release##*/}" next
 )

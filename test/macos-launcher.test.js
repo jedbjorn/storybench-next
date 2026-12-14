@@ -72,6 +72,19 @@ test(
     assert.equal(await readFile(app, 'utf8'), 'unrelated')
     await rm(app)
     await symlink(join(base, 'current/Storybench Next.app'), app)
+    // Exercise runtime verification independently of the native code signing tools.
+    await mkdir(join(release, 'Storybench Next.app'))
+    await writeFile(join(home, 'codesign'), '#!/bin/sh\nexit 0\n', { mode: 0o700 })
+    // A ZIP extractor may discard executable permissions on both installer scripts.
+    const archive = join(home, 'Archive')
+    await mkdir(join(archive, 'scripts'), { recursive: true })
+    for (const script of ['install.sh', 'scripts/install-macos.sh'])
+      await writeFile(join(archive, script), await readFile(script), { mode: 0o600 })
+    const verify = () =>
+      execFileSync('/bin/bash', ['install.sh', '--verify'], { cwd: archive, env, stdio: 'pipe' })
+    assert.throws(verify, /Cannot load the Storybench runtime/)
+    await symlink(resolve('lib'), join(release, 'lib'))
+    verify()
     uninstall()
     for (const item of [release, launcher, app, join(base, 'current')])
       await assert.rejects(lstat(item), { code: 'ENOENT' })

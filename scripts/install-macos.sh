@@ -42,11 +42,18 @@ check_install() {
       die "Unrecognized installation in $base"
   fi
 }
+check_runtime() (
+  cd "$1"
+  export PATH="$(<runtime-path):/usr/bin:/bin"
+  node --input-type=module -e 'await import("./lib/server.js"); await import("./lib/mcp.js")' ||
+    die 'Cannot load the Storybench runtime. Check Node.js 24+ and reinstall Storybench Next.'
+)
 verify() {
   [[ -x "$launcher" && -d "$app" ]] || die 'Storybench Next is not installed.'
   codesign --verify --strict "$app/Contents/MacOS/applet"
   codesign --verify --strict "$(cd "$app" && pwd -P)"
   env -i HOME="$HOME" PATH=/usr/bin:/bin "$launcher" --help
+  check_runtime "$base/current"
   echo 'Verified Storybench Next app signature and CLI.'
 }
 check_install
@@ -104,7 +111,7 @@ trap 'rm -rf -- "$release"' EXIT
   npm ci --prefer-offline --omit=dev --ignore-scripts --no-audit --no-fund
   chmod +x scripts/macos/cli scripts/install-macos.sh bin/storybench.js
   printf '%s\n' "$python_paths:$runtime$fallback" > runtime-path
-  node --input-type=module -e 'await import("./lib/server.js"); await import("./lib/mcp.js")'
+  check_runtime "$release"
   bundle='Storybench Next.app'
   osacompile -x -s -o "$bundle" scripts/macos/Storybench.applescript
   plist="$bundle/Contents/Info.plist"

@@ -55,6 +55,9 @@ test(
     await install()
     await install('--verify')
     const old = await readlink(join(base, 'current'))
+    // The launcher can print --help even when the server cannot start.
+    await rm(join(base, old, 'node_modules'))
+    await assert.rejects(install('--verify'), /Cannot load the Storybench runtime/)
     assert.match(await readFile(app, 'utf8'), /Actions=Library;Quit;/)
     assert.equal(await probe(root, port), 'open')
     if (spawnSync('gio', ['version']).status === 0) await run('gio', 'launch', app)

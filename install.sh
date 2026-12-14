@@ -39,7 +39,8 @@ case "$(uname -s)" in
     ;;
   *) die 'Supported systems are macOS and Arch Linux.' ;;
 esac
-if [[ $mode != install ]]; then exec "$installer" "$mode"; fi
+# Some ZIP extractors drop executable bits. Support "bash install.sh" there too.
+if [[ $mode != install ]]; then exec /bin/bash "$installer" "$mode"; fi
 [[ $EUID != 0 ]] || die 'Run this installer as the desktop user.'
 if [[ $deps == yes ]]; then
   if [[ $installer == *macos* ]]; then
@@ -68,5 +69,5 @@ if [[ $plugins == yes ]]; then
   python3 -B "$tools/video-pipeline/tools/channel.py" check
   python3 -B "$tools/presentation-pipeline/tools/deck.py" check
 fi
-if [[ $launch == yes ]]; then exec "$installer" --open; fi
-exec "$installer"
+if [[ $launch == yes ]]; then exec /bin/bash "$installer" --open; fi
+exec /bin/bash "$installer"
