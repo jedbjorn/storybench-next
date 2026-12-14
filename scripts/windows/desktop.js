@@ -1,3 +1,4 @@
+import { windowsUpdate } from './update.js'
 import { probe } from '../../lib/instance.js'
 import { openLocal, rootPath } from '../../lib/platform.js'
 import { start } from '../../lib/server.js'
@@ -10,7 +11,13 @@ const url = 'http://127.0.0.1:' + port
 try {
   const reuse = (await probe(root, port)) === 'open'
   if (!reuse) {
-    const { server } = await start(root, port)
+    const { server } = await start(root, port, undefined, {
+      install: windowsUpdate,
+      shutdown() {
+        process.stdin.destroy()
+        stop()
+      }
+    })
     const stop = () => {
       server.close()
       server.closeAllConnections()

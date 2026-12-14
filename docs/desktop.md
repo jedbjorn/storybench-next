@@ -4,7 +4,7 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.0 alpha 8](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.8/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.8) includes a SHA-256 checksum.
+1. Download [Storybench for Windows](https://designs-os.com/storybench/). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases) includes a SHA-256 checksum.
 2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Production work can require Python and other tools. The sample and manual review work without those clients.
@@ -84,10 +84,14 @@ git pull --ff-only
 
 Run `./install.sh --uninstall` from the checkout to remove the app, launcher and managed releases. If the checkout is gone, use the installed `~/.local/share/storybench-next/current/scripts/install-macos.sh --uninstall` or `install-arch.sh --uninstall`. Creative libraries, plugin checkouts and prepared copies, system dependencies, user-added skills and client registrations stay in place. Remove stale registrations in the client. Back up the entire library including hidden files before moving it.
 
-## Release roadmap
+## In-app updates
 
-The alpha uses manual updates. There is no background update check yet.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Alpha builds include newer alphas. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
-1. Publish versioned, signed artifacts and a signed manifest with version, platform, architecture, digest and release notes. Keep private builds behind authenticated access. Check from the app without transmitting library data.
-2. Show availability in the workspace and tray, offer **Update now** and **Later**, and let users check manually. Verify signatures and digests before activating the staged build. Defer restarts during writes and exports, preserve libraries and agent paths, and roll back if startup fails.
-3. Exercise upgrades from the previous release, offline use, interrupted downloads, bad signatures, recovery and uninstall on each platform. Provide a notarized Mac distribution for managed environments.
+Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
+
+* **Windows** checks the release signature, file digest and timestamped **AnJ Arch-Tech LLC** publisher before closing the tray and opening Setup. Finish the wizard and reopen the app. If you cancel, reopen your existing installation.
+* **macOS and Arch Linux** verify the signed manifest and download digest, then build the source release in a new directory using your installed tools and npm. Quit and reopen Storybench from Applications to switch. Refresh old tabs. Your Git checkout, external plugins and library stay in place.
+* **Development checkouts and standalone Windows CLI sessions** show release links. Update these manually using the instructions above.
+
+If the check fails, retry when GitHub is reachable. If verification fails, keep your current version and check the published release. A failed transfer leaves the existing app in place. To recover after an installation problem, reinstall a known good release and reopen your library. There is no automatic rollback.

@@ -5,7 +5,7 @@
 
 Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.8/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.8)
+**[Download for Windows x64](https://designs-os.com/storybench/)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases)
 
 ## First five minutes
 
@@ -14,13 +14,15 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
 
+**Before sending your first agent message**, check **Agent → Model settings → Tool permissions**. The default **Allow all** lets the agent edit files, run commands and share data without another prompt. Choose **Ask each time** for individual decisions. [How permissions work](docs/agents.md#tool-permissions).
+
 [Installation and troubleshooting](docs/desktop.md) · [Use a dos-arch document](docs/dos-arch.md) · [How files are stored](docs/storage.md) · [Report a problem](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md)
 
 ![Video review with a rectangle on a specific control and a time range](docs/review.png)
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.0.0-alpha.8.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and update plans](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/heads/main.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -106,7 +108,9 @@ Open the folder beside a production title to see the actual files. Back up the e
 
 **Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. The suggested ages are seven days for managed work files and thirty days after a managed standalone draft is superseded. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
 
-On Windows, quit from the tray, then run the new installer or uninstall through Windows Settings. On macOS or Arch, update by rerunning the installer from a newer checkout. Stop the old process first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
+Choose **Updates** in the sidebar to check for releases. Save your work and finish exports before choosing **Update now**. On Windows, finish Setup. On macOS and Arch, quit and reopen the desktop app after installation. [Update and recovery guide](docs/desktop.md#in-app-updates).
+
+To uninstall on Windows, quit from the tray and use Windows Settings. On macOS or Arch, quit the app first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
 
 ```sh
 ./install.sh --uninstall
@@ -131,7 +135,7 @@ The optional plugin path enables real video, thumbnail and deck builds, plus loc
 
 For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
 
-The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. See [building and verifying the Windows installer](docs/windows-release.md) and the [update roadmap](docs/desktop.md#release-roadmap).
+The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. See [building and verifying the Windows installer](docs/windows-release.md) and the [in-app updates](docs/desktop.md#in-app-updates).
 
 ### CLI integration checks
 

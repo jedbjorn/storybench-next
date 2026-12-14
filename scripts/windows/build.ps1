@@ -52,7 +52,7 @@ if ($Phase -ne 'Pack') {
     foreach ($item in 'package.json','package-lock.json','bin','lib','plugins','web','examples') {
         Copy-Item "$root\$item" "$stage\app" -Recurse
     }
-    Copy-Item "$PSScriptRoot\desktop.js" "$stage\app\scripts\windows"
+    Copy-Item "$PSScriptRoot\desktop.js","$PSScriptRoot\update.js","$PSScriptRoot\update.ps1","$PSScriptRoot\verify.ps1" "$stage\app\scripts\windows"
     Push-Location "$stage\app"
     try {
         & "$work\$node\npm.cmd" ci --omit=dev --ignore-scripts --no-audit --no-fund --no-bin-links

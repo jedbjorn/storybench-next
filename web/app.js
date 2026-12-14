@@ -1,3 +1,4 @@
+import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
 import { mountStyle } from './references.js'
@@ -84,7 +85,7 @@ function sidebar() {
     data.projects.flatMap((x) => x.files).reduce((a, b) => a + b.size, 0)
   return `<aside class="rail">
  <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
- <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}</nav>
+ <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>
  <div class="recent"><h4>Recent</h4>${
    data.projects
      .slice(0, 7)
@@ -438,6 +439,8 @@ document.addEventListener('click', async (e) => {
     i = Number(id)
   const file = p?.files.find((x) => x.id === id)
   switch (action) {
+    case 'updates':
+      return updatesDialog({ api, show, modal })
     case 'skip-setup':
       localStorage.setItem('agents-setup:' + data.root, 'dismissed')
       return b.closest('.dg-welcome').remove()

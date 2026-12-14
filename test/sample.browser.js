@@ -1,3 +1,4 @@
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { launchBrowser } from './browser-driver.js'
 import { mkdtemp, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -8,7 +9,43 @@ import { start } from '../lib/server.js'
 const root = await mkdtemp(path.join(tmpdir(), 'storybench-sample-'))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
-const { url, store, server, deckOrigin } = await start(root, 0, { home: root })
+const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+const payload = Buffer.from('sample update')
+const version = 'v3.0.0-alpha.10'
+const asset = 'Storybench-source.tar.gz'
+const manifest = JSON.stringify({
+  repository: 'jedbjorn/storybench-next',
+  version,
+  assets: { [asset]: createHash('sha256').update(payload).digest('hex') }
+})
+let checks = 0,
+  installed = 0
+const { url, store, server, deckOrigin } = await start(
+  root,
+  0,
+  { home: root },
+  {
+    current: 'v3.0.0-alpha.9',
+    platform: 'linux',
+    key: publicKey,
+    get: async (target) => {
+      if (target.endsWith(asset)) return payload
+      if (target.endsWith('Storybench-update.json'))
+        return JSON.stringify({
+          manifest,
+          signature: sign(null, Buffer.from(manifest), privateKey).toString('base64')
+        })
+      if (++checks === 1) throw Error('Offline')
+      return JSON.stringify([
+        { tag_name: version, assets: [{ name: asset }, { name: 'Storybench-update.json' }] }
+      ])
+    },
+    install: async (bytes) => {
+      assert.deepEqual(bytes, payload)
+      installed++
+    }
+  }
+)
 let browser
 try {
   browser = await launchBrowser()
@@ -29,6 +66,32 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const tab = (name) => page.getByRole('link', { name, exact: true }).first().click()
   await page.goto(url)
+  assert.equal(checks, 0)
+  assert.equal(
+    (
+      await fetch(url + '/api/updates', {
+        method: 'POST',
+        headers: { 'X-Storybench': '1' },
+        body: '{"action":"check"}'
+      })
+    ).status,
+    403
+  )
+  await click('Updates')
+  await page.getByText('Offline', { exact: true }).waitFor()
+  await click('Check again')
+  assert.equal(
+    await page.getByRole('link', { name: 'Read release notes' }).getAttribute('href'),
+    'https://github.com/jedbjorn/storybench-next/releases/tag/' + version
+  )
+  await click('Later')
+  assert.equal(installed, 0)
+  await click('Updates')
+  await click('Update now')
+  await page.getByText(version + ' installed', { exact: true }).waitFor()
+  assert.equal(installed, 1)
+  await click('Close dialog')
+  console.log('PASS update origin, offline retry, release notes, defer and confirm verified fixture')
   await click('Try sample deck')
   await click('Create sample')
   const deck = page.frameLocator('iframe[title="Live deck"]')

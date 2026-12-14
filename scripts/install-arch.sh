@@ -106,7 +106,8 @@ trap 'rm -rf -- "$release"' EXIT
   ln -s "${release##*/}" next
 )
 check_links
-stop_desktop
+# An in-app update switches the launcher and keeps this server alive until Quit.
+if [[ ${STORYBENCH_STAGE_UPDATE:-} != 1 ]]; then stop_desktop; fi
 if [[ ! -L "$app" ]]; then ln -sT "$app_entry" "$app"; fi
 if [[ ! -L "$launcher" ]]; then ln -sT "$entry" "$launcher"; fi
 mv -Tf "$release/next" "$base/current"

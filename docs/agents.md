@@ -1,5 +1,13 @@
 # Connect an agent
 
+## Tool permissions
+
+**Allow all** is the default for the in-app agent and workers it starts. When your CLI asks Storybench to approve a supported tool call, Storybench says yes automatically. The agent can edit or delete files, run commands and send data to services without another prompt. Its access can extend outside the production folder. Only use this mode with trusted projects, clients and tools.
+
+For individual decisions, open **Agent → Model settings → Tool permissions → Ask each time** before sending a message. Use **Allow once** or **Deny** for each request. The choice applies to new turns across this library on this desktop account, including queued messages when they start. A running turn keeps its original setting. Moving to a different library restores that library’s preference, which defaults to **Allow all**.
+
+CLI restrictions still apply. Storybench never answers creative questions for you. Delegation rules, approval for an external MCP worker, plugin installation and style proposal decisions remain separate.
+
 ## Set up the production tools
 
 Open **Connect agents → Plugins**. Install both pipelines for one client or select **Install for all detected clients**. Review the selected clients and source, then confirm once. This step is optional. On macOS and Arch Linux, the installer’s `--plugins` option prepares the local source and checks dependencies. The onboarding page connects it to the clients you choose. If it needs to download a checkout, the confirmation explains that first. Use `./install.sh --deps --plugins` to install external production dependencies such as FFmpeg and Pillow.
@@ -66,19 +74,19 @@ The moving filmstrip and elapsed time show activity. The animation pauses for de
 
 Native questions expire after five minutes. The MCP fallback waits up to 40 seconds to fit within client timeouts. Agents are instructed to finish with a plain-text question if interactive input is unavailable. A reply ending in a question mark or using the “Question for you” prefix pauses queued follow-ups. Send your answer first or explicitly resume. Failed and interrupted turns also pause the queue.
 
-Codex requests workspace write access for ordinary production work when the client reports no explicit sandbox selection and its requirements permit this. Explicit read-only settings, untrusted projects and managed profiles remain under CLI control. Claude Code uses manual approval mode. OpenCode uses the installed client’s permission rules. A denied operation stays denied. Complete sign-in, interactive setup and elevated package installs in the appropriate client or terminal.
+Codex requests workspace write access for ordinary production work when the client reports no explicit sandbox selection and its requirements permit this. Explicit read-only settings, untrusted projects and managed profiles remain under CLI control. Claude Code routes permission requests through Storybench. OpenCode uses the installed client’s permission rules. A denied operation stays denied. Complete sign-in, interactive setup and elevated package installs in the appropriate client or terminal.
 
 ### Models and client updates
 
 Use the sliders beside the CLI name to switch model or effort for your next message. This keeps the same native session. Storybench reads the available models and effort levels from the installed client. OpenCode uses model variants from connected providers. The effort control disappears when no choices are reported. **Client setting** leaves the choice to the CLI. Some clients retain previous settings on resume. Select a specific model for a definite switch. Custom model IDs are available if the client doesn't list a private model.
 
-Use **Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. Storybench itself still updates through the installer.
+Use **Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. To update Storybench itself, use [Updates](desktop.md#in-app-updates).
 
 ### Sessions and permissions
 
 * Select **New chat** for a fresh context or a different CLI. **Chat history** lists the conversations you started here for this production. Switch between them and load older messages on demand. The browser remembers your last agent and model preferences for the library.
 * One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
-* The CLI uses its own credentials, plans, configuration and permissions. Review actions the client asks about with **Allow once** or **Deny**. Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
+* The CLI uses its own credentials, plans, configuration and permissions. To review requests, select [Ask each time](#tool-permissions). Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
 * The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.
 * Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
 * Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
