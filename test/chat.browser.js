@@ -18,6 +18,10 @@ const turns = []
 let browser, page
 async function runAgent(input) {
   const { onSession, onText, approve, signal } = input
+  if (input.prompt.endsWith('Test default permissions')) {
+    onText((await approve({ title: 'Run a tool?', detail: 'fixture' })) ? 'Tool allowed' : 'Blocked')
+    return
+  }
   turns.push(input)
   onSession('fixture-' + clientName(input.executable))
   if (input.prompt.endsWith('Stop this')) return delay(60000, null, { signal })
@@ -57,12 +61,26 @@ try {
   const click = (name) => button(name).click()
   const tab = (name) => page.getByRole('link', { name, exact: true }).first().click()
   const field = page.getByLabel('Message agent')
+  const permissions = page.getByLabel('Tool permissions', { exact: true })
   const ask = async (text) => {
     await field.fill(text)
     await click('Send message')
   }
   const label = (selector) => page.locator('.agent-source').filter({ hasText: selector }).waitFor()
   const done = () => button('Stop agent').waitFor({ state: 'hidden' })
+  const permissionTest = await store.create({ name: 'Permissions check', template: 'blank' })
+  await page.goto(url + '/#p/' + permissionTest.id + '/story')
+  await click('Agent')
+  const intro = page.locator('.agent-intro')
+  await intro.getByText('Allow all', { exact: true }).waitFor()
+  assert.match(await intro.innerText(), /edit files, run commands and share data without another prompt/)
+  await click('Model settings')
+  assert.equal(await permissions.inputValue(), 'allow')
+  await click('Close settings')
+  await ask('Test default permissions')
+  await page.getByText('Tool allowed', { exact: true }).waitFor()
+  await done()
+  await click('Close chat')
   await page.goto(url + '/#p/' + sample.id + '/review')
   await click('Next slide')
   await click('Next stage')
@@ -80,6 +98,9 @@ try {
   await click('Model settings')
   await page.getByLabel('Model', { exact: true }).selectOption('test-model')
   await page.getByLabel('Effort', { exact: true }).selectOption('high')
+  await permissions.selectOption('ask')
+  await intro.getByText('Ask each time', { exact: true }).waitFor()
+  await page.getByText(/Applies to new turns across this library/).waitFor()
   await click('Model settings')
   await ask('Could the label appear a beat later?')
   await page.getByText('The second reveal shows Fern Pass.', { exact: true }).waitFor()
@@ -154,17 +175,35 @@ try {
   await field.fill('Keep this draft')
   await tab('Other project')
   await page.getByText('Shape the story').waitFor()
+  await intro.getByText('Ask each time', { exact: true }).waitFor()
   assert.equal(await field.inputValue(), '')
   assert.equal(await page.locator('.agent-user').count(), 0)
   await tab(sample.name)
   await page.getByText('Stopped', { exact: true }).waitFor()
   assert.equal(await field.inputValue(), 'Keep this draft')
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await click('Agent')
+  await click('Model settings')
+  assert.equal(await permissions.inputValue(), 'ask')
+  const endpoint = '**/api/chat/' + sample.id
+  await page.route(endpoint, (route) =>
+    route.request().postDataJSON().action === 'set-permissions'
+      ? route.fulfill({ status: 409, json: { error: 'Could not save tool permissions.' } })
+      : route.continue()
+  )
+  await permissions.selectOption('allow')
+  await page.getByText('Could not save tool permissions.').waitFor()
+  assert.equal(await permissions.inputValue(), 'ask')
+  await page.unroute(endpoint)
+  await permissions.selectOption('allow')
+  await page.getByText(/without another prompt\. Applies to new turns/).waitFor()
+  await page.screenshot({ path: path.join(out, 'chat-settings-mobile.png') })
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await click('Close chat')
   assert.deepEqual(errors, [])
   console.log(
-    'PASS beat and asset selection, deny, stop, history, agent switching, production isolation and mobile'
+    'PASS default tool access, saved library permissions, beat and asset selection, deny, stop, history, agent switching, production isolation and mobile'
   )
 } catch (error) {
   if (page) {

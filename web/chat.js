@@ -1,5 +1,5 @@
 import { questionPanel } from './chat-questions.js'
-import { settingsHTML, clientSettings } from './chat-settings.js'
+import { settingsHTML, clientSettings, toolAccess } from './chat-settings.js'
 import { draftName } from './deck.js'
 import { esc, icon, when } from './ui.js'
 
@@ -52,6 +52,7 @@ export function createChat({ api, toast, refresh }) {
     cursor,
     poll,
     submitting = false,
+    toolPermissions = 'allow',
     queued = [],
     answering = false,
     started = 0
@@ -103,7 +104,14 @@ export function createChat({ api, toast, refresh }) {
     error = $('.agent-error')
   const pref = (key) => 'storybench.agent.' + library + '.' + key
   const question = questionPanel($('.agent-question'), send, showError)
-  const settings = clientSettings({ panel, send, select, pref, report: showError })
+  const settings = clientSettings({
+    panel,
+    send,
+    select,
+    pref,
+    report: showError,
+    savePermissions: (value) => mutate('set-permissions', { toolPermissions: value })
+  })
   const draftKey = () => project?.id + '/' + (thread?.id || 'new')
   function remember() {
     if (project) drafts.set(draftKey(), field.value)
@@ -263,6 +271,7 @@ export function createChat({ api, toast, refresh }) {
   }
   function intro() {
     const ready = providers.some((x) => x.executable)
+    const access = toolAccess[toolPermissions]
     const prompt =
       page === 'review'
         ? 'Review this moment'
@@ -275,7 +284,7 @@ export function createChat({ api, toast, refresh }) {
       <h2>${ready ? esc(prompt) : 'Bring your agent'}</h2>
       <p>${ready ? 'Your message includes the current view of <strong>' + esc(project.name) + '</strong>. The agent can request a marked still when you’re reviewing a draft.' : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
       ${ready ? ['What needs my attention?', page === 'review' ? 'Suggest one change here.' : page === 'assets' ? 'How could these fit the story?' : 'Suggest a stronger opening.'].map((x) => `<button type="button" data-chat="suggest">${esc(x)} ${icon('corner-down-left', 14)}</button>`).join('') : '<a href="#agents" class="textlink">Connect agents →</a>'}
-      <small>${ready ? 'Send starts the selected CLI in this folder with its own account, tools and permissions. Only run agents in projects you trust.' : ''}</small>
+      ${ready ? `<small><strong>${access.label}</strong> · ${access.detail} Change this in Model settings. Only use agents in folders you trust.</small>` : ''}
       <code>${esc(library + '/' + project.folder)}</code></div>`
   }
   function message(t, agent) {
@@ -349,6 +358,8 @@ export function createChat({ api, toast, refresh }) {
   }
   function draw(result, reset = false) {
     const pinned = reset || feed.scrollHeight - feed.clientHeight - feed.scrollTop < 65
+    toolPermissions = result.toolPermissions ?? toolPermissions
+    settings.setPermissions(toolPermissions)
     if (result.providers) providers = result.providers
     threads = result.threads
     const wasRunning = live
@@ -487,6 +498,11 @@ export function createChat({ api, toast, refresh }) {
     try {
       const result = await send(action, body)
       if (token !== epoch) return
+      if (action === 'set-permissions') {
+        toolPermissions = result.toolPermissions
+        if (!thread && !live) feed.innerHTML = intro()
+        return
+      }
       success?.()
       draw(result)
     } catch (e) {
@@ -496,6 +512,7 @@ export function createChat({ api, toast, refresh }) {
       }
     } finally {
       if (token === epoch) {
+        if (action === 'set-permissions') settings.setPermissions(toolPermissions)
         submitting = false
         controls()
       }

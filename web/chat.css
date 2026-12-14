@@ -675,7 +675,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 14px;
-  max-height: 34vh;
+  max-height: min(400px, 46vh);
   overflow: auto;
 }
 .agent-model label {
@@ -690,6 +690,19 @@ body {
   width: 100%;
   padding: 7px;
   font-size: 13px;
+}
+.agent-access {
+  margin: 8px 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.agent-access label {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 8px;
+  margin-bottom: 0;
+}
+.agent-access select {
+  width: auto;
 }
 .agent-client {
   display: flex;

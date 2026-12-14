@@ -135,6 +135,7 @@ try {
   )
   await assert.rejects(post('worker', {}), /local MCP/)
   await post('delegation', { action: 'save', policy })
+  await post('chat/' + projectId, { action: 'set-permissions', toolPermissions: 'ask' })
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1450, height: 940 } })
   page.setDefaultTimeout(15500)
@@ -174,6 +175,7 @@ try {
   console.log(
     'PASS three CLI adapters, explicit model, fallback, limit, one-time permission, cancel one, scoped tools, durable reports'
   )
+  await post('chat/' + projectId, { action: 'set-permissions', toolPermissions: 'allow' })
   const config = mcpConfig(store.root)
   config.env = { ...config.env, STORYBENCH_PORT: new URL(url).port }
   const external = await connect(config)

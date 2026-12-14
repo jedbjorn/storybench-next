@@ -1,5 +1,16 @@
 import { esc, icon } from './ui.js'
 
+export const toolAccess = {
+  allow: {
+    label: 'Allow all',
+    detail: 'Agents can edit files, run commands and share data without another prompt.'
+  },
+  ask: {
+    label: 'Ask each time',
+    detail: 'You review each tool permission request the client sends to Storybench.'
+  }
+}
+
 export const settingsHTML = `
  <div class="agent-model" hidden>
    <div class="bar"><strong>Next message</strong>
@@ -8,6 +19,14 @@ export const settingsHTML = `
    <label>Model<select aria-label="Model"></select></label>
    <input aria-label="Custom model ID" maxlength="160" placeholder="Custom model ID" hidden>
    <label>Effort<select aria-label="Effort"></select></label>
+   <div class="agent-access">
+     <label>Tool permissions<select aria-label="Tool permissions" aria-describedby="tool-access-hint">
+       ${Object.entries(toolAccess)
+         .map(([value, option]) => `<option value="${value}">${option.label}</option>`)
+         .join('')}
+     </select></label>
+     <small id="tool-access-hint" role="status"></small>
+   </div>
    <div class="agent-client"><small></small>
      <button class="icon-btn" data-settings="refresh" title="Refresh client and models" aria-label="Refresh client and models">${icon('refresh-cw', 15)}</button>
      <button class="textlink" data-settings="update" hidden>Update CLI</button>
@@ -15,12 +34,13 @@ export const settingsHTML = `
    <small class="agent-hint"></small>
  </div>`
 
-export function clientSettings({ panel, send, select, pref, report }) {
+export function clientSettings({ panel, send, select, pref, report, savePermissions }) {
   const area = panel.querySelector('.agent-model')
   const $ = (q) => area.querySelector(q)
   const picker = $('select'),
     custom = $('input'),
     effort = $('[aria-label=Effort]'),
+    permissions = $('[aria-label="Tool permissions"]'),
     status = $('.agent-client small'),
     hint = $('.agent-hint')
   const update = $('[data-settings=update]'),
@@ -103,7 +123,7 @@ export function clientSettings({ panel, send, select, pref, report }) {
   }
   function lock(value) {
     locked = value
-    picker.disabled = custom.disabled = value
+    picker.disabled = custom.disabled = permissions.disabled = value
     effort.disabled = value || effort.options.length <= 1
     busy(checking)
     toggle.disabled = value || !select.value
@@ -210,11 +230,18 @@ export function clientSettings({ panel, send, select, pref, report }) {
     effortOptions('')
   }
   effort.onchange = summary
+  permissions.onchange = () => savePermissions(permissions.value)
   return {
     get,
     reset,
     lock,
     close,
+    setPermissions(value) {
+      if (permissions.value !== value) permissions.value = value
+      const hint = $('#tool-access-hint')
+      const text = toolAccess[value].detail + ' Applies to new turns across this library.'
+      if (hint.textContent !== text) hint.textContent = text
+    },
     save(settings) {
       localStorage.setItem(pref('model.' + select.value), settings.model)
       localStorage.setItem(pref('effort.' + select.value), settings.effort)
