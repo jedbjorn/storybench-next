@@ -24,10 +24,10 @@ export async function windowsUpdate(bytes) {
           createHash('sha256').update(bytes).digest('hex'),
           String(process.ppid)
         ],
-        { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
       )
       verifier.once('error', fail)
-      verifier.once('exit', () =>
+      verifier.once('close', () =>
         fail(Error('Could not verify the Windows installer and its publisher.'))
       )
       // The helper waits for the tray mutex to be released before starting Setup.
