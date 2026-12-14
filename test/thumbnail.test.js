@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { pluginDirectory, pluginName } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
-import { python } from './test-platform.js'
+import { python, windows } from './test-platform.js'
 
 const checkout = process.env.STORYBENCH_TEST_PLUGINS
 const tool =
@@ -20,7 +20,7 @@ test(
   {
     skip: !checkout
       ? 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout'
-      : !existsSync(tool) && 'The selected pipeline has no thumbnail_set.py',
+      : windows && !existsSync(tool) && 'The Windows pipeline provides local JPG proofs through thumbnail.py',
     timeout: 30000
   },
   async (t) => {
@@ -33,7 +33,7 @@ test(
       env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp },
       timeout: 15000
     }
-    const face = process.platform === 'darwin' ? 'Arial' : 'DejaVu Sans'
+    const face = windows || process.platform === 'darwin' ? 'Arial' : 'DejaVu Sans'
     const brand = {
       name: 'Example',
       colors: {},

@@ -1,9 +1,9 @@
 import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
-import { fixtureClient } from './test-platform.js'
+import { clientName, fixtureClient } from './test-platform.js'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, basename } from 'node:path'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
 const home = await mkdtemp(join(tmpdir(), 'storybench-delegation-'))
@@ -14,8 +14,8 @@ const { url, store, server } = await start(join(home, 'Library'), 0, {
   home,
   env: { PATH: home },
   listModels: async ({ executable }) => [
-    { id: basename(executable) + '-one', name: 'Studio model', efforts: ['low', 'high'], default: true },
-    { id: basename(executable) + '-two', name: 'Fast model', efforts: ['medium'] }
+    { id: clientName(executable) + '-one', name: 'Studio model', efforts: ['low', 'high'], default: true },
+    { id: clientName(executable) + '-two', name: 'Fast model', efforts: ['medium'] }
   ]
 })
 let browser, page
