@@ -5,7 +5,7 @@
 
 Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://designs-os.com/storybench/)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases)
+**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.9/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.9)
 
 ## First five minutes
 
@@ -22,7 +22,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/heads/main.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.0.0-alpha.9.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
