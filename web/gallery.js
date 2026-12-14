@@ -3,6 +3,7 @@ import { draftName, isDeck, reviewFiles } from './deck.js'
 import { mountReview } from './review.js'
 import { isImage, isPdf, isVideo } from './review-media.js'
 import { mountRelease, recordUse } from './delivery.js'
+import { canvaLinks } from './thumbnails.js'
 
 export function openNotes(project, mode) {
   const active = new Set(
@@ -22,10 +23,12 @@ export function releaseFiles(project, mode = project.mode) {
   // A package can retain replaced images for safekeeping. They remain accessible in Assets.
   const folder = (f) => f.path.slice(0, f.path.lastIndexOf('/'))
   const packages = new Set(
-    files.filter((f) => f.sourceId && f.mode === 'video' && f.path.split('/').length === 4).map(folder)
+    files
+      .filter((f) => (f.sourceId || f.packaged) && f.mode === 'video' && f.path.split('/').length === 4)
+      .map(folder)
   )
   return files
-    .filter((f) => f.sourceId || !packages.has(folder(f)))
+    .filter((f) => f.sourceId || f.packaged || !packages.has(folder(f)))
     .reverse()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
@@ -34,7 +37,9 @@ function card(file, ctx, count) {
   const { project, page, media, poster, picked } = ctx
   const draft = page === 'review'
   const image =
-    file.thumbnailId && project.files.find((f) => f.id === file.thumbnailId && !f.missing && isImage(f))
+    !draft &&
+    file.thumbnailId &&
+    project.files.find((f) => f.id === file.thumbnailId && !f.missing && isImage(f))
   const src = image
     ? media(image)
     : isImage(file)
@@ -62,7 +67,7 @@ function card(file, ctx, count) {
       ? 'Move to staged'
       : 'Mark consumed'
   return `<article class="ga-card card" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
-    <a class="ga-open" href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
+    <a class="ga-open" ${draft ? '' : 'target="_blank" rel="noopener"'} href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
       <div class="ga-cover">
         ${src ? `${icon(isVideo(file) ? 'film' : 'image', 28)}<img alt="" loading="lazy" src="${src}">` : isDeck(file) ? art('presentation') : icon('file', 32)}
         <span>${icon(isVideo(file) ? 'play' : isDeck(file) ? 'presentation' : 'file', 13)} ${esc(label)}</span>
@@ -72,6 +77,7 @@ function card(file, ctx, count) {
       <small>${date} · ${size(file.size)}</small>
       ${tags.length ? '<div class="ga-tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : ''}
     </a>
+    ${!draft ? canvaLinks(file, project) : ''}
     ${!draft ? `<input type="checkbox" name="pick" value="${id}" aria-label="Select ${esc(file.name)}" ${picked.has(file.id) ? 'checked' : ''}>` : ''}
     <div class="ga-foot">
       <button class="textlink" data-state-file="${id}">${icon(file.retired || file.consumed ? 'rotate-ccw' : draft ? 'archive' : 'check-check', 15)} ${status}</button>
@@ -144,10 +150,11 @@ function gallery(el, ctx, active, past) {
   for (const img of el.querySelectorAll('.ga-cover img')) img.onerror = () => img.remove()
   const search = el.querySelector('input[type=search]')
   const key = [project.id, project.mode, page, old].join('/')
-  for (const link of el.querySelectorAll('.ga-open'))
-    link.onclick = () => {
-      lastGallery = { key, query: search.value, top: window.scrollY, href: link.hash }
-    }
+  if (draft)
+    for (const link of el.querySelectorAll('.ga-open'))
+      link.onclick = () => {
+        lastGallery = { key, query: search.value, top: window.scrollY, href: link.hash }
+      }
   if (search)
     search.oninput = () => {
       let found = false
@@ -177,11 +184,10 @@ function gallery(el, ctx, active, past) {
 // The native dialog remains available for edits and confirmations on top.
 function viewer(el, ctx, file) {
   const { project, page } = ctx
-  const draft = page === 'review'
   const base = '#p/' + project.id + '/' + page
-  const returnTo = base + (file.retired ? '/retired' : file.consumed ? '/consumed' : '')
-  el.innerHTML = `<div class="ga-backdrop"><section class="ga-viewer" role="dialog" aria-label="${draft ? 'Review draft' : 'Release details'}">
-     <header class="ga-head"><button class="btn" data-back>${icon('arrow-left', 16)} ${draft ? 'Review' : 'Release'}</button>
+  const returnTo = base + (file.retired ? '/retired' : '')
+  el.innerHTML = `<div class="ga-backdrop"><section class="ga-viewer" role="dialog" aria-label="Review draft">
+     <header class="ga-head"><button class="btn" data-back>${icon('arrow-left', 16)} Review</button>
      <b>${esc(project.name)}</b>
      <button class="icon-btn" data-back aria-label="Close ${page}" title="Close (Esc)">${icon('x', 20)}</button>
      </header>
@@ -200,14 +206,12 @@ function viewer(el, ctx, file) {
     if (e.target === backdrop) close()
   }
   const content = el.querySelector('.ga-content')
-  const dispose = draft
-    ? mountReview(content, {
-        ...ctx,
-        select: (id) => {
-          location.hash = base + '/' + id
-        }
-      })
-    : mountRelease(content, ctx, file)
+  const dispose = mountReview(content, {
+    ...ctx,
+    select: (id) => {
+      location.hash = base + '/' + id
+    }
+  })
   const keys = (e) => {
     if (
       e.key === 'Escape' &&
@@ -235,7 +239,7 @@ export function mountGallery(el, ctx) {
   const past = draft ? reviewFiles(project, project.mode, true) : releases.filter((f) => f.consumed)
   const current = [...active, ...past].find((f) => f.id === fileId)
   let dispose
-  if (current) dispose = viewer(el, ctx, current)
+  if (current) dispose = draft ? viewer(el, ctx, current) : mountRelease(el, ctx, current)
   else gallery(el, ctx, active, past)
   for (const button of el.querySelectorAll('[data-state-file]'))
     button.onclick = async () => {

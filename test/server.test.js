@@ -335,17 +335,21 @@ test('Draft and package actions check revisions and ZIP contains only the releas
     revision,
     patch: {
       format: 'long',
-      title: 'Launch',
-      description: 'My demo',
-      thumbnailIds: [cover.id],
-      thumbnailId: cover.id
+      title: 'Launch'
     }
   }
   assert.equal((await post('deliverable/' + id, save)).status, 409)
   save.revision++
   assert.equal((await post('deliverable/' + id, save)).status, 200)
   assert.equal((await post('release/' + id, save)).status, 409)
-  const file = await (await post('release/' + id, { fileId: draft.id })).json()
+  const staged = await (await post('release/' + id, { fileId: draft.id })).json()
+  const file = await (
+    await post('deliverable/' + id, {
+      fileId: staged.id,
+      revision: (await store.get(id)).revision,
+      patch: { description: 'My demo', thumbnailIds: [cover.id], thumbnailId: cover.id }
+    })
+  ).json()
   const query = new URLSearchParams(
     [file.id, file.thumbnailId, file.descriptionId, file.titlesId].map((key) => ['id', key])
   )

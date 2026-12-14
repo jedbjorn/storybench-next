@@ -146,7 +146,11 @@ export function createChat({ api, toast, refresh }) {
       r = s.review
     const info = [s.mode === 'slides' ? 'Slides' : 'Video', names[page]]
     if (beat) info.push(beat.title)
-    if (s.files) info.push(s.files.length + ' selected')
+    if (s.files) {
+      const file =
+        page === 'release' && s.files.length === 1 && project.files.find((f) => f.id === s.files[0])
+      info.push(file ? draftName(file) : s.files.length + ' selected')
+    }
     if (r) {
       info[1] = draftName(project.files.find((x) => x.id === r.fileId))
       if (r.slide) info.push('Slide ' + r.slide)
@@ -280,11 +284,13 @@ export function createChat({ api, toast, refresh }) {
     const prompt =
       page === 'review'
         ? 'Review this moment'
-        : page === 'assets'
-          ? 'Work with these files'
-          : page === 'direction'
-            ? 'Refine the style'
-            : 'Shape the story'
+        : page === 'release'
+          ? 'Prepare your release'
+          : page === 'assets'
+            ? 'Work with these files'
+            : page === 'direction'
+              ? 'Refine the style'
+              : 'Shape the story'
     return `<div class="agent-intro"><span>${icon('messages-square', 25)}</span>
       <h2>${ready ? esc(prompt) : 'Bring your agent'}</h2>
       <p>${ready ? 'Your message includes the current view of <strong>' + esc(project.name) + '</strong>. The agent can request a marked still when you’re reviewing a draft.' : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
@@ -430,6 +436,7 @@ export function createChat({ api, toast, refresh }) {
       if (data.live && id !== undefined && id !== data.live.chat) return read(data.live.chat)
       showError()
       draw(data, reset)
+      return true
     } catch (e) {
       if (token !== epoch) return
       showError(e.message)
@@ -441,7 +448,7 @@ export function createChat({ api, toast, refresh }) {
     document.body.classList.add('with-agent')
     panel.hidden = false
     context()
-    if (!submitting) read(thread?.id ?? (field.value ? null : undefined))
+    if (!submitting) return read(thread?.id ?? (field.value ? null : undefined))
   }
   function hide() {
     expanded = false
@@ -526,11 +533,13 @@ export function createChat({ api, toast, refresh }) {
   async function submit(e) {
     e.preventDefault()
     if (!field.value.trim() || submitting || field.disabled || submitButton.disabled) return
-    const text = field.value
+    await sendMessage(field.value, snapshot())
+  }
+  async function sendMessage(text, surface) {
     const selection = settings.get()
     const provider = select.value
-    const stack = stacking()
-    const body = { id: thread?.id, text, surface: snapshot() }
+    const stack = stacking() || (surface.publishing && queued.length)
+    const body = { id: thread?.id, text, surface }
     if (!stack)
       Object.assign(body, { provider, ...selection, last: feed.lastElementChild?.dataset.turn })
     await mutate(stack ? 'queue' : 'send', body, () => {
@@ -539,8 +548,10 @@ export function createChat({ api, toast, refresh }) {
         settings.save(selection)
         settings.close()
       }
-      drafts.delete(draftKey())
-      if (field.value === text) field.value = ''
+      if (!surface.publishing) {
+        drafts.delete(draftKey())
+        if (field.value === text) field.value = ''
+      }
     })
   }
   $('.agent-composer').onsubmit = submit
@@ -662,6 +673,21 @@ export function createChat({ api, toast, refresh }) {
   return {
     bind,
     context,
+    async publish(files) {
+      const current = project.id
+      if (submitting) return toast('Wait for your last message to send, then launch the agent again.')
+      if (!expanded && !(await open())) return
+      if (current !== project?.id || page !== 'release') return
+      if (field.disabled || thread?.provider === 'external')
+        return showError(
+          'Connect a local agent or start a new chat, then launch again. Your release is saved.'
+        )
+      const text =
+        'Fill in the missing titles, description and Canva thumbnails for ' +
+        (files.length === 1 ? 'this release.' : 'these releases.') +
+        ' Ask before uploading files.'
+      await sendMessage(text, { mode: 'video', page: 'release', files, publishing: true })
+    },
     activity(ids, projects, questions = []) {
       const match = projects.find(
         (p) =>

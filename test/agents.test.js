@@ -733,10 +733,9 @@ test('agents only receive actionable review feedback and can retire a verified p
   await draft(main, {
     title: 'Full tour',
     format: 'long',
-    tags: ['Launch'],
-    titles: ['One', 'Two', 'Three'],
-    description: 'Full description'
+    tags: ['Launch']
   })
+  await assert.rejects(draft(main, { titles: ['Publishing title'], description: 'Publishing copy' }))
   await draft(clip, { format: 'short' })
   const { notes, revision } = await store.update(projectId, {
     notes: [
@@ -764,7 +763,94 @@ test('agents only receive actionable review feedback and can retire a verified p
   )
   await draft(main, { retired: false })
   assert.equal((await get('feedback')).items[0].text, 'New opening')
-  assert.equal((await get('files', { fileId: main })).items[0].description, 'Full description')
+  assert.equal((await get('files', { fileId: main })).items[0].title, 'Full tour')
   const release = await store.release(projectId, main)
   await assert.rejects(draft(release.id, { title: 'Unauthorized' }))
+})
+
+test('agents can prepare publishing materials only on a fresh staged video release', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const store = new Store(root)
+  const { id: projectId, folder } = await store.create({ name: 'Release notes', template: 'blank' })
+  async function register(path, text = 'sample') {
+    writeFileSync(join(root, folder, path), text)
+    return (await call('register_artifact', { projectId, path })).fileId
+  }
+  const draft = await register('Drafts/Video/Review.mp4')
+  const slides = await register('Drafts/Slides/Slides.pdf')
+  const image = await register('Assets/Choose-me.jpg')
+  const alternative = await register('Assets/Another-option.jpg')
+  const caption = await register('Assets/Captions.vtt', 'WEBVTT\n')
+  const discover = (fileId) =>
+    call('project_context', {
+      projectId,
+      scope: 'files',
+      kind: 'release',
+      mode: 'video',
+      fileId
+    })
+  const revise = async (fileId, patch, revision) =>
+    call('update_release', {
+      projectId,
+      fileId,
+      revision: revision ?? (await discover()).revision,
+      patch
+    })
+  assert.equal((await discover()).total, 0)
+  await assert.rejects(
+    revise(draft, { description: 'Draft cannot be published' }),
+    /staged video release/
+  )
+  const slideRelease = await store.release(projectId, slides)
+  await assert.rejects(revise(slideRelease.id, { titles: ['Video only'] }), /staged video release/)
+  const release = await store.release(projectId, draft, {
+    title: 'Creator choice',
+    thumbnailIds: [image],
+    thumbnailId: image
+  })
+  const {
+    revision,
+    items: [staged]
+  } = await discover(release.id)
+  assert.equal(staged.releaseState, 'staged')
+  assert.equal(staged.title, 'Creator choice')
+  await assert.rejects(revise(release.id, { title: 'Replace creator choice' }))
+  await assert.rejects(revise(release.id, { consumed: true }))
+  await assert.rejects(revise(release.id, { url: 'https://example.com/published' }))
+  await assert.rejects(
+    revise(release.id, { canvaUrl: 'https://canva.link.evil.example/design' }),
+    /Canva design/
+  )
+  await assert.rejects(revise(release.id, { thumbnailIds: [alternative] }), /selected thumbnail/)
+  const materials = {
+    titles: ['One', 'Two', 'Three'],
+    description: 'Finished description',
+    thumbnailIds: [staged.thumbnailId, alternative],
+    canvaUrl: 'https://canva.link/launch-options',
+    captionId: caption
+  }
+  await revise(release.id, materials, revision)
+  const {
+    items: [prepared]
+  } = await discover(release.id)
+  assert.equal(prepared.title, 'Creator choice')
+  assert.equal(prepared.thumbnailId, staged.thumbnailId)
+  assert.equal(prepared.thumbnailIds.length, 2)
+  assert.deepEqual(prepared.titles, materials.titles)
+  assert.equal(prepared.description, materials.description)
+  assert.equal(prepared.canvaUrl, materials.canvaUrl)
+  assert.ok(prepared.captionId)
+  const packageDir = join(root, folder, dirname(prepared.path))
+  assert.equal(readFileSync(join(packageDir, 'titles.txt'), 'utf8'), 'Creator choice\nOne\nTwo\nThree')
+  assert.equal(readFileSync(join(packageDir, 'description.txt'), 'utf8'), materials.description)
+
+  await assert.rejects(
+    revise(release.id, { description: 'Stale description' }, revision),
+    /Production changed/
+  )
+  await store.deliverable(projectId, release.id, { consumed: true })
+  assert.equal((await discover(release.id)).items[0].releaseState, 'consumed')
+  await assert.rejects(revise(release.id, { description: 'Reopen the release' }), /staged video release/)
 })

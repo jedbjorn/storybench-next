@@ -160,7 +160,7 @@ test('Legacy draft retention starts at supersession and skips raw material, curr
   await store.configure({ policy: { automatic: true } })
   assert.equal((await store.cleanup(true, 'automatic')).bytes, 10)
   assert.equal((await store.cleanup(true)).bytes, 0)
-  assert.equal((await store.get(id)).files.length, 6)
+  assert.equal((await store.get(id)).files.length, 8) // includes the two release text files
 })
 
 test('Pins, beats, unresolved feedback, hardlinks and edited files protect work', async (t) => {

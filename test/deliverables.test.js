@@ -78,10 +78,11 @@ test('Independent release packages retain chosen copy, images, caption, edits an
     thumbnailId: a.id,
     captionId: c.id
   }
-  await store.deliverable(id, draft.id, metadata, 'agent')
+  await assert.rejects(store.deliverable(id, draft.id, metadata, 'agent'), /Release/)
+  await store.deliverable(id, draft.id, { title: 'Chosen', format: 'long', tags: ['Launch'] }, 'agent')
   await assert.rejects(store.release(id, draft.id, {}, 'agent'), /creator/)
-  const first = await store.release(id, draft.id)
-  const second = await store.release(id, draft.id)
+  const first = await store.release(id, draft.id, metadata)
+  const second = await store.release(id, draft.id, metadata)
   assert.equal(first.path, 'Release/Video/Chosen/video.mp4')
   assert.equal(second.path, 'Release/Video/Chosen (2)/video.mp4')
   assert.equal(first.sourceId, draft.id)
@@ -151,7 +152,7 @@ test('Invalid edits stay out of manifests and packages', async (t) => {
   ])
     await assert.rejects(store.deliverable(id, release.id, patch), { status: 400 })
   await assert.rejects(store.release(id, draft.id, { thumbnailIds: [source.id] }), { status: 400 })
-  assert.deepEqual(fs.readdirSync(path.join(folder, 'Release/Video')), ['old.mp4'])
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'Release/Video')), ['old'])
   assert.deepEqual(await store.get(id), before)
   const pdf = await store.release(id, slides.id, { format: 'presentation' })
   assert.equal(pdf.path, 'Release/Slides/deck.pdf')
@@ -179,4 +180,45 @@ test('Interrupted releases never expose a partial package or overwrite existing 
   await assert.rejects(store.release(id, draft.id, patch), /Out of space/)
   assert.deepEqual(fs.readdirSync(target), [])
   assert.equal((await store.get(id)).files.length, 2)
+})
+
+test('Legacy draft publishing data survives and the release keeps its Canva design independently', async (t) => {
+  const { store, id, folder, add, read } = await workspace(t)
+  const draft = await add('old.mp4')
+  const cover = await add('design.png', 'asset')
+  const editUrl = 'https://www.canva.com/design/ABC/DEF/edit'
+  await store.update(id, {
+    options: [{ fileId: cover.id, title: 'Original', source: 'canva', editUrl }]
+  })
+  const manifest = path.join(folder, '.storybench.json')
+  const data = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+  Object.assign(
+    data.files.find((f) => f.id === draft.id),
+    {
+      description: 'Original copy',
+      titles: ['Original'],
+      thumbnailIds: [cover.id],
+      thumbnailId: cover.id
+    }
+  )
+  fs.writeFileSync(manifest, JSON.stringify(data))
+  const staged = await store.release(id, draft.id)
+  assert.equal(staged.canvaUrl, editUrl)
+  assert.equal(await read(staged.descriptionId), 'Original copy')
+  assert.equal(await read(staged.thumbnailId), 'design.png')
+  await store.update(id, { options: [] })
+  assert.equal((await store.get(id)).files.find((f) => f.id === staged.id).canvaUrl, editUrl)
+  for (const canvaUrl of [
+    'https://canva.link.evil.test/abc',
+    'javascript:alert(1)',
+    'https://user@www.canva.com/design/ABC/edit',
+    'https://www.canva.com/design/ABC/view'
+  ])
+    await assert.rejects(store.deliverable(id, staged.id, { canvaUrl }), { status: 400 })
+  const edited = await store.deliverable(id, staged.id, {
+    canvaUrl: 'https://canva.link/Abc_123?token=private#page'
+  })
+  assert.equal(edited.canvaUrl, 'https://canva.link/Abc_123')
+  assert.equal((await store.deliverable(id, staged.id, { canvaUrl: '' })).canvaUrl, '')
+  assert.ok(!fs.readFileSync(manifest, 'utf8').includes('token=private'))
 })

@@ -53,10 +53,16 @@ read-only and stop appearing in agent prompts. Restore makes it active again.
 Only an explicit replacement links versions. Independent Shorts can be active
 alongside the full video.
 
-Copy to Release gives each video a new folder under `Release/Video`. It includes
+Copying a video from Review or uploading one directly in Release creates a new
+folder under `Release/Video`. It includes
 the video, `titles.txt` with the selected title first, `description.txt`, and
 copies of attached thumbnail images and captions. The production manifest tracks
-the selected thumbnail, status, date and optional URL. Edit copy in Storybench.
+the selected thumbnail, Canva design link, status, date and optional publication URL.
+Images added with **Browse files** go into Assets first. Saving a thumbnail
+copies the image into the video folder. Replacing it keeps the previous file
+on disk and leaves it out of the next ZIP. Releases keep their own copies even
+when several releases use the same asset. Drafts created in 2.1.0 can still
+carry existing publishing details into Release. Edit copy in Storybench.
 If you edit a text file outside Storybench, move that copy aside before updating
 the corresponding text in the app. Consumed releases stay on disk.
 

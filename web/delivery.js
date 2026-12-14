@@ -1,77 +1,31 @@
 import { esc, icon, size } from './ui.js'
 import { draftName, reviewFiles } from './deck.js'
 import { isImage, isPdf, isVideo, mountSlides } from './review-media.js'
+import { canvaLinks, designUrls, videoImages, manageThumbnails } from './thumbnails.js'
 
 export const packageIds = (f) =>
   [f.id, f.titlesId, f.descriptionId, ...(f.thumbnailIds || []), f.captionId].filter(Boolean)
-const videoPackage = (f) => f.mode === 'video' && /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name)
+export const videoPackage = (f) => f.mode === 'video' && /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name)
 const option = (f, id) =>
   `<option value="${esc(f.id)}" ${id === f.id ? 'selected' : ''}>${esc(draftName(f))}</option>`
 
-function publishingFields(file, attachments, media) {
-  const images = attachments.filter(isImage)
-  const captions = attachments.filter((f) => /\.(srt|vtt)$/i.test(f.name))
-  return `<div class="ga-publishing">
-    <h3>Title options</h3>
-    ${[0, 1, 2]
-      .map(
-        (
-          i
-        ) => `<div class="ga-option"><input name="titles" aria-label="Title ${i + 1}" maxlength="300" placeholder="Title ${i + 1}" value="${esc(file.titles?.[i])}">
-    <button type="button" class="icon-btn" title="Use title ${i + 1}" aria-label="Use title ${i + 1}" data-use>${icon('arrow-up-left', 16)}</button></div>`
-      )
-      .join('')}
-    <label>Description<textarea name="description" rows="4" maxlength="16000" placeholder="Add a description…">${esc(file.description)}</textarea></label>
-    <h3>Thumbnails <small>Choose up to three</small></h3>
-    ${
-      images.length
-        ? `<div class="ga-images">${images.map((f) => `<label title="${esc(f.name)}"><img alt="" loading="lazy" src="${media(f)}"><input type="checkbox" name="thumbnailIds" aria-label="${esc(f.name)}" value="${esc(f.id)}" ${file.thumbnailIds?.includes(f.id) ? 'checked' : ''}></label>`).join('')}</div>
-    <label>Selected thumbnail<select name="thumbnailId"></select></label>`
-        : '<p>Add images in Assets to choose thumbnails.</p>'
-    }
-    ${captions.length ? `<label>Captions<select name="captionId"><option value="">None</option>${captions.map((f) => option(f, file.captionId)).join('')}</select></label>` : ''}
-  </div>`
-}
-
-function bindChoices(form, attachments, file) {
-  for (const button of form.querySelectorAll('[data-use]'))
-    button.onclick = () => {
-      const input = button.previousElementSibling
-      if (input.value.trim()) form.elements.title.value = input.value
-      else input.focus()
-    }
-  const selected = form.elements.thumbnailId
-  if (!selected) return
-  const boxes = [...form.querySelectorAll('[name=thumbnailIds]')]
-  function refresh(id) {
-    const checked = boxes.filter((b) => b.checked).map((b) => b.value)
-    for (const b of boxes) b.disabled = !b.checked && checked.length >= 3
-    selected.innerHTML =
-      '<option value="">Auto preview</option>' +
-      attachments
-        .filter((f) => checked.includes(f.id))
-        .map((f) => option(f, id))
-        .join('')
-    selected.disabled = !checked.length
-  }
-  for (const b of boxes) b.onchange = () => refresh(selected.value || b.value)
-  refresh(file.thumbnailId)
-}
-
 export function editDetails(file, ctx, copy) {
-  const { project, post, promptForm, render, toast, media } = ctx
-  const video = videoPackage(file)
-  const ids = packageIds(file).slice(1)
-  const attachments = project.files
-    .filter(
-      (f) => !f.missing && ((f.kind === 'asset' && f.path.startsWith('Assets/')) || ids.includes(f.id))
-    )
-    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+  const { project, post, promptForm, render, toast } = ctx
+  const publishing = file.kind === 'release' && videoPackage(file)
+  const captions = publishing
+    ? project.files.filter(
+        (f) =>
+          !f.missing &&
+          /\.(srt|vtt)$/i.test(f.name) &&
+          ((f.kind === 'asset' && f.path.startsWith('Assets/')) || f.id === file.captionId)
+      )
+    : []
+  const currentUrl = publishing ? designUrls(file, project)[0] || '' : ''
   const prior =
     file.kind === 'draft' && !copy && !file.previousId && !file.retired
       ? reviewFiles(project, file.mode).filter((f) => f.id !== file.id && f.createdAt <= file.createdAt)
       : []
-  const fields = `<div class="${video ? 'ga-editor' : ''}"><div>
+  const fields = `<div>
     <p>${esc(file.name)} · ${size(file.size)}</p>
     <label>Title<input name="title" maxlength="300" value="${esc(file.title)}" placeholder="${esc(file.name)}"></label>
     ${
@@ -91,7 +45,9 @@ export function editDetails(file, ctx, copy) {
         : ''
     }
     ${copy ? '<p>Keep a separate copy for delivery. The original draft and its feedback stay in Review.</p>' : ''}
-  </div>${video ? publishingFields(file, attachments, media) : ''}</div>`
+    ${publishing ? `<label>Canva edit link<input type="url" name="canvaUrl" maxlength="2048" placeholder="https://www.canva.com/design/…/edit" value="${esc(currentUrl)}"></label>` : ''}
+    ${captions.length ? `<label>Captions<select name="captionId"><option value="">None</option>${captions.map((f) => option(f, file.captionId)).join('')}</select></label>` : ''}
+  </div>`
   promptForm(
     copy ? 'Copy draft to Release?' : 'Edit details',
     fields,
@@ -105,19 +61,12 @@ export function editDetails(file, ctx, copy) {
           .map((t) => t.trim())
           .filter(Boolean)
       }
+      if (publishing && patch.title === (file.title || '')) delete patch.title
       if (v.get('format')) patch.format = v.get('format')
       if (v.get('previousId')) patch.previousId = v.get('previousId')
-      if (video)
-        Object.assign(patch, {
-          titles: v
-            .getAll('titles')
-            .map((t) => t.trim())
-            .filter(Boolean),
-          description: v.get('description'),
-          thumbnailIds: v.getAll('thumbnailIds'),
-          thumbnailId: v.get('thumbnailId') || null,
-          captionId: v.get('captionId') || null
-        })
+      if (publishing && v.get('canvaUrl').trim() !== currentUrl)
+        patch.canvaUrl = v.get('canvaUrl').trim()
+      if (captions.length) patch.captionId = v.get('captionId') || null
       await post(copy ? 'release' : 'deliverable', {
         fileId: file.id,
         patch,
@@ -125,10 +74,8 @@ export function editDetails(file, ctx, copy) {
       })
       await render()
       toast(copy ? 'Added to Release' : 'Changes saved')
-    },
-    video
+    }
   )
-  if (video) bindChoices(document.querySelector('#action'), attachments, file)
 }
 
 export function recordUse(file, ctx) {
@@ -185,70 +132,213 @@ function preview(el, file, ctx) {
   } else el.textContent = 'Open the file from its folder to view it.'
 }
 
+const copy = (key, label) =>
+  `<button type="button" class="icon-btn" aria-label="Copy ${label}" title="Copy ${label}" data-copy="${key}">${icon('copy', 16)}</button>`
+
+function publishingCopy(file) {
+  const title = draftName(file)
+  return `<form class="panel ga-copy">
+    <div class="ga-row"><h3>Title options</h3><small>Choose a title for this release</small></div>
+    ${[0, 1, 2]
+      .map((i) => {
+        const text = file.titles?.[i] || ''
+        const selected = text === title
+        return `<div class="ga-option">
+        <button type="button" class="icon-btn" ${selected ? '' : 'data-title="' + i + '"'} aria-pressed="${selected}" aria-label="Use title ${i + 1}" title="Use this title">${icon(selected ? 'circle-check' : 'circle', 18)}</button>
+        <input name="titles" aria-label="Title ${i + 1}" maxlength="300" placeholder="Title ${i + 1}" value="${esc(text)}">
+        ${copy(i, 'title option ' + (i + 1))}
+      </div>`
+      })
+      .join('')}
+    <div class="ga-row"><h3>Description</h3>${copy('description', 'description')}</div>
+    <textarea aria-label="Description" name="description" rows="6" maxlength="16000" placeholder="Add a description…">${esc(file.description)}</textarea>
+    <div class="ga-row ga-save" hidden>
+      <small>Unsaved changes</small>
+      <button type="reset" class="btn">Discard</button>
+      <button class="btn primary">Save changes</button>
+    </div>
+  </form>`
+}
+
+function thumbnailSection(file, project, media) {
+  const images = videoImages(file, project)
+  return `<section class="panel ga-thumbs">
+    <div class="ga-row">
+      <h3>Thumbnails <small>${images.length} of 3</small></h3>
+      ${canvaLinks(file, project)}
+      <button class="btn" data-manage-thumbs>${icon('images', 16)} Manage thumbnails</button>
+    </div>
+    ${
+      images.length
+        ? `<div class="ga-images">${images
+            .map(
+              (f) => `<div>
+      <button data-thumb="${esc(f.id)}" aria-pressed="${file.thumbnailId === f.id}" title="Use ${esc(f.name)}"><img alt="${esc(f.name)}" src="${media(f)}"></button>
+      <div class="ga-row"><small title="${esc(f.name)}">${esc(f.name)}</small><a class="icon-btn" download href="${media(f)}?download" aria-label="Download ${esc(f.name)}">${icon('download', 16)}</a></div>
+    </div>`
+            )
+            .join('')}</div>`
+        : '<p>Choose up to three images from Assets or your computer.</p>'
+    }
+  </section>`
+}
+
+function bindCopy(el, file, ctx, change) {
+  const form = el.querySelector('.ga-copy')
+  const titles = [...form.querySelectorAll('[name=titles]')]
+  const description = form.elements.description
+  const chosen = titles.find((input) => input.value === draftName(file))
+  const save = form.querySelector('.ga-save')
+  // Only block actions that would replace the form. Chat, playback and copying
+  // remain available while the creator edits an option or description.
+  const mutations = el.querySelectorAll(
+    '[data-thumb],[data-manage-thumbs],[data-launch-publishing],[data-state-file],[data-do=edit-file],[data-do=pin],[data-usage]'
+  )
+  function sync() {
+    const dirty = [...titles, description].some((input) => input.value !== input.defaultValue)
+    form.toggleAttribute('data-dirty', dirty)
+    save.hidden = !dirty
+    for (const button of mutations) button.disabled = dirty
+    for (const button of form.querySelectorAll('[data-title]'))
+      button.disabled = dirty || !titles[button.dataset.title].value.trim()
+  }
+  form.oninput = sync
+  form.onreset = () => setTimeout(sync, 0)
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    if (save.hidden || form.ariaBusy === 'true') return
+    const patch = {}
+    if (titles.some((input) => input.value !== input.defaultValue))
+      patch.titles = titles.map((input) => input.value.trim()).filter(Boolean)
+    if (description.value !== description.defaultValue) patch.description = description.value
+    if (chosen && chosen.value !== chosen.defaultValue) patch.title = chosen.value.trim()
+    form.ariaBusy = 'true'
+    try {
+      await change(patch)
+    } catch (error) {
+      ctx.toast(error.message)
+    } finally {
+      form.ariaBusy = 'false'
+    }
+  }
+  for (const b of form.querySelectorAll('[data-title]'))
+    b.onclick = () => change({ title: titles[b.dataset.title].value.trim() })
+  for (const b of el.querySelectorAll('[data-thumb]'))
+    b.onclick = () => change({ thumbnailId: b.dataset.thumb })
+  el.querySelector('[data-manage-thumbs]').onclick = () => manageThumbnails(file, ctx)
+  if (!file.consumed)
+    el.querySelector('[data-launch-publishing]').onclick = () => ctx.launchPublishing(file)
+  sync()
+  const beforeUnload = (e) => {
+    if (form.hasAttribute('data-dirty')) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+  }
+  window.addEventListener('beforeunload', beforeUnload)
+  el.querySelector('[data-back]').onclick = (e) => {
+    if (form.hasAttribute('data-dirty') && !confirm('Discard unsaved release changes?'))
+      e.preventDefault()
+  }
+  return () => window.removeEventListener('beforeunload', beforeUnload)
+}
+
 export function mountRelease(el, ctx, file) {
-  const { project, media, post, toast, render } = ctx
+  const { project, media, toast, render } = ctx
   const id = esc(file.id)
   const title = draftName(file)
-  const choices = [title, ...(file.titles || []).filter((t) => t !== title)]
-  const images = (file.thumbnailIds || [])
-    .map((id) => project.files.find((f) => f.id === id))
-    .filter(Boolean)
+  const publishing = videoPackage(file)
   const zip = new URLSearchParams(packageIds(file).map((id) => ['id', id]))
   const action = (op, label, symbol) =>
     `<button class="icon-btn" title="${label}" aria-label="${label}" data-do="${op}" data-id="${id}">${icon(symbol, 16)}</button>`
-  const copy = (key, label) =>
-    `<button class="icon-btn" aria-label="Copy ${label}" title="Copy ${label}" data-copy="${key}">${icon('copy', 16)}</button>`
-  el.innerHTML = `<div class="rv-toolbar">
-      <h2>${esc(title)}</h2>
-      <button class="btn" data-do="edit-file" data-id="${id}">${icon('pencil', 15)} Edit details</button>
-      <button class="btn primary" data-state-file="${id}">${icon(file.consumed ? 'rotate-ccw' : 'check-check', 16)} ${file.consumed ? 'Move to staged' : 'Mark consumed'}</button>
-    </div>
-    <div class="ga-release">
-      <div>
-        <div class="ga-preview"></div>
-        <div class="ga-file">
-          <small title="${esc(file.path)}">${esc(file.name)} · ${size(file.size)}</small>
-          ${action('pin', file.pinned ? 'Unpin' : 'Pin to keep', file.pinned ? 'pin-off' : 'pin')}
-          ${action('folder', 'Show folder', 'folder-open')}${action('path', 'Copy file path', 'link')}
-          ${/\.(txt|md|vtt|srt)$/i.test(file.name) ? action('copytext', 'Copy text', 'copy') : ''}
-          <a class="btn" download href="${media(file)}?download">${icon('download', 16)} Download</a>
-          <a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>
-        </div>
-      </div>
-      <aside class="panel ga-copy">
+  el.innerHTML = `<div class="ga-workspace">
+    <header class="ga-head">
+      <a class="btn" data-back href="#p/${project.id}/release${file.consumed ? '/consumed' : ''}">${icon('arrow-left', 16)} Back to Release</a>
+      <b>${esc(project.name)}</b>
+    </header>
+    <div class="ga-body">
+      <div class="rv-toolbar">
+        <h2 title="${esc(title)}">${esc(title)}</h2>
+        ${copy('title', 'title')}
         ${
           file.consumed
-            ? `<section><button class="textlink" data-usage>Consumed ${esc(file.consumedAt?.slice(0, 10))} ${icon('pencil', 14)}</button>
-          ${file.url ? `<a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">${esc(file.url)} ${icon('external-link', 13)}</a>` : ''}</section>`
-            : ''
+            ? `<button class="textlink" data-usage>Consumed ${esc(file.consumedAt?.slice(0, 10))} ${icon('pencil', 14)}</button>
+          ${file.url ? `<a class="textlink" href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Published link ${icon('external-link', 13)}</a>` : ''}`
+            : '<span class="ga-staged">Staged</span>'
         }
-        <section><h4>Titles</h4>${choices.map((t, i) => `<div class="ga-option"><span>${esc(t)}</span>${i ? `<button class="icon-btn" data-title="${i}" title="Use this title" aria-label="Use this title">${icon('check', 16)}</button>` : ''}${copy(i, i ? 'title option ' + i : 'title')}</div>`).join('')}</section>
+        <button class="btn" data-do="edit-file" data-id="${id}">${icon('pencil', 15)} Edit details</button>
+        <button class="btn primary" data-state-file="${id}">${icon(file.consumed ? 'rotate-ccw' : 'check-check', 16)} ${file.consumed ? 'Move to staged' : 'Mark consumed'}</button>
+      </div>
+      <div class="ga-release">
+        <div>
+          <div class="ga-preview"></div>
+          <div class="ga-file">
+            <small title="${esc(file.path)}">${esc(file.name)} · ${size(file.size)}</small>
+            ${action('pin', file.pinned ? 'Unpin' : 'Pin to keep', file.pinned ? 'pin-off' : 'pin')}
+            ${action('folder', 'Show folder', 'folder-open')}${action('path', 'Copy file path', 'link')}
+            ${/\.(txt|md|vtt|srt)$/i.test(file.name) ? action('copytext', 'Copy text', 'copy') : ''}
+            <a class="btn" download href="${media(file)}?download">${icon('download', 16)} Download</a>
+            <a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>
+          </div>
+        </div>
         ${
-          videoPackage(file)
-            ? `<section><div class="ga-option"><h4>Description</h4>${file.description ? copy('description', 'description') : ''}</div>
-          <p>${esc(file.description || 'Add a description in Edit details.')}</p></section>
-        <section><h4>Thumbnails</h4>
-        ${images.length ? `<div class="ga-images">${images.map((f) => `<div><button data-thumb="${esc(f.id)}" aria-pressed="${f.id === file.thumbnailId}" title="${esc(f.name)}"><img alt="${esc(f.name)}" src="${media(f)}"></button><a download href="${media(f)}?download" aria-label="Download ${esc(f.name)}">${icon('download', 15)}</a></div>`).join('')}</div>` : '<p>Choose up to three images in Edit details.</p>'}
-        </section>`
+          publishing
+            ? `<div>
+          ${publishingCopy(file)}
+          ${
+            !file.consumed
+              ? `<div class="ga-assist">
+            <small>Suggest titles, a description and Canva thumbnails.</small>
+            <button class="btn" data-launch-publishing>${icon('sparkles', 15)} Ask agent for details</button>
+          </div>`
+              : ''
+          }
+        </div>`
             : ''
         }
-      </aside>
-    </div>`
+      </div>
+      ${publishing ? thumbnailSection(file, project, media) : ''}
+    </div>
+  </div>`
+  const head = el.querySelector('.ga-head')
+  head.append(document.querySelector('.agent-toggle'))
+  head.after(document.querySelector('#alert'))
   async function change(patch) {
-    await post('deliverable', { fileId: file.id, patch, revision: project.revision })
+    const save = (revision) => ctx.api('deliverable/' + project.id, { fileId: file.id, patch, revision })
+    try {
+      await save(project.revision)
+    } catch (error) {
+      // Chat may have filled in another field while this form was open.
+      // Retry only independent edits against the freshly checked revision.
+      if (error.status !== 409 || !el.querySelector('[data-dirty]')) throw error
+      const fresh = (await ctx.api('state')).projects.find((p) => p.id === project.id)
+      const current = fresh?.files.find((f) => f.id === file.id)
+      if (!current || fresh.revision === project.revision) throw error
+      const fields = ['path', 'changedAt', 'consumed', ...Object.keys(patch)]
+      if (fields.some((key) => JSON.stringify(file[key]) !== JSON.stringify(current[key])))
+        throw Error('This release changed while you were editing. Copy your edits before refreshing.')
+      await save(fresh.revision)
+    }
     await render()
   }
+  const dispose = publishing && bindCopy(el, file, ctx, change)
   for (const b of el.querySelectorAll('[data-copy]'))
     b.onclick = async () => {
-      await navigator.clipboard.writeText(
-        b.dataset.copy === 'description' ? file.description : choices[b.dataset.copy]
-      )
+      const key = b.dataset.copy
+      const text =
+        key === 'title'
+          ? title
+          : key === 'description'
+            ? el.querySelector('[name=description]').value
+            : el.querySelectorAll('[name=titles]')[key].value
+      if (!text.trim()) return toast('Add text to copy first.')
+      await navigator.clipboard.writeText(text)
       toast('Copied')
     }
-  for (const b of el.querySelectorAll('[data-title]'))
-    b.onclick = () => change({ title: choices[b.dataset.title] })
-  for (const b of el.querySelectorAll('[data-thumb]'))
-    b.onclick = () => change({ thumbnailId: b.dataset.thumb })
   if (file.consumed) el.querySelector('[data-usage]').onclick = () => recordUse(file, ctx)
-  return preview(el.querySelector('.ga-preview'), file, ctx)
+  const close = preview(el.querySelector('.ga-preview'), file, ctx)
+  return () => {
+    if (dispose) dispose()
+    close?.()
+  }
 }

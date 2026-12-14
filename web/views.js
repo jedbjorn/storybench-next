@@ -1,4 +1,5 @@
 import { draftName, isDeck, reviewFiles } from './deck.js'
+import { mountAssetGroups } from './assets.js'
 import { canCompare } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { templates, fields, effectiveStyle } from './templates.js'
@@ -13,8 +14,9 @@ const kinds = {
 }
 const coverable = (f) => isImage(f) || isVideo(f) || /\.pdf$/i.test(f.name)
 const isVideo = (f) => /\.(webm|mov|mp4|m4v)$/i.test(f.name)
-const isImage = (f) => /\.(jpg|jpeg|gif|png|svg|webp)$/i.test(f.name)
-const isText = (f) => /\.(txt|md|srt|vtt)$/i.test(f.name)
+const isImage = (f) => /\.(jpg|jpeg|gif|png|svg|webp|avif)$/i.test(f.name)
+const isText = (f) =>
+  /\.(txt|md|markdown|srt|vtt|csv|tsv|log|json|jsonl|ndjson|jsonc|json5)$/i.test(f.name)
 function thumb(f, media, poster) {
   return coverable(f)
     ? `<img alt="" loading="lazy" src="${isImage(f) ? media(f) : poster(f)}">`
@@ -97,28 +99,45 @@ export function uploadDialog(kind, mode, files) {
    .join('')}</select></label>
  ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files may expire under your storage settings. Retiring a draft keeps the file.</small><output></output>`
 }
-export function assetsPage(p, category, picked, media, poster) {
-  const files = p.files.filter((f) => !category || f.kind === category).reverse()
-  return `<div class="bar"><h2>All files <small>${files.length}</small></h2>
+export function mountAssets(view, p, state, picked, media, poster) {
+  view.innerHTML = `<div class="bar"><h2>All files <small data-file-count>${p.files.length}</small></h2>
  <div class="actions"><a class="btn" href="#p/${p.id}/options">${icon('columns-2', 16)} Compare images</a><button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
  <button class="btn primary" data-do="upload" data-id="asset">${icon('upload', 16)} Add files</button></div></div>
- <div class="filters">${Object.entries({ '': 'All', ...kinds })
-   .map(
-     ([k, label]) =>
-       `<button data-do="filter" data-id="${k}" aria-pressed="${k === category}">${label}</button>`
-   )
-   .join('')}</div>
- ${files.length ? '<label class="search file-search">' + icon('search', 16) + '<input type="search" aria-label="Find files" placeholder="Find by name or folder"></label><p hidden id="no-files">No matching files.</p>' : ''}
- <div class="cards files">${files
-   .map(
-     (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
+ <div class="asset-controls">
+  <label class="search file-search">${icon('search', 16)}<input type="search" aria-label="Find files" placeholder="Find by name, folder or tag"></label>
+  <select aria-label="File location"><option value="">All locations</option>${Object.entries(kinds)
+    .map(([k, label]) => `<option value="${k}">${label}</option>`)
+    .join('')}</select>
+ </div>
+ <div class="filters asset-types" role="group" aria-label="File type"></div>
+ <div class="asset-groups"></div>
+ <div class="empty" id="no-files" hidden>${p.files.length ? '<p>No matching files.</p><button class="textlink" data-clear-filter>Clear filters</button>' : icon('folder-plus', 28) + '<h3>Drop files here</h3><p>Or use Add files to select them from disk.</p>'}</div>`
+  // Multiple releases can each contain titles.txt or description.txt.
+  const folder = (file) => file.path.slice(0, file.path.lastIndexOf('/'))
+  const packages = new Map(
+    p.files
+      .filter(
+        (file) =>
+          (file.sourceId || file.packaged) && file.mode === 'video' && file.path.split('/').length === 4
+      )
+      .map((file) => [folder(file), file])
+  )
+  function locationLabel(file) {
+    const owner = file.kind === 'release' && packages.get(folder(file))
+    if (!owner) return kinds[file.kind] + (file.mode ? ' · ' + file.mode : '')
+    const name = esc(folder(owner).split('/').at(-1))
+    return `<a href="#p/${p.id}/release/${owner.id}" class="asset-owner" target="_blank" rel="noopener" title="Open release · ${name}">Release · ${name} ${icon('arrow-up-right', 12)}</a>`
+  }
+  mountAssetGroups(
+    view,
+    p.files,
+    state,
+    (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
  <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${esc(f.name)}">${thumb(f, media, poster)}</button><input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${esc(f.name)}" ${picked.has(f.id) ? 'checked' : ''}></div>
- <div><b title="${esc(f.path)}">${esc(f.name)}</b><p>${kinds[f.kind]}${f.mode ? ' · ' + f.mode : ''} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
+ <div><b title="${esc(f.path)}"><button class="asset-name" data-do="preview" data-id="${f.id}">${esc(f.name)}</button></b><p>${locationLabel(f)} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
  <div class="tools">${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${isDeck(f) ? '<a class="icon-btn" href="#p/' + p.id + '/review/' + f.id + '" aria-label="Review presentation" title="Review presentation">' + icon('presentation', 16) + '</a>' : f.kind === 'draft' && f.mode && !f.retired ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
  <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
-   )
-   .join('')}</div>
- ${files.length ? '' : '<div class="empty">' + icon('folder-plus', 28) + '<h3>Drop files here</h3><p>Or use Add files to select them from disk.</p></div>'}`
+  )
 }
 export function preview(f, media) {
   const src = media(f)

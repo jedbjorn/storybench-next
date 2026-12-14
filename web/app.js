@@ -1,3 +1,4 @@
+import { assetDefaults } from './assets.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
@@ -5,10 +6,10 @@ import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
-import { editDetails, packageIds } from './delivery.js'
+import { editDetails, packageIds, videoPackage } from './delivery.js'
 import { isDeck, reviewFiles } from './deck.js'
 import { templates } from './templates.js'
-import { assetsPage, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
+import { mountAssets, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
 const $ = (q) => document.querySelector(q),
   app = $('#app'),
   modal = $('#modal')
@@ -20,7 +21,7 @@ let data,
   referenceDrop,
   timer,
   plan,
-  category = '',
+  assetState = assetDefaults(),
   picked = new Set(),
   pending = false,
   renderId = 0
@@ -48,7 +49,8 @@ async function api(url, body) {
         }
   )
   const value = await res.json()
-  if (!res.ok) throw Error(value.error || 'Could not complete the request')
+  if (!res.ok)
+    throw Object.assign(Error(value.error || 'Could not complete the request'), { status: res.status })
   return value
 }
 window.addEventListener('unhandledrejection', (e) => {
@@ -66,7 +68,10 @@ const chat = createChat({
     if (
       modal.open ||
       page === 'direction' ||
-      ['review', 'release'].includes(page) ||
+      page === 'review' ||
+      (page === 'release' &&
+        ($('#view [data-dirty]') ||
+          [...document.querySelectorAll('#view video, #view audio')].some((el) => !el.paused))) ||
       document.querySelector('.file-search input')?.value
     ) {
       $('#alert').innerHTML =
@@ -190,7 +195,7 @@ function show(html, wide = false) {
   if (!modal.open) modal.showModal()
 }
 modal.addEventListener('close', () => {
-  modal.innerHTML = ''
+  if (!modal.open) modal.innerHTML = ''
 })
 function promptForm(title, inside, submit, handler, wide = false) {
   show(
@@ -204,7 +209,8 @@ function promptForm(title, inside, submit, handler, wide = false) {
     form.ariaBusy = 'true'
     try {
       await handler(new FormData(form), form)
-      modal.close()
+      // A completed staging form may have been replaced with a separate offer.
+      if (form.isConnected) modal.close()
     } finally {
       form.ariaBusy = 'false'
     }
@@ -262,7 +268,7 @@ async function render() {
   data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   if (pid !== id || page !== tab) {
     picked.clear()
-    category = ''
+    assetState = assetDefaults()
   }
   p = route === 'p' ? data.projects.find((x) => x.id === id) : null
   pid = p?.id
@@ -285,7 +291,10 @@ async function render() {
     for (const id of picked) if (!visible.has(id)) picked.delete(id)
   }
   page = p ? tab || 'story' : ['style', 'agents', 'storage'].includes(route) ? route : 'home'
-  document.title = (p ? p.name + ' • ' : '') + 'Storybench'
+  const workspace = page === 'release' && sample && releaseFiles(p).some((f) => f.id === sample.id)
+  document.body.classList.toggle('release-workspace', !!workspace)
+  document.title =
+    (workspace ? (sample.title || sample.name) + ' • ' : '') + (p ? p.name + ' • ' : '') + 'Storybench'
   app.innerHTML =
     sidebar() +
     `<main><div class="inner"><div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
@@ -364,6 +373,8 @@ async function render() {
     if (['review', 'release'].includes(page)) {
       teardown = mountGallery(view, {
         page,
+        api,
+        launchPublishing,
         picked,
         post,
         render,
@@ -402,17 +413,7 @@ async function render() {
             other.setAttribute('aria-pressed', String(other === size))
         }
     } else if (page === 'assets') {
-      view.innerHTML = assetsPage(p, category, picked, media, poster)
-      const search = $('.file-search input')
-      if (search)
-        search.oninput = () => {
-          let count = 0
-          for (const el of view.querySelectorAll('[data-path]')) {
-            el.hidden = !el.dataset.path.includes(search.value.toLowerCase().trim())
-            if (!el.hidden) count++
-          }
-          $('#no-files').hidden = !!count
-        }
+      mountAssets(view, p, assetState, picked, media, poster)
     } else view.innerHTML = story(p, media, poster)
   }
 }
@@ -427,6 +428,52 @@ async function changeBeat(index, delta) {
   else beats.splice(index + delta, 0, beats.splice(index, 1)[0])
   await save({ beats })
 }
+function launchPublishing(file) {
+  return chat.publish([file.id])
+}
+
+function offerPublishing(staged) {
+  const videos = [staged]
+    .flat()
+    .filter(
+      (file) =>
+        file.kind === 'release' &&
+        !file.consumed &&
+        videoPackage(file) &&
+        (file.titles?.length !== 3 ||
+          !file.description?.trim() ||
+          (!file.canvaUrl && file.thumbnailIds?.length !== 3))
+    )
+  if (!videos.length || !p || !videos.every((file) => p.files.some((f) => f.id === file.id))) return
+  const projectId = pid
+  const batch = videos.slice(0, 40)
+  const name = batch.length === 1 ? batch[0].title || batch[0].name : batch.length + ' videos'
+  show(`<h2>Launch agent for thumbnails and details?</h2>
+    <p><strong>${esc(name)}</strong> ${batch.length === 1 ? 'is' : 'are'} staged in Release.</p>
+    <p>Your agent will fill in missing details with three title options, a description and three editable Canva thumbnails per video. You can change them before publishing.</p>
+    <p>It will ask before uploading files. Nothing will be published.</p>
+    ${videos.length > batch.length ? '<p>Start with these 40 videos. Open the others in Release to prepare them individually.</p>' : ''}
+    <footer><button class="btn" data-do="close">Not now</button><button class="btn primary" data-prepare>${icon('messages-square', 16)} Launch agent</button></footer>`)
+  modal.querySelector('[data-prepare]').onclick = async () => {
+    modal.close()
+    if (projectId !== pid) return
+    const ids = batch.map((file) => file.id)
+    const target = '#p/' + pid + '/release' + (ids.length === 1 ? '/' + ids[0] : '')
+    // A one-shot request belongs to this tab alone. Opening a copied link or
+    // reloading the workspace can never trigger a new agent turn.
+    const tab = window.open('about:blank', '_blank')
+    if (tab) {
+      tab.opener = null
+      tab.sessionStorage.setItem('prepare-release', JSON.stringify({ target, ids }))
+      tab.location.replace(location.origin + '/' + target)
+    } else {
+      history.pushState(null, '', target)
+      await render()
+      if (pid === projectId) await chat.publish(ids)
+    }
+  }
+}
+
 function upload(kind, files) {
   const context = p
   promptForm(
@@ -436,6 +483,7 @@ function upload(kind, files) {
     async (values, form) => {
       const selected = files || values.getAll('files')
       const target = values.get('kind')
+      const releases = []
       const progress = form.querySelector('output')
       let i = 0,
         uploaded
@@ -445,15 +493,17 @@ function upload(kind, files) {
         const query = new URLSearchParams({ kind: target, name: file.name })
         if (['draft', 'release'].includes(target)) query.set('mode', context.mode)
         const row = await api('add/' + context.id + '?' + query, file)
+        if (target === 'release') releases.push(row)
         if (target === 'draft' && (context.mode === 'video' || i === 1)) uploaded = row.id
       }
-      category = ''
+      assetState = assetDefaults()
       if (context.id === pid && page === 'review' && uploaded)
         history.replaceState(null, '', '#p/' + pid + '/review/' + uploaded)
       if (context.id === pid && page === 'release' && target === 'release')
         history.replaceState(null, '', '#p/' + pid + '/release')
       await render()
       toast('Added ' + i + (i === 1 ? ' file' : ' files'))
+      if (context.id === pid && releases.length) offerPublishing(releases)
     }
   )
 }
@@ -603,20 +653,34 @@ document.addEventListener('click', async (e) => {
       )
     case 'upload':
       return upload(id || 'asset')
-    case 'filter':
-      category = id || ''
-      return render()
     case 'pin':
       await post('pin', { fileId: id, pinned: !file.pinned })
       await render()
       break
-    case 'edit-file':
     case 'release':
-      return editDetails(
-        file,
-        { project: p, post, promptForm, render, toast, media },
-        action === 'release'
-      )
+      if (videoPackage(file)) {
+        const owner = pid
+        const content = b.innerHTML
+        b.disabled = true
+        b.textContent = 'Copying…'
+        try {
+          const staged = await post('release', { fileId: file.id, revision: p.revision })
+          if (owner !== pid || !['review', 'assets'].includes(page)) return
+          history.pushState(null, '', '#p/' + pid + '/release')
+          await render()
+          toast('Added to Release')
+          offerPublishing(staged)
+        } finally {
+          if (b.isConnected) {
+            b.disabled = false
+            b.innerHTML = content
+          }
+        }
+        return
+      }
+    // Other file types keep the existing copy form.
+    case 'edit-file':
+      return editDetails(file, { project: p, post, promptForm, render, toast }, action === 'release')
     case 'copy':
       await navigator.clipboard.writeText(data.connections.find((x) => x.id === id).config)
       toast('Setup copied')
@@ -715,6 +779,20 @@ document.addEventListener('drop', (e) => {
   if (p && !modal.open)
     upload({ review: 'draft', release: 'release' }[page] || 'asset', Array.from(e.dataTransfer.files))
 })
+// A release can be edited in a separate tab. Bring back the updated cards
+// without interrupting an active search, an edit or a playing video.
+window.addEventListener('focus', async () => {
+  if (page !== 'release' || !$('.ga-sections') || modal.open) return
+  const previous = p
+  const state = await api('changes')
+  if (
+    p === previous &&
+    !modal.open &&
+    !$('.ga-bar input[type=search]')?.value &&
+    state.projects.some((item) => item.id === pid && item.revision !== p.revision)
+  )
+    await render()
+})
 // Avoid repainting a playing draft or an in-progress edit when an agent writes.
 setInterval(async () => {
   if (document.hidden || pending || !data) return
@@ -747,4 +825,12 @@ setInterval(async () => {
     pending = false
   }
 }, 6000)
-render()
+async function start() {
+  const pendingLaunch = sessionStorage.getItem('prepare-release')
+  sessionStorage.removeItem('prepare-release')
+  await render()
+  if (!pendingLaunch || !p) return
+  const { target, ids } = JSON.parse(pendingLaunch)
+  if (target === location.hash && page === 'release') await chat.publish(ids)
+}
+start()

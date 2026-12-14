@@ -77,7 +77,8 @@ The live player accepts decks from the [supported presentation engine](https://g
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
 6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
-7. Use **Copy to Release** for an independent copy. Publishing videos can include three Canva thumbnails, title suggestions, a description and captions. Open a **Staged** card to review the package. Mark it **Consumed** once posted or presented. Download, reveal a folder, copy a path or text, or select files and check the ZIP contents. You control uploads and publication.
+7. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** to prepare missing title options, a description and three Canva thumbnails, or **Not now** to work manually.
+8. Open a release card in its own tab. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
 
@@ -97,6 +98,8 @@ The agent can reuse saved findings between sessions. For a changed website, use 
 ![Project style proposal with a sample slide and the current and proposed directions](docs/style-proposal.png)
 
 ## Compare options without leaving the library
+
+**Assets** groups clips, thumbnails, images, audio, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
 
 Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. The selection follows you between modes. Replacing the selected file on disk clears that choice.
 

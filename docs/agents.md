@@ -247,8 +247,14 @@ handoffs include an optional path to the sample's editable source.
 * After registering a draft, use `update_review` with projectId, fileId, the
   latest revision and a patch. Set format to `long`, `short` or `presentation`.
   Include tags and title. Only set previousId to retire a verified predecessor.
-  Pass titles, description, thumbnailIds and optional captionId for a publishing
-  video. Register approved Canva exports individually as Assets first.
+  Keep the publishing details for Release.
+* For a staged video, use `project_context` with scope `files`, kind `release`
+  and the selected file ID. Call `update_release` with projectId, the release
+  fileId, a fresh revision and a patch containing just the requested changes.
+  The patch supports titles, description, canvaUrl, thumbnailIds and captionId.
+  Register approved exports individually under Assets before attaching them.
+  Keep the creator’s chosen thumbnail in the list. Only the creator can
+  select the final title and thumbnail, stage a draft or record consumption.
 * Use `address_feedback` with projectId, revision, noteId and addressed to mark
   completed changes before retiring the draft. Read a fresh revision for every
   change. Feedback queries default to actionable notes. Pass includeResolved
@@ -287,12 +293,23 @@ plugin creates the project, resolves a paper edit and renders the cut.
 
 ### Thumbnail and slide graphic options
 
-For a publishing video, the Storybench plugin asks the agent for three title
-suggestions, a description and three distinct Canva thumbnails unless you opt
-out. Decide the visual direction together using your brand style. After Canva
-authorization, the agent registers each export and links it to that draft.
-Open **Edit details** to choose a title and thumbnail for the video. This
-selection is independent of the production-wide Compare choice.
+**Copy to Release** stages a video independently of the review. Adding a finished
+video in Release works too. When details are missing, **Launch agent** asks
+your connected agent for three title options, a description and three thumbnail
+variations in one editable Canva design per video. Choose **Not now** to skip
+the request. You can use **Ask agent for details** later in the release tab.
+
+Click a release card to work in a separate tab. Edit and save the copy beside
+the player. Select a title and thumbnail for that release. The **Agent** sidebar
+includes this release's ID with every follow-up. The production-wide Compare
+choice is independent.
+
+**Edit in Canva** on the card or in the release tab opens the design. You can
+also paste a link in **Edit details**. Canva requires a connected account.
+If the connector cannot export full-size images, download your edited image in
+Canva. In **Manage thumbnails**, choose **Browse files** or pick an image in
+Assets. If all three slots are full, choose **Replace** on the image to change.
+Select the preferred thumbnail and choose **Save thumbnails**.
 
 You can also ask for local proofs. Have the agent save each distinct image under
 `Assets` once and register that project-relative file with its title.

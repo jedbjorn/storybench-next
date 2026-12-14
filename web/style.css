@@ -1056,3 +1056,168 @@ summary {
 .bar .actions {
   flex-wrap: wrap;
 }
+
+/* The release tab has its own header and a dock for production chat. */
+.release-workspace .rail,
+.release-workspace .inner > :is(.agent-bar, .heading, .tabs) {
+  display: none;
+}
+body.release-workspace main {
+  margin-left: 0;
+  padding: clamp(16px, 2.2vw, 42px);
+}
+.asset-controls,
+.asset-section header,
+.asset-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.asset-controls {
+  margin: 20px 0 0;
+}
+.asset-controls .file-search {
+  flex: 1;
+  max-width: none;
+  margin: 0;
+}
+.asset-controls select {
+  width: auto;
+  margin: 0;
+  min-width: 155px;
+}
+.filters.asset-types {
+  flex-wrap: wrap;
+  margin: 12px 0 22px;
+}
+.asset-types button {
+  padding: 7px 10px;
+}
+.asset-types small {
+  margin-left: 3px;
+  color: inherit;
+  opacity: 0.8;
+}
+.asset-section + .asset-section {
+  margin-top: 26px;
+}
+.asset-section header {
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+.asset-section h3 {
+  font-size: 17px;
+}
+.asset-section h3 svg {
+  color: var(--muted);
+}
+.asset-section .files {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.asset-section .card:has(input:checked) {
+  border-color: var(--accent);
+}
+.asset-section .card > div:last-child {
+  padding: 12px;
+}
+.asset-section .tools {
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.asset-section .card p {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.asset-more {
+  display: flex;
+  margin: 16px auto;
+}
+@media (min-width: 1540px) {
+  .asset-section:only-child .files {
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .asset-section .files {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  }
+}
+.asset-controls .search input {
+  flex: 1;
+  min-width: 0;
+}
+.asset-name {
+  display: block;
+  font: inherit;
+  white-space: nowrap;
+  text-align: left;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.asset-name:hover {
+  text-decoration: underline;
+}
+.asset-section .files.asset-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.asset-list .card {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+.asset-list .cover {
+  width: 82px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+  background: none;
+}
+.asset-list .cover input {
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+  left: 16px;
+}
+.asset-list .peek {
+  height: 36px;
+  width: 36px;
+  aspect-ratio: auto;
+  background: var(--paper);
+  color: var(--muted);
+  border-radius: 8px;
+  margin-left: auto;
+}
+.asset-list .peek .icon {
+  width: 20px;
+}
+.files.asset-list .card > div:last-child {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  column-gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 9px 14px;
+}
+.asset-list .card p {
+  margin: 0;
+}
+.asset-list .tools {
+  grid-column: 2;
+  grid-row: 1/3;
+  margin: 0;
+}
+.asset-section .card p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asset-owner {
+  color: var(--muted);
+  font-weight: 550;
+}
+.asset-owner:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
