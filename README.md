@@ -5,7 +5,7 @@
 
 Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://designs-os.com/storybench/)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases)
+**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0)
 
 **Updating from alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
 
@@ -24,7 +24,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/heads/main.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the source ZIP](https://github.com/jedbjorn/storybench-next/archive/refs/tags/v2.0.0.zip), extract it and run `bash install.sh --deps` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -48,7 +48,7 @@ Open **Agent** in a production and choose an installed Codex, Claude Code or Ope
 
 Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 
-![Storybench showing the live model and effort picker alongside the second reveal of a slide](docs/chat.png)
+![A box around Fern Pass on slide 2 and a request in the Codex sidebar to pause before revealing the coast](docs/chat.png)
 
 Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. A request such as “Get Opus to review this title” can override the usual choice for that task. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
 
