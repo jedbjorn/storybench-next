@@ -46,6 +46,10 @@ if ($Production) {
     Run-Setup $installer 'repair' '/TASKS="media,media\production"'
     if (!(Test-Path "$app\media\production\setup.log") -or
         (Get-Content "$app\media\production\setup.log" -Raw).Trim() -ne 'Production checks passed.') {
+        Get-Content "$test\repair.log" -Tail 55
+        if (Test-Path "$app\media\production\setup.log") {
+            Get-Content "$app\media\production\setup.log" -Tail 50
+        }
         throw 'Production setup did not complete'
     }
     $env:UV_OFFLINE = '1'

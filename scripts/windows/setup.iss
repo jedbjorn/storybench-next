@@ -57,6 +57,12 @@ Type: dirifempty; Name: "{app}\media"
 [Code]
 var
   Downloads: TDownloadWizardPage;
+  ProductionFailed: Boolean;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  if ProductionFailed then Result := 1 else Result := 0;
+end;
 
 procedure InitializeWizard;
 begin
@@ -119,10 +125,12 @@ begin
     if WizardIsTaskSelected('media\production') then
     begin
       WizardForm.StatusLabel.Caption := 'Preparing Python, graphics, OCR and Whisper. This can take several minutes...';
+      ProductionFailed := True;
       if not Exec(ExpandConstant('{app}\runtime\node.exe'),
         'app\scripts\windows\production.js "' + ExpandConstant('{tmp}') + '"',
         ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
         RaiseException('Production tools failed. See ' + ExpandConstant('{app}\media\production\setup.log') + ' and rerun setup.');
+      ProductionFailed := False;
     end;
   end;
 end;
