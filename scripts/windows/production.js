@@ -34,7 +34,8 @@ try {
   run(tar, ['-xf', 'msys2.tar.xz'])
   const bash = join(downloads, 'msys64/usr/bin/bash.exe')
   const env = { ...process.env, MSYSTEM: 'UCRT64', HOME: '/tmp' }
-  run(bash, ['-lc', 'true'], env)
+  // A noninteractive login may skip MSYS2's first-run keyring setup.
+  run(bash, ['-lc', 'pacman-key --init && pacman-key --populate msys2'], env)
   run(
     bash,
     [
