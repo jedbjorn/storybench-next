@@ -242,7 +242,20 @@ try {
   )
   const pdf = await fixturePDF(deck, { preferCSSPageSize: true })
   await deck.close()
+  // Hold the page count until we have observed the loading controls.
+  let resumePDF
+  const waiting = new Promise((resume) => (resumePDF = resume))
+  await page.route(/\/pdf\/[^/]+\/[^/]+$/, async (route) => {
+    await waiting
+    await route.continue()
+  })
   await upload('Upload draft', [{ name: 'Walkthrough.pdf', buffer: pdf, mimeType: 'application/pdf' }])
+  try {
+    assert(await button('Next slide').isDisabled())
+    assert(await button('Previous slide').isDisabled())
+  } finally {
+    resumePDF()
+  }
   await click('Next slide')
   await page.getByLabel('Feedback', { exact: true }).fill('Add a link to the documentation.')
   await click('Add note')

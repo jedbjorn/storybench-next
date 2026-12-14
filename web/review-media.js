@@ -195,6 +195,9 @@ export function mountSlides({ frame, controls, file, files, ctx, session, ready,
     if (e.key === 'Enter') page.blur()
   }
   if (pdf) {
+    // A cold Poppler start can take longer than the first navigation click.
+    // Keep the controls unavailable until show() knows the page bounds.
+    prev.disabled = next.disabled = true
     fetch(base, { signal: abort.signal })
       .then(async (response) => {
         const result = await response.json()

@@ -4,7 +4,7 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.0 alpha 7](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.7/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.7) includes a SHA-256 checksum.
+1. Download [Storybench 2.0 alpha 8](https://github.com/jedbjorn/storybench-next/releases/download/v2.0.0-alpha.8/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.0.0-alpha.8) includes a SHA-256 checksum.
 2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Production work can require Python and other tools. The sample and manual review work without those clients.
