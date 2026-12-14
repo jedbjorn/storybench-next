@@ -16,11 +16,13 @@ const tool =
 const run = promisify(execFile)
 
 test(
-  'Thumbnail pipeline produces local proofs, a saved choice and a two-page editable Canva ZIP',
+  'Thumbnail pipeline produces local proofs, a saved choice and a three-page editable Canva ZIP',
   {
     skip: !checkout
       ? 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout'
-      : windows && !existsSync(tool) && 'The Windows pipeline provides local JPG proofs through thumbnail.py',
+      : windows &&
+        !existsSync(tool) &&
+        'The Windows pipeline provides local JPG proofs through thumbnail.py',
     timeout: 30000
   },
   async (t) => {
@@ -66,12 +68,14 @@ test(
       join(temp, 'thumbnail-templates', 'layouts.json'),
       JSON.stringify({ tutorial: layout })
     )
-    const ideas = ['Enable notifications', 'Choose alerts'].map((title, i) => ({
-      layout: 'tutorial',
-      title,
-      fields: { headline: title },
-      bg: i ? '#134743' : layout.bg
-    }))
+    const ideas = ['Enable notifications', 'Choose alerts', 'Your notification settings'].map(
+      (title, i) => ({
+        layout: 'tutorial',
+        title,
+        fields: { headline: title },
+        bg: [layout.bg, '#134743', '#572843'][i]
+      })
+    )
     await writeFile(join(temp, 'concepts.json'), JSON.stringify(ideas))
     await run(python, ['-B', tool, 'brand.json', 'proofs', '--episode', 'concepts.json'], options)
     const graphics = []
@@ -100,7 +104,7 @@ with zipfile.ZipFile("proofs/canva.zip") as z:
       ],
       options
     )
-    assert.equal(stdout.match(/data-document-role="page"/g)?.length, 2)
+    assert.equal(stdout.match(/data-document-role="page"/g)?.length, 3)
     for (const idea of ideas) assert.ok(stdout.includes('>' + idea.title + '</div>'))
     assert.doesNotMatch(stdout, /https?:/i)
   }

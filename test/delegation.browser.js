@@ -13,10 +13,25 @@ for (const id of ['codex', 'claude', 'opencode']) await fixtureClient(home, id)
 const { url, store, server } = await start(join(home, 'Library'), 0, {
   home,
   env: { PATH: home },
-  listModels: async ({ executable }) => [
-    { id: clientName(executable) + '-one', name: 'Studio model', efforts: ['low', 'high'], default: true },
-    { id: clientName(executable) + '-two', name: 'Fast model', efforts: ['medium'] }
-  ]
+  listModels: async ({ executable }) => {
+    const id = clientName(executable)
+    return [
+      {
+        id: id + '-one',
+        name: { codex: 'Astra 6.3', claude: 'Fable 5.2', opencode: 'Sonnet 5' }[id],
+        efforts: ['low', 'medium', 'high'],
+        default: true
+      },
+      {
+        id: id + '-two',
+        name: id === 'codex' ? 'Sol 6.2' : 'Studio model',
+        efforts: ['medium', ...(id === 'codex' ? ['high'] : [])]
+      },
+      ...(id === 'claude'
+        ? [{ id: 'claude-three', name: 'Opus 5.5', efforts: ['low', 'medium', 'high'] }]
+        : [])
+    ]
+  }
 })
 let browser, page
 try {
@@ -110,13 +125,13 @@ try {
   assert.ok((await $('[data-do=copy]').count()) >= 3)
   await link('Delegation')
   await text('Not yet configured')
+  await link('Edit model preferences')
+  await text('Model preferences')
   await shot('delegation')
   await $('[data-preset=quality]').click()
-  await text('Quality first preset · Preview')
-  await $('[data-field=mode]').selectOption('auto')
-  await $('.dg-policy strong').filter({ hasText: 'quota' }).waitFor()
-  await $('[data-field=limit]').selectOption('4')
-  await $('[data-field=fallback]').selectOption('self')
+  await text('Quality preset · Preview')
+  assert.match(await $('.dg-route').last().innerText(), /Opus[\s\S]+Astra/)
+  await click('Customize model choices')
   await select('Design choice 1 Client', 'claude')
   await select('Design choice 1 Effort', 'high')
   await select('Design choice 1 Model', 'claude-two')
@@ -124,13 +139,7 @@ try {
   await select('Design choice 1 Effort', 'medium')
   await click('Move Design choice 1 down')
   await select('Design choice 1 Client', 'opencode')
-  assert.match(
-    await page.getByLabel('Design choice 1 Model').textContent(),
-    /Studio model · opencode-one/
-  )
-  await $('[data-field="allow"][value="opencode"]').uncheck()
-  await text('Client not allowed · This choice will be skipped.')
-  await $('[data-field="allow"][value="opencode"]').check()
+  assert.match(await page.getByLabel('Design choice 1 Model').textContent(), /Sonnet 5 · opencode-one/)
   await click('Add role')
   await $('dialog [name=label]').fill('Sound design')
   await $('dialog [name=id]').fill('sound-design')
@@ -138,13 +147,23 @@ try {
   await $('dialog').waitFor({ state: 'hidden' })
   await $('.dg-role').last().getByText('Add choice').click()
   await click('Move Sound design up')
-  await click('Save defaults')
-  await text('Library defaults saved')
+  await click('Save model preferences')
+  await text('Custom')
   await page.reload()
-  await text('Library defaults saved')
-  assert.equal(await $('[data-field=limit]').inputValue(), '4')
+  await text('Custom')
   assert.equal(await page.getByLabel('Design choice 2 Effort').inputValue(), 'medium')
   assert.equal(await $('.dg-role h3').nth(3).textContent(), 'Sound design')
+  await select('Profile scope', '')
+  await text('Not yet configured')
+  await $('[data-field=mode]').selectOption('auto')
+  await $('.dg-policy strong').filter({ hasText: 'quota' }).waitFor()
+  await $('[data-field=limit]').selectOption('4')
+  await $('[data-field=fallback]').selectOption('self')
+  await $('[data-field="allow"][value="opencode"]').uncheck()
+  await text('OpenCode · Client not allowed')
+  await $('[data-field="allow"][value="opencode"]').check()
+  await click('Save permissions')
+  await text('Library permissions saved')
   await link('Productions')
   await $('.production').click()
   await link('Production delegation')

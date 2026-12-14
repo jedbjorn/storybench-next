@@ -267,6 +267,7 @@ try {
   assert.equal(await specimenImage.getAttribute('src'), '/media/' + projectId + '/' + draft.fileId)
   // This is a slide sample inside a video project. Reviewing it must not change the default mode.
   assert.equal((await store.get(projectId)).mode, 'video')
+  await page.getByRole('button', { name: 'Close review' }).click()
   await tab('Style')
   await tab('Proposal')
   await confirm('Approve style')

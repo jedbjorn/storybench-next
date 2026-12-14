@@ -87,6 +87,7 @@ try {
     [url, deckOrigin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   )
   await page.goto(url + '/#p/' + id + '/review')
+  await page.locator('.ga-open').first().click()
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const clip = page.frameLocator('iframe[title="Live deck"]').locator('video')
   await page.getByLabel('Draft version').waitFor()

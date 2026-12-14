@@ -318,3 +318,47 @@ test('Deck membership, stage metadata and dependency freshness survive ordinary 
   const second = await store.createSample()
   assert.notEqual(second.folder, p.folder)
 })
+
+test('Draft and package actions check revisions and ZIP contains only the release copies', async (t) => {
+  const { get, post, add, create, store } = await localServer(t)
+  const { id } = await create()
+  const draft = await add(id, 'draft', 'launch.mp4', 'movie')
+  const cover = await add(id, 'asset', 'cover.jpg', 'cover')
+  const {
+    notes: [note],
+    revision
+  } = await store.update(id, { notes: [{ fileId: draft.id, text: 'Cut intro' }] })
+  const addressed = await post('address/' + id, { noteId: note.id, addressed: true, revision })
+  assert.equal((await addressed.json()).addressed, true)
+  const save = {
+    fileId: draft.id,
+    revision,
+    patch: {
+      format: 'long',
+      title: 'Launch',
+      description: 'My demo',
+      thumbnailIds: [cover.id],
+      thumbnailId: cover.id
+    }
+  }
+  assert.equal((await post('deliverable/' + id, save)).status, 409)
+  save.revision++
+  assert.equal((await post('deliverable/' + id, save)).status, 200)
+  assert.equal((await post('release/' + id, save)).status, 409)
+  const file = await (await post('release/' + id, { fileId: draft.id })).json()
+  const query = new URLSearchParams(
+    [file.id, file.thumbnailId, file.descriptionId, file.titlesId].map((key) => ['id', key])
+  )
+  const res = await get('/api/zip/' + id + '?' + query)
+  assert.equal(res.status, 200)
+  const zip = unzipStored(Buffer.from(await res.arrayBuffer()))
+  assert.deepEqual(
+    zip,
+    new Map([
+      ['Release/Video/Launch/launch.mp4', Buffer.from('movie')],
+      ['Release/Video/Launch/cover.jpg', Buffer.from('cover')],
+      ['Release/Video/Launch/titles.txt', Buffer.from('Launch')],
+      ['Release/Video/Launch/description.txt', Buffer.from('My demo')]
+    ])
+  )
+})

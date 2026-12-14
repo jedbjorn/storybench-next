@@ -75,7 +75,11 @@ try {
   }
   await link('Delegation')
   await page.getByText('Not yet configured', { exact: true }).waitFor()
-  await page.locator('.dg-role').first().scrollIntoViewIfNeeded()
+  await link('Edit model preferences')
+  await page.getByText('Model preferences', { exact: true }).waitFor()
+  await click('Customize model choices')
+  if (!(await page.getByLabel('Design choice 1 Model', { exact: true }).count()))
+    await page.locator('.dg-role').first().getByRole('button', { name: 'Add choice' }).click()
   const models = await page
     .getByLabel('Design choice 1 Model', { exact: true })
     .locator('option')
@@ -84,8 +88,11 @@ try {
   await page.evaluate(() => document.querySelector('.dg-table-heading').scrollIntoView())
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'test-results/native-routing.png' })
-  await click('Save defaults')
-  await page.getByText('Library defaults saved', { exact: true }).waitFor()
+  await click('Save model preferences')
+  await page.getByText('Custom', { exact: true }).waitFor()
+  await page.getByLabel('Profile scope', { exact: true }).selectOption('')
+  await click('Save permissions')
+  await page.locator('#view').getByText('Library permissions saved', { exact: true }).waitFor()
   await link('Plugins')
   for (const id of ['codex', 'claude', 'opencode']) {
     const remove = page.locator('[data-client=' + id + '] [data-dg=remove]')

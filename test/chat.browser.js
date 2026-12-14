@@ -82,6 +82,7 @@ try {
   await done()
   await click('Close chat')
   await page.goto(url + '/#p/' + sample.id + '/review')
+  await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Next stage')
   await click('Agent')
@@ -140,6 +141,7 @@ try {
   console.log(
     'PASS streaming and approval, live boxed slide handoff and real on-demand MCP still, scoped tools'
   )
+  await click('Close review')
   await tab('Story')
   await click('Ask about beat')
   await label('Departure')

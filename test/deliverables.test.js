@@ -1,0 +1,182 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { Readable } from 'node:stream'
+import { Store } from '../lib/store.js'
+
+async function workspace(t) {
+  const root = fs.mkdtempSync(path.join(tmpdir(), 'storybench-deliverables-'))
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }))
+  const store = new Store(root)
+  const { id, folder } = await store.create({ name: 'Launch' })
+  const add = (name, kind = 'draft', mode = 'video') =>
+    store.addFile(id, { kind, mode, name }, Readable.from(name))
+  const read = async (fileId) => fs.readFileSync(await store.path(id, fileId), 'utf8')
+  return { store, id, add, read, folder: path.join(root, folder) }
+}
+
+test('Replacement preserves original feedback and never retires unrelated drafts or expires versions', async (t) => {
+  const { store, id, add } = await workspace(t)
+  const original = await add('first.mp4')
+  const other = await add('independent.mp4')
+  const replacement = await add('next.mp4')
+  await store.configure({ policy: { draftDays: 0, automatic: true } })
+  assert.equal((await store.cleanup(true, 'automatic')).items.length, 0)
+  const {
+    notes: [note],
+    revision
+  } = await store.update(id, {
+    notes: [{ fileId: original.id, text: 'Shorten opening', time: 3 }]
+  })
+  const addressed = await store.address(id, note.id, true, 'agent', revision)
+  assert.equal(addressed.resolved, false)
+  assert.equal(addressed.addressed, true)
+  await assert.rejects(
+    store.deliverable(id, replacement.id, { previousId: original.id }, 'agent', revision),
+    { status: 409 }
+  )
+  const next = await store.deliverable(
+    id,
+    replacement.id,
+    { previousId: original.id, format: 'short', tags: ['Social'] },
+    'agent'
+  )
+  assert.equal(next.previousId, original.id)
+  assert.equal((await store.cleanup(true, 'automatic')).items.length, 0)
+  const p = await new Store(store.root).get(id)
+  assert.equal(p.files.find((f) => f.id === original.id).retired, true)
+  assert.equal(p.files.find((f) => f.id === other.id).retired, false)
+  assert.deepEqual(p.notes, [addressed])
+  await assert.rejects(store.address(id, note.id, false), /active/)
+  await assert.rejects(store.update(id, { notes: [] }), /Restore/)
+  await assert.rejects(
+    store.update(id, { notes: [addressed, { fileId: original.id, text: 'New' }] }),
+    /Restore/
+  )
+  await assert.rejects(store.deliverable(id, original.id, { previousId: next.id }), /itself/)
+  await assert.rejects(store.release(id, original.id), /active/)
+  await store.deliverable(id, original.id, { retired: false })
+  assert.deepEqual((await store.update(id, { notes: [note] })).notes, [addressed])
+  assert.equal((await store.address(id, note.id, false)).addressed, false)
+})
+
+test('Independent release packages retain chosen copy, images, caption, edits and publication history', async (t) => {
+  const { store, id, add, read } = await workspace(t)
+  const draft = await add('video.mp4')
+  const a = await add('one.png', 'asset')
+  const b = await add('two.jpg', 'asset')
+  const c = await add('captions.vtt', 'asset')
+  const metadata = {
+    title: 'Chosen',
+    format: 'long',
+    tags: ['Launch'],
+    titles: ['Another', 'Chosen'],
+    description: 'Line 1\nLine 2',
+    thumbnailIds: [b.id, a.id],
+    thumbnailId: a.id,
+    captionId: c.id
+  }
+  await store.deliverable(id, draft.id, metadata, 'agent')
+  await assert.rejects(store.release(id, draft.id, {}, 'agent'), /creator/)
+  const first = await store.release(id, draft.id)
+  const second = await store.release(id, draft.id)
+  assert.equal(first.path, 'Release/Video/Chosen/video.mp4')
+  assert.equal(second.path, 'Release/Video/Chosen (2)/video.mp4')
+  assert.equal(first.sourceId, draft.id)
+  assert.equal(first.thumbnailId, first.thumbnailIds[1])
+  assert.notEqual(first.thumbnailId, a.id)
+  assert.equal(await read(first.thumbnailId), a.name)
+  assert.equal(await read(first.captionId), c.name)
+  assert.equal(await read(first.titlesId), 'Chosen\nAnother')
+  assert.equal(await read(first.descriptionId), metadata.description)
+  await assert.rejects(store.deliverable(id, first.id, { consumed: true }, 'agent'), /creator/)
+  const edited = await store.deliverable(id, first.id, {
+    description: 'Revised',
+    consumed: true,
+    consumedAt: '2026-03-12',
+    url: 'https://example.test/watch',
+    thumbnailIds: [first.thumbnailIds[0], a.id],
+    thumbnailId: a.id
+  })
+  assert.equal(await read(edited.descriptionId), 'Revised')
+  assert.equal(await read(edited.thumbnailId), a.name)
+  assert.notEqual(edited.thumbnailId, a.id)
+  assert.equal(await read(second.descriptionId), metadata.description)
+  assert.equal(edited.consumedAt, '2026-03-12')
+  assert.equal(edited.url, 'https://example.test/watch')
+  await assert.rejects(store.deliverable(id, first.id, { consumedAt: null }), /Choose a date/)
+  assert.equal((await store.get(id)).files.find((f) => f.id === first.id).consumedAt, '2026-03-12')
+  assert.equal((await store.deliverable(id, first.id, { consumed: false })).consumedAt, null)
+  for (const item of [draft, a, b, c]) fs.unlinkSync(await store.path(id, item.id))
+  const result = await store.get(id)
+  assert.equal(result.files.find((f) => f.id === first.id).sourceId, draft.id)
+  assert.equal(await read(edited.thumbnailId), a.name)
+  assert.equal(await read(first.id), draft.name)
+  fs.writeFileSync(await store.path(id, first.descriptionId), 'My edits')
+  await assert.rejects(store.deliverable(id, first.id, { description: 'New' }), { status: 409 })
+  assert.equal(await read(first.descriptionId), 'My edits')
+})
+
+test('Invalid edits stay out of manifests and packages', async (t) => {
+  const { store, id, add, folder } = await workspace(t)
+  const draft = await add('clip.mov')
+  const source = await add('private.png', 'source')
+  const image = await add('image.webp', 'asset')
+  const slides = await add('deck.pdf', 'draft', 'slides')
+  const release = await add('old.mp4', 'release')
+  const before = await store.get(id)
+  for (const patch of [
+    { sourceId: slides.id },
+    { thumbnailIds: [image.id, image.id] },
+    { thumbnailIds: [source.id] },
+    { thumbnailIds: ['unknown'] },
+    { thumbnailId: image.id },
+    { captionId: image.id },
+    { format: 'presentation' },
+    { titles: ['a', 'b', 'c', 'd'] },
+    { previousId: slides.id },
+    { retired: 'no' },
+    { tags: [1] },
+    { title: [] },
+    { consumed: true }
+  ])
+    await assert.rejects(store.deliverable(id, draft.id, patch), { status: 400 })
+  for (const patch of [
+    { url: 'javascript:alert(1)' },
+    { url: 'https://user:pass@example.org/' },
+    { retired: true },
+    { consumed: true, consumedAt: '2025-02-29' }
+  ])
+    await assert.rejects(store.deliverable(id, release.id, patch), { status: 400 })
+  await assert.rejects(store.release(id, draft.id, { thumbnailIds: [source.id] }), { status: 400 })
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'Release/Video')), ['old.mp4'])
+  assert.deepEqual(await store.get(id), before)
+  const pdf = await store.release(id, slides.id, { format: 'presentation' })
+  assert.equal(pdf.path, 'Release/Slides/deck.pdf')
+  assert.equal(pdf.sourceId, slides.id)
+  const manifest = path.join(folder, '.storybench.json')
+  const raw = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+  raw.files.find((file) => file.id === release.id).url = 'javascript:alert(1)'
+  fs.writeFileSync(manifest, JSON.stringify(raw))
+  assert.equal((await store.list()).projects.length, 0)
+})
+
+test('Interrupted releases never expose a partial package or overwrite existing files', async (t) => {
+  const { store, id, add, folder } = await workspace(t)
+  const draft = await add('movie.mp4')
+  const cover = await add('cover.jpg', 'asset')
+  const target = path.join(folder, 'Release', 'Video')
+  const patch = { thumbnailIds: [cover.id] }
+  const copying = assert.rejects(store.release(id, draft.id, patch), { status: 409 })
+  await store.deliverable(id, draft.id, { title: 'Revised' })
+  await copying
+  assert.deepEqual(fs.readdirSync(target), [])
+  t.mock.method(fs, 'copyFileSync', () => {
+    throw new Error('Out of space')
+  })
+  await assert.rejects(store.release(id, draft.id, patch), /Out of space/)
+  assert.deepEqual(fs.readdirSync(target), [])
+  assert.equal((await store.get(id)).files.length, 2)
+})

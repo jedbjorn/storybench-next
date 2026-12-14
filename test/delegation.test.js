@@ -51,8 +51,7 @@ async function fixture(t) {
     inspected.push([client.id, refresh])
     return { ...client, stamp: 'private', version: '8.1', models: catalogs[client.id] }
   }
-  const service = (overrides = {}) =>
-    delegationService({ store, home, discover, inspect, checkout: () => null, ...overrides })
+  const service = (overrides = {}) => delegationService({ store, home, discover, inspect, ...overrides })
   const api = service()
   return {
     api,
@@ -79,6 +78,7 @@ test('library defaults, project overrides and resets stay private and require no
   assert.deepEqual(await service().read(projectId), {
     configured: true,
     inherited: true,
+    roleSource: 'library',
     policy: global
   })
   assert.deepEqual(inspected, [])
@@ -87,6 +87,7 @@ test('library defaults, project overrides and resets stay private and require no
   assert.deepEqual(await service().read(projectId), {
     configured: true,
     inherited: false,
+    roleSource: 'production',
     policy: local
   })
   assert.equal((await api.read()).policy.mode, 'ask')
@@ -110,6 +111,18 @@ test('library defaults, project overrides and resets stay private and require no
 
 test('presets use refreshed catalogs, keep previews unsaved and do not expose executable details', async (t) => {
   const { api, inspected, catalogs, projectId } = await fixture(t)
+  const model = (id, name, efforts = ['low', 'medium', 'high']) => ({ id, name, efforts })
+  catalogs.alpha.push(
+    model('gpt-6.2-astra', 'GPT-6.2 Astra'),
+    model('gpt-6.10-astra', 'GPT-6.10 Astra'),
+    model('gpt-6.11-astra-healthcare', 'GPT-6.11 Astra Healthcare'),
+    model('gpt-6.2-sol', 'GPT-6.2 Sol')
+  )
+  catalogs.beta.push(
+    model('vendor/claude-fable-5-2', 'Claude Fable 5.2', ['high']),
+    model('vendor/claude-opus-5-5', 'Claude Opus 5.5'),
+    model('vendor/claude-sonnet-5', 'Claude Sonnet 5')
+  )
   const initial = await api.plan(projectId, true)
   assert.deepEqual(inspected, [
     ['alpha', true],
@@ -118,17 +131,52 @@ test('presets use refreshed catalogs, keep previews unsaved and do not expose ex
   assert.equal(initial.configured, false)
   assert.equal(initial.policy.mode, 'ask')
   assert.deepEqual(initial.policy.allowed, ['alpha', 'beta'])
-  assert.deepEqual(initial.policy.roles[0].choices[0], alpha)
-  assert.equal(initial.policy.roles[1].choices[0].effort, 'brief')
+  assert.deepEqual(
+    initial.policy.roles[0].choices.map((x) => [x.model, x.effort]),
+    [
+      ['gpt-6.10-astra', 'high'],
+      ['vendor/claude-fable-5-2', 'high'],
+      ['vendor/claude-opus-5-5', 'high']
+    ]
+  )
+  assert.deepEqual(
+    initial.policy.roles[1].choices.map((x) => [x.model, x.effort]),
+    [
+      ['vendor/claude-sonnet-5', 'high'],
+      ['gpt-6.2-sol', 'high']
+    ]
+  )
+  assert.deepEqual(initial.policy.roles[2].choices, initial.policy.roles[1].choices)
+  assert.deepEqual(
+    initial.policy.roles[3].choices.map((x) => [x.model, x.effort]),
+    [
+      ['vendor/claude-opus-5-5', 'medium'],
+      ['gpt-6.2-sol', 'high']
+    ]
+  )
   assert.doesNotMatch(JSON.stringify(initial.catalogs), /executable|stamp/)
-  catalogs.alpha[1].efforts = ['tiny', 'deep']
-  for (const [preset, effort] of [
-    ['quality', 'deep'],
-    ['economical', 'tiny']
-  ]) {
-    const preview = await api.action({ action: 'preset', preset })
-    assert.equal(preview.policy.roles[0].choices[0].effort, effort)
-  }
+  const eco = await api.action({ action: 'preset', scope: 'user', preset: 'eco' })
+  assert.deepEqual(
+    eco.recommendations.design.map((x) => [x.family, x.effort, x.unavailable]),
+    [
+      ['Astra', 'medium', undefined],
+      ['Fable', 'medium', 'Effort unavailable'],
+      ['Opus', 'medium', undefined]
+    ]
+  )
+  assert.deepEqual(
+    eco.policy.roles[3].choices.map((x) => x.effort),
+    ['low', 'medium']
+  )
+  const quality = await api.action({ action: 'preset', scope: 'user', preset: 'quality' })
+  assert.deepEqual(
+    quality.policy.roles[3].choices.map((x) => [x.model, x.effort]),
+    [
+      ['vendor/claude-opus-5-5', 'high'],
+      ['gpt-6.10-astra', 'high']
+    ]
+  )
+  assert.equal((await api.plan(projectId)).preset, 'balanced')
   assert.equal((await api.read()).configured, false)
   await assert.rejects(api.resolve(projectId, { role: 'design' }), /off/)
 })
@@ -161,6 +209,17 @@ test('resolves priorities, aliases and explicit overrides without crossing allow
   await assert.rejects(resolve({ provider: 'alpha' }), /unavailable/)
   const preview = await api.action({ action: 'save', policy: { ...p, allowed: ['beta'] } })
   assert.match(preview.warnings.join(' '), /disabled/)
+  assert.deepEqual(
+    preview.catalogs.map((catalog) => catalog.id),
+    ['alpha', 'beta']
+  )
+  inspected.length = 0
+  const plan = await api.plan(projectId, true)
+  assert.deepEqual(
+    plan.catalogs.map((catalog) => catalog.id),
+    ['beta']
+  )
+  assert.deepEqual(inspected, [['beta', true]])
   inspected.length = 0
   assert.deepEqual(await resolve(), beta)
   assert.deepEqual(inspected, [['beta', false]])
@@ -271,35 +330,51 @@ test('an in-flight catalog lookup cannot dispatch with a withdrawn policy', asyn
   await assert.rejects(delayed.resolve(projectId, { role: 'design' }), /settings changed/)
 })
 
-test('starter routing follows the plugin template for live families and preserves CLI effort names', async (t) => {
-  const { temp, service, catalogs, projectId } = await fixture(t)
-  const { pluginDirectory, pluginName } = await import('../lib/agents.js')
-  const checkout = join(temp, 'plugins')
-  const target = join(pluginDirectory(checkout), pluginName('video-pipeline'), 'templates')
-  await mkdir(target, { recursive: true })
-  await writeFile(
-    join(target, 'channel.json'),
-    JSON.stringify({
-      working: {
-        agents: {
-          design: ['missing', 'opus', 'astra'],
-          bulk: ['astra'],
-          delegate: true,
-          effort: 'invented'
-        }
-      }
+test('desktop models are shared across libraries and modes while permissions and overrides stay local', async (t) => {
+  const { api, temp, service, catalogs, projectId, home } = await fixture(t)
+  const slides = new Store(join(temp, 'Slides studio'))
+  const other = service({ store: slides })
+  const { id: presentationId } = await slides.create({ name: 'Deck', template: 'presentation' })
+  catalogs.alpha.push({ id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', efforts: ['medium', 'high'] })
+  catalogs.beta.push({ id: 'claude-opus-5', name: 'Claude Opus 5', efforts: ['low', 'medium', 'high'] })
+  const permit = (api, allowed, projectId) =>
+    api.action({
+      action: 'save',
+      scope: 'permissions',
+      projectId,
+      policy: { mode: 'ask', limit: 1, fallback: 'ask', allowed }
     })
+  await api.action({ action: 'save', scope: 'user', preference: { preset: 'eco' } })
+  assert.equal((await other.plan(presentationId)).preset, 'eco')
+  assert.equal((await service({ home: join(temp, 'other-user') }).plan(projectId)).preset, 'balanced')
+  await assert.rejects(other.resolve(presentationId, { role: 'design' }), /off/)
+  await permit(api, ['alpha'])
+  await permit(other, ['beta'])
+  assert.deepEqual(await api.resolve(projectId, { role: 'design' }), {
+    provider: 'alpha',
+    model: 'gpt-6.3-astra',
+    effort: 'medium'
+  })
+  assert.deepEqual(await other.resolve(presentationId, { role: 'design' }), {
+    provider: 'beta',
+    model: 'claude-opus-5',
+    effort: 'medium'
+  })
+  assert.equal(
+    (await other.resolve(presentationId, { role: 'design', model: 'claude-opus-5', effort: 'high' }))
+      .effort,
+    'high'
   )
-  const api = service({ checkout: () => checkout })
-  const { policy } = await api.plan(projectId)
-  assert.equal(policy.mode, 'ask')
-  assert.deepEqual(
-    policy.roles[0].choices.map((x) => x.provider),
-    ['beta', 'alpha']
-  )
-  assert.deepEqual(policy.roles[1].choices[0], { ...alpha, effort: 'brief' })
-  assert.equal((await api.read(projectId)).configured, false)
-  catalogs.beta.push({ id: 'opus', name: 'Opus', efforts: [] })
-  await api.action({ action: 'save', policy })
-  assert.equal((await api.resolve(projectId, { role: 'design', model: 'Opus' })).model, 'opus')
+  await assert.rejects(other.resolve(presentationId, { role: 'design', provider: 'alpha' }), /disabled/)
+
+  await api.action({ action: 'save', projectId, policy: policy() })
+  await api.action({ action: 'save', scope: 'user', preference: { roles: policy().roles } })
+  assert.equal((await other.read(presentationId)).policy.roles[0].label, 'Story direction')
+  assert.deepEqual(await other.resolve(presentationId, { role: 'design' }), beta)
+  await api.action({ action: 'reset', scope: 'user' })
+  assert.equal((await other.read(presentationId)).preset, 'balanced')
+  assert.deepEqual(await api.resolve(projectId, { role: 'design' }), alpha)
+  assert.equal((await api.read(projectId)).roleSource, 'production')
+  const path = join(home, '.local/state/storybench-next')
+  assert.equal((await readdir(path)).includes('delegation-preferences.json'), false)
 })

@@ -18,7 +18,7 @@ Creative/
     Assets/                   Reusable graphics, references, scripts and notes
     Drafts/Video/             Review cuts
     Drafts/Slides/            Named live deck folders, PDFs or slide images
-    Release/Video/            Approved outputs, captions, copy
+    Release/Video/            One folder per video package, or standalone outputs
     Release/Slides/           Approved decks and handouts
     Work/                     Explicitly disposable processing outputs
 ~~~
@@ -46,6 +46,20 @@ to removed files are dropped and existing notes retain the previous ID.
 Renaming the entire production folder preserves the production ID. Keep one
 copy of a production per workspace.
 
+## Review and release
+
+Retire hides a review without moving or deleting its media. Its notes become
+read-only and stop appearing in agent prompts. Restore makes it active again.
+Only an explicit replacement links versions. Independent Shorts can be active
+alongside the full video.
+
+Copy to Release gives each video a new folder under `Release/Video`. It includes
+the video, `titles.txt` with the selected title first, `description.txt`, and
+copies of attached thumbnail images and captions. The production manifest tracks
+the selected thumbnail, status, date and optional URL. Edit copy in Storybench.
+If you edit a text file outside Storybench, move that copy aside before updating
+the corresponding text in the app. Consumed releases stay on disk.
+
 ## Cleanup
 
 Automatic cleanup starts **off**. If enabled, the web server sweeps on startup
@@ -54,11 +68,11 @@ Choose 0–3650 days for each category. Zero days allows immediate cleanup.
 Pin anything you need to keep.
 
 - **Work** defaults to seven days after upload or explicit agent registration.
-- **Drafts** default to 30 days after another managed standalone draft arrives
-  in that mode. Direct children of Drafts/Video ending in MP4, MOV, WebM, MKV or
-  M4V form a single sequence. Direct PDF files in Drafts/Slides form another.
-  Only nonempty files count. Each sequence keeps its latest registered draft.
-  If you develop multiple alternatives, pin each one you want to retain.
+- **Drafts** created with the review gallery stay protected, including retired
+  versions. Uploading a Short cannot expire another cut. The draft age setting
+  only applies to legacy managed standalone drafts already superseded by a
+  later legacy draft in the same mode. Its default is 30 days. Editing a
+  legacy draft’s details, retiring it or copying it to Release protects it.
 - Source, assets, release files, slide image sequences, pins, files attached
   to story beats and files with unresolved comments never expire.
 - Files discovered on disk are unmanaged until explicitly registered. A changed

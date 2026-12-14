@@ -155,6 +155,11 @@ export function createChat({ api, toast, refresh }) {
       if (r.box) info.push('Box')
       if (s.noteId) info.push('Feedback')
     }
+    const active = new Set(
+      project.files.filter((f) => f.kind === 'draft' && !f.retired).map((f) => f.id)
+    )
+    const open = project.notes.filter((n) => active.has(n.fileId) && !n.resolved && !n.addressed).length
+    if (open) info.push(open + (open === 1 ? ' open note' : ' open notes'))
     const label = info.join(' · ')
     const el = $('.agent-source b')
     if (el.textContent !== label) {

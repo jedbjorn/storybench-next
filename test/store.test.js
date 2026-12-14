@@ -126,7 +126,7 @@ test('Concurrent and interrupted streams never overwrite files or expose partial
   assert.deepEqual(fs.readdirSync(path.join(store.root, folder, 'Work')), [])
 })
 
-test('Retention starts at supersession and skips raw material, current cuts, image groups and unapproved previews', async (t) => {
+test('Legacy draft retention starts at supersession and skips raw material, current cuts, image groups and unapproved previews', async (t) => {
   const start = Date.now()
   t.mock.timers.enable({ apis: ['Date'], now: start })
   const day = 86400000
@@ -141,6 +141,11 @@ test('Retention starts at supersession and skips raw material, current cuts, ima
   const work = await upload(store, id, 'scratch')
   t.mock.timers.tick(day * 35)
   await upload(store, id, 'v2.mp4', 'draft')
+  // These two versions had already been registered before draft retirement existed.
+  const manifest = path.join(store.root, (await store.get(id)).folder, '.storybench.json')
+  const legacy = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+  for (const file of legacy.files) delete file.retired
+  fs.writeFileSync(manifest, JSON.stringify(legacy))
   const preview = await store.cleanup()
   assert.deepEqual(
     preview.items.map((i) => i.fileId),

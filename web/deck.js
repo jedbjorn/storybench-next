@@ -7,12 +7,13 @@ export const isDeck = (file) =>
   file.mode === 'slides' &&
   /^Drafts\/Slides\/[^/]+\/index\.html$/.test(file.path)
 const folder = (file) => file.path.slice(0, -'index.html'.length)
-export const draftName = (file) => (isDeck(file) ? file.path.split('/')[2] : file.name)
+export const draftName = (file) => file.title || (isDeck(file) ? file.path.split('/')[2] : file.name)
 
-export function reviewFiles(project, mode) {
+export function reviewFiles(project, mode, retired = false) {
   const drafts = project.files.filter((f) => f.kind === 'draft' && f.mode === mode && !f.missing)
   const folders = new Set(drafts.filter(isDeck).map(folder))
   return drafts
+    .filter((f) => !!f.retired === retired)
     .filter((f) => isDeck(f) || !folders.has(f.path.split('/').slice(0, 3).join('/') + '/'))
     .reverse()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

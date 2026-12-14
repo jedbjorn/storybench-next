@@ -35,12 +35,27 @@ The [presentation](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651d
 
 ## Choose who does the work
 
-Open **Connect agents → Delegation**. Review **Balanced**, **Quality first** or **Economical**. The starter profile uses the pipeline template’s ordered model families where an installed client reports an unambiguous match. It fills other choices from live CLI catalogs. The library uses the video template and a production uses its current mode. Effort suggestions use the order reported by the CLI. Check cost and capability with your provider. You can edit any recommendation before saving.
+In **Connect agents → Delegation**, choose **Desktop model preferences**.
+These choices follow your desktop account across libraries, video and slides.
+Storybench checks each role’s preferences against the installed clients and
+shows unavailable models or effort levels. Choose **Customize model choices**
+for a different order or additional roles.
 
-1. Choose **Ask before delegating**, **Automatic**, or **Off**. No Storybench worker runs before you save a profile. Automatic allows the lead to dispatch jobs through permitted clients and can consume extra quota. Each client may send production content to providers on its account. Its native permissions and prompts still apply.
-2. Select the permitted clients, a limit of one to six concurrent workers per production and what the lead should do if no choice is available. Restrict work libraries to approved clients. An allowed CLI such as OpenCode may have multiple connected providers.
-3. Edit each role’s ordered choices and efforts. **Design** covers editorial decisions and **Bulk** covers production work such as rendering and checks. Add roles for other work. **Save defaults** applies to this library.
-4. In a production, choose **Delegation** for a separate override. **Preview import** reads `working.agents` from `Pipeline/Video/channel.json` or `Pipeline/Slides/presentations.json`. Check warnings for unavailable models or effort levels. **Save override** replaces the inherited table for this production. **Use library defaults** removes the override. Neither operation edits a plugin profile.
+| Role | Balanced | Eco | Quality |
+| --- | --- | --- | --- |
+| Design | Astra, Fable, Opus · High | Same order · Medium | Same order · High |
+| Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High |
+| Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High |
+
+Choose **Library permissions** to enable delegation, select permitted clients,
+set a concurrency limit and choose a fallback. No worker runs until you save a
+policy. Automatic delegation can consume extra quota. Each permitted client
+can send project material to providers on its account.
+
+Existing library or production model overrides take priority. Use **Use
+inherited model choices** and save to return to the parent choices. A production
+can preview a pipeline profile and save its own override. Import leaves the
+pipeline files unchanged.
 
 Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence within the permitted clients. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
 
@@ -48,11 +63,18 @@ The lead decides when a task merits a worker. For a substantial job it can call 
 
 External MCP clients can use these tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar, even in Automatic mode. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
 
-Settings live under `~/.local/state/storybench-next` for this desktop account, keyed by library path and optional production ID. Moving a library requires reviewing settings again. Sharing a production does not transfer your delegation permissions.
+Settings live under `~/.local/state/storybench-next` for this desktop account. Permissions are keyed by library path and optional production ID. Moving a library requires reviewing settings again. Sharing a production does not transfer your delegation permissions.
 
 ## In-app chat
 
 Install and sign in to a supported coding CLI under the desktop account that runs Storybench. Open a production and click **Agent**. You can drag the panel edge to resize it. Opening the panel reads the selected client’s capabilities. Sending starts a turn in the production directory with a temporary Storybench MCP registration. This leaves existing client registrations alone. Use Enter to send and Shift+Enter for a line break.
+
+Every in-app turn, including a queued message when it starts, checks the active
+drafts for open notes. The lead and workers receive counts and draft identifiers.
+External agents see this summary through `workspace_overview`. Retired and missing
+files stay out of feedback queries. Addressed notes wait for your verification.
+Reopen an item to put it back on the agent’s list. Leaving feedback alone
+does not start a turn.
 
 The line above the message tracks the active view. Each message takes a snapshot at send time. Changing views afterwards leaves the running request attached to the original production.
 
@@ -219,10 +241,18 @@ handoffs include an optional path to the sample's editable source.
 * `register_artifact` takes a project-relative path like `Drafts/Video/Cut 3.mp4`.
   Complete the file under a fresh name first. Registration is in place. Use
   `Assets`, `Drafts/Video`, `Drafts/Slides`, `Release/Video`, `Release/Slides` or
-  `Work` directly. Only register outputs you made. Work files and superseded
-  drafts may eventually expire. Keep source material out of these categories.
+  `Work` directly. Only register outputs you made. Work files may eventually expire. Keep source material out of these categories.
   Render drafts and exports directly to their destination where possible.
   Keep a single copy and preserve any dependencies needed to rebuild the edit.
+* After registering a draft, use `update_review` with projectId, fileId, the
+  latest revision and a patch. Set format to `long`, `short` or `presentation`.
+  Include tags and title. Only set previousId to retire a verified predecessor.
+  Pass titles, description, thumbnailIds and optional captionId for a publishing
+  video. Register approved Canva exports individually as Assets first.
+* Use `address_feedback` with projectId, revision, noteId and addressed to mark
+  completed changes before retiring the draft. Read a fresh revision for every
+  change. Feedback queries default to actionable notes. Pass includeResolved
+  to also see addressed and resolved notes on active drafts.
 * The creator resolves comments in the app. A new draft leaves comments on the
   original version. Publishing, cleanup, and external sharing remain outside
   the MCP tools. Independently installed agents can have broader filesystem
@@ -257,7 +287,14 @@ plugin creates the project, resolves a paper edit and renders the cut.
 
 ### Thumbnail and slide graphic options
 
-Ask your agent for local proofs. Have it save each distinct image under
+For a publishing video, the Storybench plugin asks the agent for three title
+suggestions, a description and three distinct Canva thumbnails unless you opt
+out. Decide the visual direction together using your brand style. After Canva
+authorization, the agent registers each export and links it to that draft.
+Open **Edit details** to choose a title and thumbnail for the video. This
+selection is independent of the production-wide Compare choice.
+
+You can also ask for local proofs. Have the agent save each distinct image under
 `Assets` once and register that project-relative file with its title.
 
 ```json

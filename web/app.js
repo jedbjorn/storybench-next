@@ -4,7 +4,9 @@ import { createChat } from './chat.js'
 import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
-import { mountReview } from './review.js'
+import { mountGallery, openNotes, releaseFiles } from './gallery.js'
+import { editDetails, packageIds } from './delivery.js'
+import { isDeck, reviewFiles } from './deck.js'
 import { templates } from './templates.js'
 import { assetsPage, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
 const $ = (q) => document.querySelector(q),
@@ -14,7 +16,6 @@ let data,
   p,
   page,
   pid,
-  focus,
   teardown,
   referenceDrop,
   timer,
@@ -65,7 +66,7 @@ const chat = createChat({
     if (
       modal.open ||
       page === 'direction' ||
-      page === 'review' ||
+      ['review', 'release'].includes(page) ||
       document.querySelector('.file-search input')?.value
     ) {
       $('#alert').innerHTML =
@@ -128,12 +129,25 @@ function home() {
        .filter(
          (f) =>
            f.kind === 'draft' &&
+           !f.retired &&
+           !f.missing &&
            f.mode === x.mode &&
            /\.(jpg|jpeg|webp|png|mp4|webm|mov|pdf)$/i.test(f.name)
        )
        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-     const n = x.notes.filter((n) => !n.resolved).length
-     return `<a href="#p/${x.id}" class="card production" data-name="${esc(x.name.toLowerCase())}"><div class="cover">${f ? '<img loading="lazy" src="/' + (/\.(mp4|mov|webm|pdf)$/i.test(f.name) ? 'poster' : 'media') + '/' + x.id + '/' + f.id + '" alt="">' : art(x.template)}<span>${icon(x.mode === 'video' ? 'video' : 'presentation', 15)} ${modes[x.mode]}</span></div><div><h3>${esc(x.name)}</h3><p>${x.beats.length} beat${x.beats.length === 1 ? '' : 's'} · ${x.files.length} file${x.files.length === 1 ? '' : 's'}${n ? ' · ' + n + ' open notes' : ''}</p><small>${when(x.updatedAt)}</small></div></a>`
+     const n = openNotes(x).length
+     const active = reviewFiles(x, 'video').length + reviewFiles(x, 'slides').length
+     const releases = releaseFiles(x, null)
+     const consumed = releases.filter((f) => f.consumed).length
+     const progress = [
+       active && active + (active === 1 ? ' review' : ' reviews'),
+       n && n + (n === 1 ? ' open note' : ' open notes'),
+       releases.length > consumed && releases.length - consumed + ' staged',
+       consumed && consumed + ' consumed'
+     ]
+       .filter(Boolean)
+       .join(' · ')
+     return `<a href="#p/${x.id}" class="card production" data-name="${esc(x.name.toLowerCase())}"><div class="cover">${f ? '<img loading="lazy" src="/' + (/\.(mp4|mov|webm|pdf)$/i.test(f.name) ? 'poster' : 'media') + '/' + x.id + '/' + f.id + '" alt="">' : art(x.template)}<span>${icon(x.mode === 'video' ? 'video' : 'presentation', 15)} ${modes[x.mode]}</span></div><div><h3>${esc(x.name)}</h3><p>${progress || x.beats.length + (x.beats.length === 1 ? ' beat' : ' beats') + ' · ' + x.files.length + (x.files.length === 1 ? ' file' : ' files')}</p><small>${when(x.updatedAt)}</small></div></a>`
    })
    .join('')}</div><p id="none" hidden>No matching productions.</p>`
  }
@@ -149,9 +163,7 @@ function project() {
     direction: 'Style',
     history: 'History'
   }
-  const open = p.notes.filter(
-    (n) => !n.resolved && p.files.some((f) => f.id === n.fileId && f.mode === p.mode)
-  ).length
+  const open = openNotes(p, p.mode).length
   return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><a href="#agents/delegation/${pid}" class="dg-entry" aria-label="Production delegation" title="Production delegation">${icon('workflow', 16)} <span>Delegation</span></a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
  <header class="heading"><div class="title"><h1>${esc(p.name)}</h1><button class="icon-btn" data-do="rename" title="Rename production">${icon('pencil', 16)}</button><button class="icon-btn" data-do="folder" title="Open folder">${icon('folder-open', 18)}</button></div>
  <div class="switch">${Object.entries(modes)
@@ -238,10 +250,6 @@ async function save(patch) {
     throw e
   }
 }
-function select(fileId) {
-  focus = fileId
-  return render()
-}
 async function render() {
   const seq = ++renderId
   const [route, id, tab, detail] = location.hash.slice(1).split('/')
@@ -253,20 +261,28 @@ async function render() {
   data = state
   data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   if (pid !== id || page !== tab) {
-    focus = null
     picked.clear()
     category = ''
   }
   p = route === 'p' ? data.projects.find((x) => x.id === id) : null
   pid = p?.id
-  // A specimen link opens a specific draft without changing the saved production mode.
+  // An item link can point to the other mode without changing the saved default.
   const sample =
-    p && tab === 'review' && detail
-      ? p.files.find((f) => f.id === detail && f.kind === 'draft' && f.mode)
+    p && ['review', 'release'].includes(tab) && detail
+      ? p.files.find(
+          (f) => f.id === detail && f.kind === (tab === 'review' ? 'draft' : 'release') && f.mode
+        )
       : null
   if (sample) {
     p = { ...p, mode: sample.mode }
-    focus ??= sample.id
+  }
+  if (p && tab === 'release') {
+    // Switching between Staged and Consumed should never ZIP hidden cards.
+    const consumed = sample ? !!sample.consumed : detail === 'consumed'
+    const visible = new Set(
+      p.files.filter((f) => f.mode === p.mode && !!f.consumed === consumed).map((f) => f.id)
+    )
+    for (const id of picked) if (!visible.has(id)) picked.delete(id)
   }
   page = p ? tab || 'story' : ['style', 'agents', 'storage'].includes(route) ? route : 'home'
   document.title = (p ? p.name + ' • ' : '') + 'Storybench'
@@ -283,7 +299,8 @@ async function render() {
           : '<div id="view"></div>') +
     '</div></main>'
   let reviewContext
-  chat.bind(p, page, data.root, picked, () => reviewContext?.())
+  const selection = page === 'release' && sample ? new Set([sample.id]) : picked
+  chat.bind(p, page, data.root, selection, () => reviewContext?.())
   const view = $('#view')
   if (page === 'agents' && view) {
     mountSettings(view, { api, data, section: id, projectId: tab, promptForm, toast })
@@ -344,8 +361,13 @@ async function render() {
       toast('Retention settings saved')
     }
   } else if (p) {
-    if (page === 'review') {
-      teardown = mountReview(view, {
+    if (['review', 'release'].includes(page)) {
+      teardown = mountGallery(view, {
+        page,
+        picked,
+        post,
+        render,
+        promptForm,
         bindReview: (read) => {
           reviewContext = read
         },
@@ -353,13 +375,11 @@ async function render() {
         show,
         project: p,
         mode: p.mode,
-        fileId: focus,
+        fileId: detail,
         save,
-        select,
         toast,
         media,
-        poster,
-        upload: () => upload('draft')
+        poster
       })
     } else if (page === 'history') {
       const events = await api('history/' + pid)
@@ -381,8 +401,8 @@ async function render() {
           for (const other of view.querySelectorAll('[data-width]'))
             other.setAttribute('aria-pressed', String(other === size))
         }
-    } else if (['assets', 'release'].includes(page)) {
-      view.innerHTML = assetsPage(p, page, category, picked, media, poster)
+    } else if (page === 'assets') {
+      view.innerHTML = assetsPage(p, category, picked, media, poster)
       const search = $('.file-search input')
       if (search)
         search.oninput = () => {
@@ -417,16 +437,21 @@ function upload(kind, files) {
       const selected = files || values.getAll('files')
       const target = values.get('kind')
       const progress = form.querySelector('output')
-      let i = 0
+      let i = 0,
+        uploaded
       for (const file of selected) {
         if (!file?.name) throw Error('Choose a file')
         progress.textContent = 'Adding ' + ++i + ' of ' + selected.length + ' · ' + file.name
         const query = new URLSearchParams({ kind: target, name: file.name })
         if (['draft', 'release'].includes(target)) query.set('mode', context.mode)
         const row = await api('add/' + context.id + '?' + query, file)
-        if (target === 'draft' && (context.mode === 'video' || i === 1)) focus = row.id
+        if (target === 'draft' && (context.mode === 'video' || i === 1)) uploaded = row.id
       }
       category = ''
+      if (context.id === pid && page === 'review' && uploaded)
+        history.replaceState(null, '', '#p/' + pid + '/review/' + uploaded)
+      if (context.id === pid && page === 'release' && target === 'release')
+        history.replaceState(null, '', '#p/' + pid + '/release')
       await render()
       toast('Added ' + i + (i === 1 ? ' file' : ' files'))
     }
@@ -453,20 +478,13 @@ document.addEventListener('click', async (e) => {
         'Create sample',
         async () => {
           const sample = await api('sample', {})
-          location.hash = 'p/' + sample.id + '/review'
+          location.hash = 'p/' + sample.id + '/review/' + sample.files.find(isDeck).id
         }
       )
     case 'new':
       return create(id)
     case 'mode':
       if (id !== p.mode) {
-        if (page === 'review' && location.hash.split('/').length > 3) {
-          if (data.projects.find((x) => x.id === pid).mode !== id)
-            await post('update', { revision: p.revision, patch: { mode: id } })
-          location.hash = 'p/' + pid + '/review'
-          return
-        }
-        focus = null
         picked.clear()
         await save({ mode: id })
       }
@@ -592,20 +610,12 @@ document.addEventListener('click', async (e) => {
       await post('pin', { fileId: id, pinned: !file.pinned })
       await render()
       break
+    case 'edit-file':
     case 'release':
-      return promptForm(
-        'Copy draft to Release?',
-        '<p>Keep a separate copy of ' +
-          esc(file.name) +
-          ' for delivery. This uses up to ' +
-          size(file.size) +
-          ' more space. The draft and its feedback stay in Review.</p>',
-        'Copy to Release',
-        async () => {
-          await post('release', { fileId: id })
-          await render()
-          toast('Added to Release')
-        }
+      return editDetails(
+        file,
+        { project: p, post, promptForm, render, toast, media },
+        action === 'release'
       )
     case 'copy':
       await navigator.clipboard.writeText(data.connections.find((x) => x.id === id).config)
@@ -624,7 +634,9 @@ document.addEventListener('click', async (e) => {
       break
     }
     case 'package': {
-      const files = p.files.filter((f) => picked.has(f.id))
+      const selection = p.files.filter((f) => picked.has(f.id))
+      const ids = new Set(selection.flatMap(packageIds))
+      const files = page === 'release' ? p.files.filter((f) => ids.has(f.id)) : selection
       if (!files.length) return
       show(
         '<h2>Package files</h2><p>Check the contents before sharing. Only these files will be included.</p><div class="filelist">' +

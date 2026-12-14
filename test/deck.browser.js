@@ -102,6 +102,7 @@ try {
   console.log('PASS offline plugin build, MCP registration and human beat handoff')
 
   await link('Review').click()
+  await page.locator('.ga-open').first().click()
   const frame = page.frameLocator('iframe[title="Live deck"]')
   const slide = page.getByLabel('Slide number', { exact: true })
   await slide.fill('3')

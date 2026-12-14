@@ -3,9 +3,9 @@ import { esc, icon } from './ui.js'
 const tabs = { plugins: 'Plugins', delegation: 'Delegation', setup: 'MCP setup' }
 const clients = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' }
 const presets = [
-  ['balanced', 'Balanced', 'Between speed and detail', 'scale'],
-  ['quality', 'Quality first', 'Higher effort for every role', 'sparkles'],
-  ['economical', 'Economical', 'Lower effort, one worker', 'leaf']
+  ['balanced', 'Balanced', 'High effort with a lighter review option', 'scale'],
+  ['eco', 'Eco', 'Lower effort across roles', 'leaf'],
+  ['quality', 'Quality', 'High effort across roles', 'sparkles']
 ]
 const option = (id, name, value) =>
   `<option value="${esc(id)}" ${id === value ? 'selected' : ''}>${esc(name)}</option>`
@@ -194,7 +194,39 @@ function routeTable({ policy, catalogs }, names) {
     .join('')
 }
 
-function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
+function modelSummary({ policy, catalogs, recommendations }) {
+  const modelName = ({ provider, model }) => {
+    const client = catalogs.find((c) => c.id === provider)
+    return client?.models.find((m) => m.id === model)?.name || model || 'Client setting'
+  }
+  const choiceStatus = ({ provider, model, effort }) => {
+    const client = catalogs.find((c) => c.id === provider)
+    if (!policy.allowed.includes(provider)) return 'Client not allowed'
+    if (!client) return 'Client unavailable'
+    const selected = client.models.find((m) => (model ? m.id === model : m.default))
+    if (model && !selected) return 'Model unavailable'
+    if (effort && !selected?.efforts.includes(effort)) return 'Effort unavailable'
+    return ''
+  }
+  return policy.roles
+    .map(({ id, label, choices }) => {
+      const rows = recommendations?.[id] || choices.map((choice) => ({ choice }))
+      return `<article class="dg-route panel"><h3>${esc(label)}</h3><ol>${
+        rows
+          .map(
+            ({ family, effort, choice, unavailable = choiceStatus(choice) }) => `
+      <li><div><b>${esc(family || modelName(choice))}</b> ${effort || choice?.effort ? `<span class="dg-effort">${esc(effort || choice.effort)}</span>` : ''}</div>
+        <small ${unavailable ? 'class="dg-unavailable"' : ''}>${[choice && family && modelName(choice), choice && (catalogs.find((c) => c.id === choice.provider)?.name || choice.provider), unavailable].filter(Boolean).map(esc).join(' · ')}</small></li>`
+          )
+          .join('') || '<li>No choices</li>'
+      }</ol></article>`
+    })
+    .join('')
+}
+
+function delegationEditor(el, { api, data, projectId: target, toast, promptForm }) {
+  const user = target === 'preferences'
+  const projectId = user ? undefined : target
   const project = data.projects.find((p) => p.id === projectId)
   if (projectId && !project) {
     el.innerHTML =
@@ -204,12 +236,16 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
   let state,
     dirty = false,
     preview = '',
+    editingModels = false,
     selectedMode = project?.mode
+  const scope = user ? 'user' : 'permissions'
+  const localSource = project ? 'production' : 'library'
   const load = async (action = 'read', extra = {}) => {
     if (el.hasAttribute('aria-busy')) return
     el.setAttribute('aria-busy', 'true')
     try {
-      state = await api('delegation', { action, projectId, ...extra })
+      state = await api('delegation', { action, projectId, scope, ...extra })
+      editingModels = user ? !state.preset : state.roleSource === localSource
       preview =
         action === 'preset'
           ? presets.find(([id]) => id === extra.preset)[1] + ' preset'
@@ -218,7 +254,14 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
             : ''
       dirty = !!preview
       draw()
-      if (action === 'save') toast(project ? 'Production override saved' : 'Delegation defaults saved')
+      if (action === 'save')
+        toast(
+          user
+            ? 'Model preferences saved'
+            : project
+              ? 'Production override saved'
+              : 'Library permissions saved'
+        )
       if (action === 'reset') toast('Using library defaults')
     } catch (error) {
       if (state) toast(error.message)
@@ -230,45 +273,54 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
   }
 
   function draw() {
-    const { policy, catalogs, inherited, configured, warnings } = state
+    const { policy, catalogs, inherited, configured, warnings, preset, roleSource } = state
     const names = clientNames(catalogs, policy)
+    const presetLabel = presets.find(([id]) => id === preset)?.[1]
     const status = preview
       ? preview + ' · Preview'
       : dirty
         ? 'Unsaved changes'
-        : !configured
-          ? 'Not yet configured'
-          : inherited
-            ? 'Using library defaults'
-            : project
-              ? 'Production override'
-              : 'Library defaults saved'
+        : user
+          ? presetLabel || 'Custom'
+          : !configured
+            ? 'Not yet configured'
+            : inherited
+              ? 'Using library defaults'
+              : project
+                ? 'Production override'
+                : 'Library permissions saved'
     const choices = (map, key) =>
       Object.entries(map)
         .map(([id, label]) => option(id, label, policy[key]))
         .join('')
     const canReset = project && configured && !inherited
-    const scope = project ? 'This production' : 'Library default'
-    const hint = !configured ? 'Starter profile · Save to enable your settings' : scope
+    const modelSource = roleSource === 'library' ? 'Library model override' : 'Desktop model preferences'
     el.innerHTML = `<div class="dg-scope bar">
-      <div><h2>Delegation</h2>${badge(status, configured && !dirty)}</div>
-      <div><select aria-label="Profile scope" data-field="scope">${option('', 'Library default', projectId || '')}${data.projects.map((p) => option(p.id, p.name, projectId)).join('')}</select>${refresh()}</div>
+      <div><h2>${user ? 'Model preferences' : 'Delegation permissions'}</h2>${badge(status, configured && !dirty)}</div>
+      <div><select aria-label="Profile scope" data-field="scope">${option('preferences', 'Desktop model preferences', target)}${option('', 'Library permissions', target || '')}${data.projects.map((p) => option(p.id, p.name, target)).join('')}</select>${refresh()}</div>
     </div>
-    <p>${project ? `Set an override just for <a class="textlink" href="#p/${project.id}">${esc(project.name)} ${icon('arrow-up-right', 14)}</a>.` : 'Set defaults for productions without an override. Choose a production above to customize it.'}</p>
-    <div class="dg-presets">${presets
-      .map(
-        ([id, label, desc, glyph]) => `
-      <button data-dg="preset" data-preset="${id}" aria-pressed="${preview === label + ' preset'}">
+    <p>${user ? 'Choose your preferred worker models across Storybench libraries, video and slides.' : project ? `Set permissions for <a class="textlink" href="#p/${project.id}">${esc(project.name)} ${icon('arrow-up-right', 14)}</a>.` : 'Set delegation permissions for this library.'}</p>
+    ${
+      user
+        ? `<div class="dg-presets">${presets
+            .map(
+              ([id, label, desc, glyph]) => `
+      <button data-dg="preset" data-preset="${id}" aria-pressed="${id === preset && !editingModels}">
       ${icon(glyph, 21)}<span><b>${label}</b><small>${desc}</small></span></button>`
-      )
-      .join('')}</div>
+            )
+            .join('')}</div>`
+        : ''
+    }
     ${
       project
         ? `<div class="dg-import"><select aria-label="Pipeline profile" data-field="pipeline">${option('video', 'Video profile', selectedMode)}${option('slides', 'Slide profile', selectedMode)}</select>
     <button class="textlink" data-dg="import">${icon('file-input', 16)} Preview import</button></div>`
         : ''
     }
-    <section class="dg-permissions panel">
+    ${
+      user
+        ? ''
+        : `<section class="dg-permissions panel">
       <div class="dg-controls">
         <label>Delegation mode<select data-field="mode">${choices({ ask: 'Ask before delegating', auto: 'Automatic', off: 'Off' }, 'mode')}</select></label>
         <label>Workers at once<select data-field="limit">${Array.from({ length: 6 }, (_, i) => option(i + 1, i + 1, policy.limit)).join('')}</select></label>
@@ -282,16 +334,20 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
         })
         .join('')}</div>
       <p class="dg-policy">${policy.mode === 'auto' ? '<strong>Automatic delegation can consume extra quota.</strong> ' : policy.mode === 'off' ? '<strong>Delegation is off.</strong> ' : ''}Workers may share project content with permitted client accounts. External MCP requests always need initial approval in Storybench.</p>
-    </section>
+    </section>`
+    }
     ${warnings.length && (!dirty || preview) ? `<details class="dg-warnings" ${preview ? 'open' : ''}><summary>${warnings.length} profile note${warnings.length === 1 ? '' : 's'}</summary><ul>${warnings.map((w) => '<li>' + esc(w) + '</li>').join('')}</ul></details>` : ''}
-    <div class="bar dg-table-heading"><h2>Worker roles</h2><button class="btn" data-dg="role" ${policy.roles.length >= 24 ? 'disabled' : ''}>${icon('plus', 16)} Add role</button></div>
-    <p>Storybench tries the first available choice for each role. Effort options come from each client’s model list. Check pricing with your provider.</p>
-    <div class="dg-table">${routeTable(state, names) || '<p>Add a role to choose its preferred clients.</p>'}</div>
+    <div class="bar dg-table-heading"><h2>Worker roles</h2><div class="actions">
+      ${editingModels ? `<button class="btn" data-dg="role" ${policy.roles.length >= 24 ? 'disabled' : ''}>${icon('plus', 16)} Add role</button>` : user || project ? '<button class="btn" data-dg="customize">Customize model choices</button>' : ''}
+      ${!user && editingModels ? '<button class="textlink" data-dg="use-desktop">Use inherited model choices</button>' : ''}
+    </div></div>
+    <p>${user || editingModels ? 'Storybench tries the first available choice for each role.' : roleSource === localSource ? 'Inherited model choices will apply after saving.' : `${modelSource} · <a class="textlink" href="#agents/delegation${roleSource === 'library' ? '' : '/preferences'}">Edit model preferences</a>`}</p>
+    <div class="dg-table ${editingModels ? '' : 'dg-summary'}">${editingModels ? routeTable(state, names) || '<p>Add a role to choose its preferred clients.</p>' : roleSource !== localSource ? modelSummary(state) : ''}</div>
     <div class="dg-save">
-      <small>${dirty ? 'Preview only · Save to apply' : hint}</small>
+      <small>${dirty ? 'Save to apply your changes' : ''}</small>
       ${canReset ? '<button class="textlink" data-dg="reset">Use library defaults</button>' : ''}
       ${dirty ? '<button class="btn" data-dg="discard">Discard</button>' : ''}
-      <button class="btn primary" data-dg="save">${icon('check', 16)} ${project ? 'Save override' : 'Save defaults'}</button>
+      <button class="btn primary" data-dg="save" ${user && !dirty ? 'disabled' : ''}>${icon('check', 16)} ${user ? 'Save model preferences' : project ? 'Save override' : 'Save permissions'}</button>
     </div>`
   }
 
@@ -315,7 +371,7 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
     }
     if (field === 'scope') {
       if (discard()) location.hash = 'agents/delegation' + (node.value ? '/' + node.value : '')
-      else node.value = projectId || ''
+      else node.value = target || ''
       return
     }
     const p = state.policy
@@ -340,8 +396,26 @@ function delegationEditor(el, { api, data, projectId, toast, promptForm }) {
     const target = e.target.closest('[data-dg]')
     if (!target || target.disabled || el.hasAttribute('aria-busy')) return
     const action = target.dataset.dg
-    if (action === 'save') return load('save', { policy: state.policy })
+    if (action === 'save') {
+      const { roles, ...permissions } = state.policy
+      return load(
+        'save',
+        user
+          ? { preference: editingModels ? { roles } : { preset: state.preset } }
+          : { policy: editingModels ? { ...permissions, roles } : permissions }
+      )
+    }
     if (action === 'discard') return load()
+    if (action === 'customize') {
+      editingModels = true
+      changed()
+      return
+    }
+    if (action === 'use-desktop') {
+      editingModels = false
+      changed()
+      return
+    }
     if (action === 'reset') {
       if (confirm('Remove this production’s override and use the library defaults?'))
         return load('reset')

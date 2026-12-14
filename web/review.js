@@ -33,43 +33,51 @@ function rectangle(a, b) {
 
 export function mountReview(el, ctx) {
   const { project, mode } = ctx
-  const files = reviewFiles(project, mode)
+  const file = project.files.find((f) => f.id === ctx.fileId)
+  const retired = !!file.retired
+  const files = reviewFiles(project, mode, retired)
   const supported = (f) => isDeck(f) || isVideo(f) || isImage(f) || isPdf(f)
-  const file = files.find((f) => f.id === ctx.fileId) || files.find(supported) || files[0]
   const slides = mode === 'slides'
   const $ = (sel) => el.querySelector(sel)
   const control = (key) => $(`[data-rv="${key}"]`)
   const formatHint = slides
     ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
     : 'Use a local MP4 or WebM preview.'
-  const upload = `<button class="btn${file ? '' : ' primary'}" data-rv="upload">${icon('upload', 16)} Upload draft</button>`
-  if (!file) {
-    el.innerHTML = `<section class="rv-empty"><div>${icon(slides ? 'presentation' : 'film', 28)}</div>
-      <h2>Review a ${slides ? 'slide deck' : 'video cut'}</h2>
-      <p>${formatHint} Draw on a ${slides ? 'slide' : 'frame'} and leave notes for your agent.</p>${upload}</section>`
-    control('upload').onclick = () => ctx.upload()
-    return () => {}
-  }
   const deck = isDeck(file)
+  const previous = project.files.find((f) => f.id === file.previousId && !f.missing)
+  const successor = project.files.find((f) => f.previousId === file.id && !f.missing)
+  const related = (other, label, glyph) =>
+    other
+      ? `<a class="icon-btn" href="#p/${project.id}/review/${esc(other.id)}" aria-label="${label}" title="${label} · ${esc(draftName(other))}">${icon(glyph, 17)}</a>`
+      : ''
   const pending = new Map()
-  for (const n of project.notes) if (!n.resolved) pending.set(n.fileId, (pending.get(n.fileId) || 0) + 1)
+  for (const n of project.notes)
+    if (!n.resolved && !retired) pending.set(n.fileId, (pending.get(n.fileId) || 0) + 1)
   const header = `<div class="rv-toolbar${deck ? ' rv-deck-toolbar' : ''}">
     <div class="rv-versions">${icon('history', 17)}
       <select aria-label="Draft version">
-        ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(draftName(f))}${isDeck(f) ? ' · Live deck' : ''}${i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
+        ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(draftName(f))}${isDeck(f) ? ' · Live deck' : ''}${!retired && i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
       </select>
     </div>
+    ${related(previous, 'Previous version', 'circle-arrow-left')}
+    ${related(successor, 'Next version', 'circle-arrow-right')}
+    <button class="btn" data-state-file="${esc(file.id)}">${icon(retired ? 'rotate-ccw' : 'archive', 15)} ${retired ? 'Restore' : 'Retire'}</button>
+    <button class="btn" data-do="edit-file" data-id="${esc(file.id)}">${icon('pencil', 15)} Edit details</button>
     ${
       deck
         ? deckActions()
-        : `<button class="btn" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)}</button>
+        : `<button ${retired ? 'hidden' : ''} class="btn primary" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)} Copy to Release</button>
     <a class="btn" aria-label="Download draft" title="Download draft" href="${esc(ctx.media(file))}" download="${esc(file.name)}">${icon('download', 16)}</a>`
     }
-    ${upload}
   </div>`
   const video = isVideo(file)
-  const session = sessions.get(file.id) || { time: 0, slide: 1, draft: '', resolved: false }
-  sessions.set(file.id, session)
+  const session = (!retired && sessions.get(file.id)) || {
+    time: 0,
+    slide: 1,
+    draft: '',
+    resolved: false
+  }
+  if (!retired) sessions.set(file.id, session)
   const notes = project.notes.filter((n) => n.fileId === file.id)
   el.innerHTML =
     header +
@@ -85,14 +93,15 @@ export function mountReview(el, ctx) {
         </div>
         <div class="rv-player-bar"><div class="rv-transport"></div>${tool('expand', 'Full screen', 'maximize')}</div>
       </div>
-      <div class="rv-markup">
+      <div class="rv-markup" ${retired ? 'hidden' : ''}>
         <button class="btn" data-rv="box" aria-pressed="false" disabled>${icon('square-dashed', 16)} Draw box</button>
         ${video ? `<button class="btn" data-rv="range" aria-pressed="false" disabled>${icon('between-horizontal-start', 16)} Mark start</button>` : ''}
         <span class="rv-tips"></span>
       </div>
     </div>
     <aside class="rv-notes">
-      <div class="rv-compose">
+      ${retired ? '<p class="ga-retired">This draft is retired. Restore it to update feedback.</p>' : ''}
+      <div class="rv-compose" ${retired ? 'hidden' : ''}>
         <h3>Feedback</h3>
         <div class="rv-anchor"><span></span>${tool('clear', 'Clear mark', 'x')}</div>
         <textarea rows="3" maxlength="4000" aria-label="Feedback" placeholder="Leave a note for your agent…"></textarea>
@@ -105,7 +114,6 @@ export function mountReview(el, ctx) {
     </aside>
   </section>`
   $('.rv-versions select').onchange = (e) => ctx.select(e.target.value)
-  control('upload').onclick = () => ctx.upload()
   const stage = $('.rv-stage'),
     frame = $('.rv-frame'),
     plane = $('.review-overlay')
@@ -155,7 +163,7 @@ export function mountReview(el, ctx) {
     return note.time <= session.time + 0.02 && session.time <= (note.end ?? note.time + 0.12)
   }
   ctx.bindReview(() => {
-    if (!ready) return {}
+    if (!ready || retired) return {}
     const selected =
       !session.box &&
       session.range == null &&
@@ -315,12 +323,23 @@ export function mountReview(el, ctx) {
       row.dataset.id = n.id
       const action = n.resolved ? 'Reopen' : 'Resolve'
       row.innerHTML = `<button class="rv-jump"><span>${icon(n.box ? 'square-dashed' : video ? 'clock' : 'presentation', 14)}
-          ${esc(headerTime(n))}</span>${esc(n.text)}</button>
-        ${tool('resolve', action, n.resolved ? 'rotate-ccw' : 'check')}`
+          ${esc(headerTime(n))}${n.addressed ? '<em>Addressed</em>' : ''}</span>${esc(n.text)}</button>
+        ${
+          retired
+            ? ''
+            : `<div>${tool('resolve', action, n.resolved ? 'rotate-ccw' : 'check')}
+        ${n.resolved ? '' : tool('address', n.addressed ? 'Request changes again' : 'Mark addressed', n.addressed ? 'message-square-reply' : 'check-check')}</div>`
+        }`
       row.querySelector('.rv-jump').onclick = () => jump(n)
-      row.querySelector('.rv-tool').onclick = () => {
-        session.selected = null
-        save(project.notes.map((item) => (item.id === n.id ? { ...n, resolved: !n.resolved } : item)))
+      if (!retired) {
+        const update = (patch) => {
+          session.selected = null
+          save(project.notes.map((item) => (item.id === n.id ? { ...n, ...patch } : item)))
+        }
+        row.querySelector('[data-rv=resolve]').onclick = () =>
+          update(n.resolved ? { resolved: false, addressed: false } : { resolved: true })
+        if (!n.resolved)
+          row.querySelector('[data-rv=address]').onclick = () => update({ addressed: !n.addressed })
       }
       container.append(row)
     }

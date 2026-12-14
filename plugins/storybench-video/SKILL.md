@@ -42,3 +42,26 @@ only for a genuine, locally saved Canva export. Include an approved Canva edit
 URL and one-based page if available. Canva is optional through your connector
 after opt-in. Never upload automatically. Share only explicitly approved artwork
 and public copy. The creator picks the option in Storybench. Keep alternatives.
+
+## Review and publishing in Storybench
+
+At the start of each assignment, check openFeedback and read project_context
+scope feedback before revising an active cut. Use address_feedback with the
+latest revision for each change you actually made. Leave resolution to the
+creator. Register each complete new video with register_artifact, then get
+a fresh revision from project_context scope files. Use update_review on the
+new fileId with patch.format long or short, title and relevant tags. Set
+previousId only for an explicit successor of that same cut, after verifying
+the render. This retires the old review and silences its feedback. Keep
+independent Shorts and alternate cuts active. Never delete earlier versions.
+
+For each publishing video, unless the creator opts out, prepare three title
+suggestions, a finished description and three distinct Canva thumbnails.
+Agree on direction with the creator using effective brand style. Follow the
+Canva approval rules above. If disconnected or awaiting permission, complete
+the copy and report thumbnails pending. Local proofs do not count as Canva
+exports. Use unique Assets filenames per video. Pass that video's exported
+file IDs as patch.thumbnailIds, its suggestions as titles, copy as description
+and optional registered SRT/VTT as captionId to update_review. Check scope
+files and options before replacing existing material. Leave the final choices
+to the creator. Storybench copies the package into its own folder on release.

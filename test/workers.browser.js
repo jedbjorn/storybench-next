@@ -145,6 +145,7 @@ try {
   const card = (text) => page.locator('.agent-worker').filter({ hasText: text })
   const done = () => button('Stop agent').waitFor({ state: 'hidden' })
   await page.goto(url + '/#p/' + projectId + '/review')
+  await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Agent')
   await page

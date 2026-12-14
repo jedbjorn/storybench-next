@@ -76,6 +76,7 @@ try {
     await click('Send message')
   }
   await page.goto(url + '/#p/' + projectId + '/review')
+  await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Agent')
   await click('Model settings')

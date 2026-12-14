@@ -708,3 +708,63 @@ test(
     )
   }
 )
+
+test('agents only receive actionable review feedback and can retire a verified predecessor', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const store = new Store(root)
+  const { id: projectId, folder } = await store.create({ name: 'Launch', template: 'blank' })
+  const get = (scope, extra = {}) => call('project_context', { projectId, scope, ...extra })
+  const create = async (name) => {
+    const path = 'Drafts/Video/' + name + '.mp4'
+    writeFileSync(join(root, folder, path), 'clip')
+    return (await call('register_artifact', { projectId, path })).fileId
+  }
+  const main = await create('Walkthrough')
+  const clip = await create('Short')
+  const draft = async (fileId, patch, revision) =>
+    call('update_review', {
+      projectId,
+      fileId,
+      revision: revision ?? (await get('summary')).revision,
+      patch
+    })
+  await draft(main, {
+    title: 'Full tour',
+    format: 'long',
+    tags: ['Launch'],
+    titles: ['One', 'Two', 'Three'],
+    description: 'Full description'
+  })
+  await draft(clip, { format: 'short' })
+  const { notes, revision } = await store.update(projectId, {
+    notes: [
+      { fileId: main, text: 'New opening' },
+      { fileId: clip, text: 'Faster' },
+      { fileId: clip, text: 'Done', resolved: true }
+    ]
+  })
+  assert.equal((await get('summary')).openFeedback, 2)
+  await call('address_feedback', { projectId, noteId: notes[1].id, addressed: true, revision })
+  assert.equal((await get('feedback')).total, 1)
+  await assert.rejects(draft(main, { retired: true }, revision))
+  const next = await create('Walkthrough 2')
+  await draft(next, { previousId: main, format: 'long' })
+  assert.equal((await call('workspace_overview')).items[0].openFeedback, 0)
+  assert.equal((await get('feedback', { includeResolved: true, fileId: main })).total, 0)
+  assert.equal((await get('feedback', { includeResolved: true })).total, 2)
+  await assert.rejects(
+    call('address_feedback', {
+      projectId,
+      noteId: notes[0].id,
+      addressed: true,
+      revision: (await get('summary')).revision
+    })
+  )
+  await draft(main, { retired: false })
+  assert.equal((await get('feedback')).items[0].text, 'New opening')
+  assert.equal((await get('files', { fileId: main })).items[0].description, 'Full description')
+  const release = await store.release(projectId, main)
+  await assert.rejects(draft(release.id, { title: 'Unauthorized' }))
+})

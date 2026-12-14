@@ -1,0 +1,252 @@
+import { art, esc, icon, size, when } from './ui.js'
+import { draftName, isDeck, reviewFiles } from './deck.js'
+import { mountReview } from './review.js'
+import { isImage, isPdf, isVideo } from './review-media.js'
+import { mountRelease, recordUse } from './delivery.js'
+
+export function openNotes(project, mode) {
+  const active = new Set(
+    project.files
+      .filter((f) => f.kind === 'draft' && !f.retired && !f.missing && (!mode || f.mode === mode))
+      .map((f) => f.id)
+  )
+  return project.notes.filter((n) => !n.resolved && active.has(n.fileId))
+}
+
+const groups = { long: 'Long Form', short: 'Short Form', other: 'Unclassified' }
+
+export function releaseFiles(project, mode = project.mode) {
+  const files = project.files.filter(
+    (f) => f.kind === 'release' && (!mode || f.mode === mode) && !f.missing
+  )
+  // A package can retain replaced images for safekeeping. They remain accessible in Assets.
+  const folder = (f) => f.path.slice(0, f.path.lastIndexOf('/'))
+  const packages = new Set(
+    files.filter((f) => f.sourceId && f.mode === 'video' && f.path.split('/').length === 4).map(folder)
+  )
+  return files
+    .filter((f) => f.sourceId || !packages.has(folder(f)))
+    .reverse()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+function card(file, ctx, count) {
+  const { project, page, media, poster, picked } = ctx
+  const draft = page === 'review'
+  const image =
+    file.thumbnailId && project.files.find((f) => f.id === file.thumbnailId && !f.missing && isImage(f))
+  const src = image
+    ? media(image)
+    : isImage(file)
+      ? media(file)
+      : isPdf(file) || isVideo(file)
+        ? poster(file)
+        : ''
+  const id = esc(file.id)
+  const name = esc(draftName(file))
+  const tags = file.tags || []
+  const label = isDeck(file)
+    ? 'Live deck'
+    : isVideo(file)
+      ? 'Video'
+      : file.name.split('.').at(-1).toUpperCase()
+  const date = file.consumedAt ? 'Used ' + esc(file.consumedAt.slice(0, 10)) : when(file.createdAt)
+  const feedback = count
+    ? `<span class="ga-count">${icon('message-square', 13)} ${count} open</span>`
+    : ''
+  const status = draft
+    ? file.retired
+      ? 'Restore'
+      : 'Retire'
+    : file.consumed
+      ? 'Move to staged'
+      : 'Mark consumed'
+  return `<article class="ga-card card" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
+    <a class="ga-open" href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
+      <div class="ga-cover">
+        ${src ? `${icon(isVideo(file) ? 'film' : 'image', 28)}<img alt="" loading="lazy" src="${src}">` : isDeck(file) ? art('presentation') : icon('file', 32)}
+        <span>${icon(isVideo(file) ? 'play' : isDeck(file) ? 'presentation' : 'file', 13)} ${esc(label)}</span>
+        ${feedback}
+      </div>
+      <strong>${name}</strong>
+      <small>${date} · ${size(file.size)}</small>
+      ${tags.length ? '<div class="ga-tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : ''}
+    </a>
+    ${!draft ? `<input type="checkbox" name="pick" value="${id}" aria-label="Select ${esc(file.name)}" ${picked.has(file.id) ? 'checked' : ''}>` : ''}
+    <div class="ga-foot">
+      <button class="textlink" data-state-file="${id}">${icon(file.retired || file.consumed ? 'rotate-ccw' : draft ? 'archive' : 'check-check', 15)} ${status}</button>
+      <div class="tools">
+        <button class="icon-btn" data-do="edit-file" data-id="${id}" title="Edit details" aria-label="Edit details">${icon('pencil', 15)}</button>
+        ${!draft ? `<a class="icon-btn" download href="${media(file)}?download" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : !isDeck(file) && !file.retired ? `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>` : ''}
+      </div>
+    </div>
+  </article>`
+}
+
+// Only retain the last gallery position for the return trip from its viewer.
+let lastGallery
+function gallery(el, ctx, active, past) {
+  const { project, page, fileId, picked } = ctx
+  const draft = page === 'review'
+  const slides = project.mode === 'slides'
+  const archive = draft ? 'retired' : 'consumed'
+  const old = fileId === archive
+  const files = old ? past : active
+  const notes = new Map()
+  if (draft)
+    for (const n of openNotes(project, project.mode)) notes.set(n.fileId, (notes.get(n.fileId) || 0) + 1)
+  const section = (name, rows) =>
+    !rows.length
+      ? ''
+      : `<section class="ga-section" data-group="${rows[0].format || 'other'}">
+      <h2>${esc(name)} <small>${rows.length}</small></h2>
+      <div class="ga-grid">${rows.map((file) => card(file, ctx, notes.get(file.id))).join('')}</div>
+    </section>`
+  const sections = slides
+    ? section('Presentations', files)
+    : Object.entries(groups)
+        .map(([key, label]) =>
+          section(
+            label,
+            files.filter((f) => (f.format || 'other') === key)
+          )
+        )
+        .join('')
+  const tab = (label, current, n, suffix = '') =>
+    `<a href="#p/${project.id}/${page}${suffix}" ${current ? 'aria-current="page"' : ''}>${label} <small>${n}</small></a>`
+  const upload = `<button class="btn primary" data-do="upload" data-id="${draft ? 'draft' : 'release'}">${icon('upload', 16)} ${draft ? 'Upload draft' : 'Add files'}</button>`
+  const emptyTitle = old
+    ? draft
+      ? 'No retired drafts'
+      : 'No consumed releases'
+    : draft
+      ? 'Review a ' + (slides ? 'slide deck' : 'video cut')
+      : 'Stage your first release'
+  const hint = old
+    ? draft
+      ? 'Retire a draft to keep a read-only copy of its feedback here.'
+      : 'Mark a release consumed after you use it.'
+    : draft
+      ? slides
+        ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
+        : 'Upload an MP4 or WebM, then mark a frame and leave feedback for your agent.'
+      : 'Copy a draft from Review or add a finished file here.'
+  el.innerHTML = `<div class="bar ga-bar">
+    <nav class="ga-status">${tab(draft ? 'Active' : 'Staged', !old, active.length)}${tab(draft ? 'Retired' : 'Consumed', old, past.length, '/' + archive)}</nav>
+    <div class="actions">
+      ${files.length ? `<label class="search">${icon('search', 15)}<input type="search" aria-label="Find files" placeholder="Find by title or tag"></label>` : ''}
+      ${!draft && files.length ? `<button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>` : ''}
+      ${files.length ? upload : ''}
+    </div>
+  </div>
+  ${sections ? `<div class="ga-sections">${sections}</div>` : `<section class="rv-empty"><div>${icon(old ? 'archive' : draft ? (slides ? 'presentation' : 'film') : 'package', 28)}</div><h2>${emptyTitle}</h2><p>${hint}</p>${old ? '' : upload}</section>`}
+  <p class="ga-none" hidden>No matching files.</p>`
+  for (const img of el.querySelectorAll('.ga-cover img')) img.onerror = () => img.remove()
+  const search = el.querySelector('input[type=search]')
+  const key = [project.id, project.mode, page, old].join('/')
+  for (const link of el.querySelectorAll('.ga-open'))
+    link.onclick = () => {
+      lastGallery = { key, query: search.value, top: window.scrollY, href: link.hash }
+    }
+  if (search)
+    search.oninput = () => {
+      let found = false
+      for (const group of el.querySelectorAll('.ga-section')) {
+        let count = 0
+        for (const item of group.querySelectorAll('[data-search]')) {
+          item.hidden = !item.dataset.search.includes(search.value.trim().toLowerCase())
+          if (!item.hidden) count++
+        }
+        group.hidden = !count
+        group.querySelector('h2 small').textContent = count
+        found ||= !!count
+      }
+      el.querySelector('.ga-none').hidden = found
+    }
+  if (search && lastGallery?.key === key) {
+    search.value = lastGallery.query
+    search.oninput()
+    const prior = [...el.querySelectorAll('.ga-open')].find((link) => link.hash === lastGallery.href)
+    prior?.focus({ preventScroll: true })
+    window.scrollTo(0, lastGallery.top)
+  }
+  lastGallery = null
+}
+
+// Keep the dock outside the viewer so a marked frame can still be sent to chat.
+// The native dialog remains available for edits and confirmations on top.
+function viewer(el, ctx, file) {
+  const { project, page } = ctx
+  const draft = page === 'review'
+  const base = '#p/' + project.id + '/' + page
+  const returnTo = base + (file.retired ? '/retired' : file.consumed ? '/consumed' : '')
+  el.innerHTML = `<div class="ga-backdrop"><section class="ga-viewer" role="dialog" aria-label="${draft ? 'Review draft' : 'Release details'}">
+     <header class="ga-head"><button class="btn" data-back>${icon('arrow-left', 16)} ${draft ? 'Review' : 'Release'}</button>
+     <b>${esc(project.name)}</b>
+     <button class="icon-btn" data-back aria-label="Close ${page}" title="Close (Esc)">${icon('x', 20)}</button>
+     </header>
+     <div class="ga-content"></div>
+  </section></div>`
+  const head = el.querySelector('.ga-head')
+  head.lastElementChild.before(document.querySelector('.agent-toggle'))
+  head.after(document.querySelector('#alert'))
+  for (const sibling of document.querySelectorAll('.rail, .inner > :not(#view)')) sibling.inert = true
+  const close = () => {
+    location.hash = returnTo
+  }
+  for (const button of el.querySelectorAll('[data-back]')) button.onclick = close
+  const backdrop = el.querySelector('.ga-backdrop')
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) close()
+  }
+  const content = el.querySelector('.ga-content')
+  const dispose = draft
+    ? mountReview(content, {
+        ...ctx,
+        select: (id) => {
+          location.hash = base + '/' + id
+        }
+      })
+    : mountRelease(content, ctx, file)
+  const keys = (e) => {
+    if (
+      e.key === 'Escape' &&
+      !e.defaultPrevented &&
+      !document.fullscreenElement &&
+      !document.querySelector('dialog[open]') &&
+      !e.target.closest('#agent-pane')
+    )
+      close()
+  }
+  document.addEventListener('keydown', keys)
+  const focus = content.querySelector('.rv-player') || head.querySelector('[data-back]')
+  focus.focus({ preventScroll: true })
+  return () => {
+    document.removeEventListener('keydown', keys)
+    dispose?.()
+  }
+}
+
+export function mountGallery(el, ctx) {
+  const { project, page, fileId, post, render, toast } = ctx
+  const draft = page === 'review'
+  const releases = draft ? [] : releaseFiles(project)
+  const active = draft ? reviewFiles(project, project.mode) : releases.filter((f) => !f.consumed)
+  const past = draft ? reviewFiles(project, project.mode, true) : releases.filter((f) => f.consumed)
+  const current = [...active, ...past].find((f) => f.id === fileId)
+  let dispose
+  if (current) dispose = viewer(el, ctx, current)
+  else gallery(el, ctx, active, past)
+  for (const button of el.querySelectorAll('[data-state-file]'))
+    button.onclick = async () => {
+      const file = project.files.find((f) => f.id === button.dataset.stateFile)
+      if (!draft && !file.consumed) return recordUse(file, ctx)
+      const patch = draft ? { retired: !file.retired } : { consumed: false }
+      await post('deliverable', { fileId: file.id, patch, revision: project.revision })
+      ctx.picked.delete(file.id)
+      if (current) history.replaceState(null, '', '#p/' + project.id + '/' + page)
+      await render()
+      toast(draft ? (file.retired ? 'Draft restored' : 'Draft retired') : 'Moved to staged')
+    }
+  return dispose
+}

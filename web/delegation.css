@@ -191,10 +191,10 @@
 .dg-presets .icon {
   color: var(--accent);
 }
-.dg-presets button:nth-child(2) .icon {
+.dg-presets button:last-child .icon {
   color: #7854b9;
 }
-.dg-presets button:last-child .icon {
+.dg-presets button:nth-child(2) .icon {
   color: #267954;
 }
 .dg-presets small {
@@ -247,6 +247,35 @@
 }
 .dg-table-heading {
   margin-top: 28px;
+  flex-wrap: wrap;
+}
+.dg-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+.dg-route {
+  padding: 14px 18px;
+}
+.dg-route ol {
+  margin: 8px 0 0;
+  padding-left: 1.15em;
+}
+.dg-route li + li {
+  margin-top: 8px;
+}
+.dg-route li::marker {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dg-route small {
+  display: block;
+}
+.dg-route .dg-unavailable {
+  color: #994218;
+}
+.dg-effort {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: capitalize;
 }
 .dg-role {
   padding: 14px 20px;

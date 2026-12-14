@@ -91,6 +91,7 @@ stream_max_retries=0
   page.setDefaultTimeout(16000)
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   await page.goto(app.url + '/#p/' + project.id + '/review')
+  await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Next stage')
   await click('Agent')

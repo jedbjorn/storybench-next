@@ -75,9 +75,9 @@ The live player accepts decks from the [supported presentation engine](https://g
 2. Set **Global style** for the library and override individual fields in **Style**. The project wins over library defaults, then the template fills any gaps. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
-5. In **Review**, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Ask your agent to address the open feedback. It can extract the exact marked frame without loading a whole video. Compare versions using the draft menu. You decide when to resolve each note.
+5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
 6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
-7. Use **Copy to Release** to keep an independent copy of a draft, or put completed files directly in the release folder. Download, reveal a folder, copy a path or text, or select files and check the ZIP contents. You control uploads and publication.
+7. Use **Copy to Release** for an independent copy. Publishing videos can include three Canva thumbnails, title suggestions, a description and captions. Open a **Staged** card to review the package. Mark it **Consumed** once posted or presented. Download, reveal a folder, copy a path or text, or select files and check the ZIP contents. You control uploads and publication.
 
 ![Starter templates](docs/library.png)
 
@@ -108,7 +108,7 @@ Canva is optional. Ask your agent to supply local proofs and, if you opt in to i
 
 Open the folder beside a production title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
 
-**Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. The suggested ages are seven days for managed work files and thirty days after a managed standalone draft is superseded. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
+**Automatic cleanup starts off.** Preview eligible files in **Storage**. Opting in permanently removes eligible files on server startup and hourly. Managed work files default to seven days. Only previously superseded legacy drafts use the thirty-day draft setting. New and retired drafts are protected. Pin anything you need. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
 
 Choose **Updates** in the sidebar to check for releases. Save your work and finish exports before choosing **Update now**. On Windows, finish Setup. On macOS and Arch, quit and reopen the desktop app after installation. [Update and recovery guide](docs/desktop.md#in-app-updates).
 
