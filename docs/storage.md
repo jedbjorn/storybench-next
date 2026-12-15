@@ -22,8 +22,15 @@ Creative/
     Drafts/Slides/            Named live deck folders, PDFs or slide images
     Release/Video/            One folder per video package, or standalone outputs
     Release/Slides/           Approved decks and handouts
-    Work/                     Explicitly disposable processing outputs
+    Work/                     Processing files and reusable video evidence
 ~~~
+
+When you use video tools, the production also gains `Arcs/<round-id>/` for the
+Markdown proposals, `.storybench-video/` for their index, edit timelines,
+briefs and local caches, and `Work/Video/` for transcripts, render manifests
+and proof frames. Preserve these files with the source recordings and drafts
+to continue editing. Only designated, registered temporary work is subject to
+automatic cleanup. [Arc decisions](arc-proposals.md) · [Editing](iteration.md)
 
 Media stays in its original format. You can open, upload or send files straight
 from your file manager with Storybench closed. Removing the application leaves

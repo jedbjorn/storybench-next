@@ -40,7 +40,7 @@ test('lead and worker usage survive restart and chat totals include turns outsid
   const completed = { input: 20, cachedInput: 10, output: 5, total: 25, model, complete: true }
   const options = {
     home,
-    env: { ...process.env, PATH: home, HOME: home },
+    env: { PATH: home, HOME: home },
     listModels: async () => [{ id: model, name: 'Fixture model', default: true }],
     runAgent: async (run) => {
       if (run.env.STORYBENCH_WORKER === '1') {

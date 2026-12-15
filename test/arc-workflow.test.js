@@ -83,6 +83,16 @@ async function fixture(t) {
         onText(direction)
       } else if (stage === 'bulk') {
         assert.match(prompt, /Show blue, then red/)
+        assert.match(prompt, /silent AAC/)
+        const definitions = (await client.listTools()).tools
+        for (const name of ['render_video', 'video_rough_cut', 'video_revision']) {
+          const schema = definitions.find((t) => t.name === name).inputSchema
+          assert.equal(schema.properties.name.const, 'chosen')
+        }
+        assert.equal(
+          definitions.find((t) => t.name === 'register_artifact').inputSchema.properties.path.const,
+          'Drafts/Video/chosen.mp4'
+        )
         const active = await state()
         await assert.rejects(
           choose({ action: 'dismiss', revision: active.revision, round: active.round.id }),
@@ -101,8 +111,20 @@ async function fixture(t) {
           fps: 25
         })
         assert.equal(result.registered, true)
+        await assert.rejects(
+          call('render_video', {
+            timeline: 'chosen',
+            revision: 1,
+            name: 'spare',
+            width: 96,
+            height: 64,
+            fps: 25
+          }),
+          /chosen/
+        )
         onText('Rendered the visual-only edit.')
       } else if (stage === 'review') {
+        await assert.rejects(raw('video_review', { name: 'spare' }), /chosen/)
         const [text, ...images] = await raw('video_review', { name: 'chosen', times: [0.5, 1.5] })
         assert.equal(images.length, 2)
         const report = JSON.parse(text.text)
