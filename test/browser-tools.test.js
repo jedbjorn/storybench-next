@@ -269,3 +269,115 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
   assert.equal(saved.chosen, null)
   assert.ok((await app.store.get(projectId)).files.every(({ kind }) => kind !== 'draft'))
 })
+
+test('cancelling the native MCP wait closes the read and preserves the report for the sidebar', async (t) => {
+  let app,
+    projectId,
+    leads = 0,
+    watching = false
+  const started = Promise.withResolvers()
+  const disconnected = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const home = await temporary(t, async () => {
+    finish.resolve()
+    app?.server.closeAllConnections()
+    if (app) await new Promise((resolve) => app.server.close(resolve))
+  })
+  const post = async (path, body) => {
+    const response = await fetch(app.url + '/api/' + path, {
+      method: 'POST',
+      headers: { origin: app.url, 'x-storybench': '1', 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+    const data = await response.json()
+    assert.ok(response.ok, data.error)
+    return data
+  }
+  const model = 'fixture-model'
+  await fixtureClient(home, 'codex')
+  app = await start(join(home, 'Library'), 0, {
+    home,
+    env: { PATH: home, HOME: home },
+    listModels: async () => [{ id: model, name: 'Fixture model' }],
+    runAgent: async (run) => {
+      if (run.env.STORYBENCH_WORKER) {
+        await finish.promise
+        assert.equal(run.signal.aborted, false)
+        run.onText('Completed after the transport went away')
+        return
+      }
+      if (++leads > 1) {
+        assert.equal(run.sessionId, 'native-session')
+        assert.match(run.prompt, /Completed after the transport went away/)
+        run.onText('Received the evidence.')
+        return
+      }
+      run.onSession('native-session')
+      const connection = client()
+      try {
+        await connection.connect(new StdioClientTransport(run.mcp))
+        const accepted = await connection.callTool({
+          name: 'delegate_task',
+          arguments: {
+            projectId,
+            role: 'design',
+            task: 'Check this shot'
+          }
+        })
+        assert.ok(!accepted.isError, accepted.content[0]?.text)
+        const channel = new AbortController()
+        watching = true
+        const wait = assert.rejects(
+          connection.callTool({ name: 'wait_for_workers', arguments: { projectId } }, undefined, {
+            signal: channel.signal
+          })
+        )
+        await started.promise
+        channel.abort()
+        await wait
+        const gone = await Promise.race([disconnected.promise, delay(2500, false, { ref: false })])
+        assert.equal(gone, true, 'Canceled tool kept the HTTP read open')
+        finish.resolve()
+        // The worker finishes before the CLI yields. The canceled call
+        // must not claim its report in this interval.
+        for (let i = 0; i < 100; i++) {
+          const state = await post('chat/' + projectId, { action: 'read' })
+          if (state.turns[0].workers[0].finished) break
+          await delay(10)
+        }
+        run.onText('Paused.')
+      } finally {
+        finish.resolve()
+        await connection.close()
+      }
+    }
+  })
+  app.server.on('request', (req, res) => {
+    if (!watching || req.url !== '/api/worker') return
+    watching = false
+    res.once('close', () => disconnected.resolve(!res.writableFinished))
+    started.resolve()
+  })
+  projectId = (await app.store.create({ name: 'Recovery', template: 'walkthrough' })).id
+  await post('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [{ id: 'design', label: 'Design', choices: [{ provider: 'codex', model, effort: '' }] }]
+  })
+  const chat = 'chat/' + projectId
+  let state = await post(chat, {
+    action: 'send',
+    provider: 'codex',
+    model,
+    text: 'Review it.',
+    surface: { mode: 'video', page: 'story' }
+  })
+  for (let i = 0; state.live && i < 180; i++) {
+    await delay(60)
+    state = await post(chat, { action: 'read' })
+  }
+  assert.equal(state.live, undefined)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(leads, 2)
+  assert.equal(state.turns[0].reply, 'Paused.\n\nReceived the evidence.')
+})

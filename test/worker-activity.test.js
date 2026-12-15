@@ -50,7 +50,7 @@ test('progress is private to the worker channel, coalesced, and carries only the
   assert.deepEqual(sent[0].args, { projectId: 'bound-project' })
 })
 
-test('queued and finished jobs stay out of an advisory, and final reports are collected together', async () => {
+test('queued and finished jobs stay out of an advisory and a wait alone never consumes reports', async () => {
   const run = {}
   const jobs = Array.from({ length: 4 }, () => {
     const { promise, resolve } = Promise.withResolvers()
@@ -61,7 +61,8 @@ test('queued and finished jobs stay out of an advisory, and final reports are co
   jobs[0].resolve()
   assert.deepEqual(await awaitWorkers(run, jobs), jobs.slice(1, 3))
   assert.ok(jobs.every((job) => !job.collected))
-  assert.deepEqual(await awaitWorkers(run, jobs, 1), [])
+  for (const job of jobs.slice(1, 3)) job.quietReported = true
+  assert.deepEqual(await awaitWorkers(run, jobs, { windowMs: 1 }), [])
   assert.equal(run.notifyQuiet, undefined)
   const reports = awaitWorkers(run, jobs)
   for (const job of jobs.slice(1)) {
@@ -70,5 +71,5 @@ test('queued and finished jobs stay out of an advisory, and final reports are co
   }
   assert.equal(await reports, null)
   assert.equal(run.notifyQuiet, undefined)
-  assert.ok(jobs.every((job) => job.collected))
+  assert.ok(jobs.every((job) => !job.collected))
 })

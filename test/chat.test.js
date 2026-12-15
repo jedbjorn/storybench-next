@@ -661,3 +661,69 @@ test('a report collected after a tool pause does not trigger a redundant continu
   assert.equal(state.turns[0].error, null)
   assert.equal(calls.length, 1)
 })
+
+test('the sidebar takes over orphaned reads and still receives the first quiet advisory', async (t) => {
+  const finish = Promise.withResolvers()
+  let wait, status
+  const { calls, until } = await notificationFixture(
+    t,
+    async (x) => {
+      await finish.promise
+      x.onText('Review completed')
+    },
+    async (x, dispatch, job) => {
+      // Simulate a provider exiting without canceling either open transport.
+      wait = assert.rejects(dispatch('wait_for_workers', {}, 20), { name: 'AbortError' })
+      status = assert.rejects(dispatch('agent_status', { workerId: job.workerId, waitSeconds: 2 }), {
+        name: 'AbortError'
+      })
+      x.onText('Waiting.')
+    },
+    85
+  )
+  await until(() => calls.length === 2)
+  await Promise.all([wait, status])
+  assert.match(calls[1].prompt, /Possible stall/)
+  finish.resolve()
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(calls.length, 3)
+  assert.match(calls[2].prompt, /Review completed/)
+})
+
+test('an advisory keeps the selected job independent of another outstanding report', async (t) => {
+  const one = Promise.withResolvers(),
+    two = Promise.withResolvers()
+  let second
+  const { calls, until } = await notificationFixture(
+    t,
+    async (x) => {
+      if (x.prompt.includes('Unrelated job')) {
+        second = x
+        await two.promise
+        x.onText('Other report')
+      } else {
+        await one.promise
+        x.onText('Selected report')
+      }
+    },
+    async (x, dispatch, job) => {
+      await dispatch('delegate_task', { role: 'design', task: 'Unrelated job' })
+      const response = await dispatch('wait_for_workers', { workerIds: [job.workerId] }, 1)
+      assert.equal(response.paused, true)
+      x.onText('Waiting.')
+    },
+    90
+  )
+  await until(() => calls.length === 2)
+  assert.match(calls[1].prompt, /Possible stall/)
+  second.onActivity()
+  one.resolve()
+  await until(() => calls.length >= 3)
+  assert.match(calls[2].prompt, /Selected report/)
+  assert.doesNotMatch(calls[2].prompt, /Other report/)
+  two.resolve()
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.match(calls.at(-1).prompt, /Other report/)
+})
