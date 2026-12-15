@@ -17,6 +17,12 @@ test('turns the arc template into five converter sections and canonical Markdown
   const arc = renderArc(markdown)
   assert.equal(arc.title, 'Keep the point')
   assert.equal(arc.summary, 'Keep A & B and <clip>.')
+  assert.deepEqual(arc.beats, [
+    { title: 'Open', body: 'Start on the revealing shot.' },
+    { title: 'First beat.', body: '' },
+    { title: 'Next beat.', body: '' },
+    { title: 'Close', body: 'Describe the ending.' }
+  ])
   assert.deepEqual(
     arc.sections.map(({ heading }) => heading),
     headings
@@ -35,6 +41,34 @@ test('turns the arc template into five converter sections and canonical Markdown
   assert.match(arc.sections[4].html, /Explain what makes this cut work/)
   assert.deepEqual(extractFrontmatter(arc.markdown).frontmatter, { title: 'Keep the point', tags: [] })
   assert.deepEqual(renderArc(arc.markdown), arc)
+})
+
+test('projects one editable row per list item with plain text and title-safe lengths', () => {
+  const long = '🎬'.repeat(200)
+  const markdown = arcTemplate.replace(
+    beatList,
+    '- **First take.** Use `00:04` &amp; stay wide.\n\n  Keep the second line.\n- ' + long
+  )
+  const { beats } = renderArc(markdown)
+  assert.equal(beats.length, 4)
+  assert.deepEqual(beats[1], {
+    title: 'First take.',
+    body: 'Use 00:04 & stay wide. Keep the second line.'
+  })
+  assert.deepEqual(beats[2], { title: '🎬'.repeat(72) + '…', body: long })
+})
+
+test('Story titles keep names intact and break long sentences at a word boundary', () => {
+  const body =
+    'Walk through the workshop while the guide explains how the pieces fit together at the end of the assembly line.'
+  const { beats } = renderArc(
+    arcTemplate.replace(beatList, '- Dr. Smith greets the students. Show the class.\n- ' + body)
+  )
+  assert.deepEqual(beats[1], { title: 'Dr. Smith greets the students.', body: 'Show the class.' })
+  assert.deepEqual(beats[2], {
+    title: 'Walk through the workshop while the guide explains how the pieces fit…',
+    body
+  })
 })
 
 test('normalizes converter frontmatter, BOM, CRLF and heading capitalization', () => {

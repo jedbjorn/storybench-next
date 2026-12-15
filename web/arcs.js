@@ -56,7 +56,33 @@ function inputs(round) {
   </details>`
 }
 
-function reader(doc, index, state, pending) {
+function preview(doc, count, reapply) {
+  const rows = doc.beats
+    .map(
+      ({ title, body }) =>
+        '<li><strong>' +
+        esc(title) +
+        '</strong>' +
+        (body ? '<div>' + esc(body) + '</div>' : '') +
+        '</li>'
+    )
+    .join('')
+  const current = count === 1 ? 'your current Story beat' : 'all ' + count + ' Story beats'
+  return `<div class="arc-preview">
+    ${
+      reapply
+        ? `<p>“${esc(doc.title)}” will replace ${current}, including notes and asset links.</p>`
+        : `<label class="check"><input type="radio" name="story" value="keep" checked> Keep my beats</label>
+           <p>Your current Story will guide the draft using this arc’s source material.</p>
+           <label class="check"><input type="radio" name="story" value="replace"> Replace with this arc</label>
+           <p>This replaces ${current}, including notes and asset links.</p>`
+    }
+    <p>Your brief and files will stay.</p>
+    <h3>New Story</h3><ol>${rows}</ol>
+  </div>`
+}
+
+function reader(doc, index, state, pending, projectId) {
   const { round, chosen } = state
   const isChosen = chosen?.round === round.id && chosen?.index === index
   return `<article id="arc-document" class="arc-document" aria-labelledby="arc-document-title">
@@ -68,11 +94,20 @@ function reader(doc, index, state, pending) {
       <div class="arc-reader-tools">
         <div class="arc-reader-buttons">
           ${button('download', 'Download .md', 'download')}
-          ${isChosen ? button('draft', 'Make draft', 'clapperboard', true, round.stale) : button('choose', 'Choose this arc', 'check', true, round.stale || pending)}
+          ${isChosen ? button('draft', 'Make draft', 'clapperboard', true, round.stale || pending) : button('choose', 'Choose this arc', 'check', true, round.stale || pending)}
         </div>
         ${!isChosen ? '<small id="arc-choice-cost">Choosing is free.</small>' : ''}
       </div>
     </header>
+    <div class="arc-story">
+      ${
+        isChosen
+          ? `<span>${state.storyMode ? 'Your current Story guides the draft. Edit or reorder beats before drafting.' : 'Apply this arc to Story to edit its beats.'}</span>
+            <a class="btn" href="#p/${encodeURIComponent(projectId)}/story">${icon('pencil', 16)} Edit Story</a>
+            ${button('reapply', state.storyMode === 'replace' ? 'Reapply to Story' : 'Apply to Story', 'refresh-cw', false, round.stale || pending)}`
+          : `<span>${state.story?.hasAuthoredBeats ? 'Choose whether to keep your beats or replace them with this arc.' : 'Choosing adds the opening, beats and ending to Story for you to edit.'} Your brief stays the same.</span>`
+      }
+    </div>
     <div class="arc-document-body">
       ${doc.sections
         .map(
@@ -108,7 +143,10 @@ function download(doc, index, round) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
-export function mountArcs(host, { project, roundId, api, toast, compose, changed }) {
+export function mountArcs(
+  host,
+  { project, roundId, api, toast, compose, changed, updated, promptForm }
+) {
   const base = 'arcs/' + encodeURIComponent(project.id)
   const controller = new AbortController()
   let state
@@ -144,7 +182,7 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
         ${options(round.documents, index, select)}
         ${
           round.documents[index]
-            ? reader(round.documents[index], index, state, pending)
+            ? reader(round.documents[index], index, state, pending, project.id)
             : `
           <section class="arc-empty"><h3>Saved arcs are unavailable</h3>
             ${button('propose', 'Propose a new round', 'message-circle', true)}
@@ -182,7 +220,7 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
     }
   }
 
-  async function decide(action) {
+  async function decide(action, story) {
     if (pending) return
     pending = true
     loadId++
@@ -192,12 +230,21 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
         action,
         round: state.round.id,
         revision: state.revision,
-        ...(action === 'choose' && { index })
+        ...(action === 'choose' && { index, projectRevision: state.story.revision, story })
       })
       if (controller.signal.aborted) return
       state = result
-      if (action === 'choose') index = result.chosen.index
-      toast(action === 'choose' ? 'Story arc chosen' : 'Arc selection dismissed')
+      if (action === 'choose') {
+        index = result.chosen.index
+        updated(result.story.revision)
+      }
+      toast(
+        action === 'dismiss'
+          ? 'Arc selection dismissed'
+          : story === 'keep'
+            ? 'Arc chosen · Story kept'
+            : 'Story beats updated'
+      )
     } catch (error) {
       if (controller.signal.aborted) return
       toast(error.message)
@@ -218,7 +265,8 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
   const click = (event) => {
     const button = event.target.closest('button[data-arc]')
     if (!button) return
-    const { arc: action } = button.dataset
+    const reapply = button.dataset.arc === 'reapply'
+    const action = reapply ? 'choose' : button.dataset.arc
     if (action === 'reload') return void load()
     const round = state?.round
     const doc = round?.documents[index]
@@ -235,6 +283,15 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
     }
     if (!doc) return
     if (action === 'download') return download(doc, index, round)
+    if (action === 'choose' && state.story.hasAuthoredBeats) {
+      loadId++
+      return promptForm(
+        reapply ? 'Replace Story beats?' : 'Choose this arc?',
+        preview(doc, state.story.count, reapply),
+        reapply ? 'Replace beats' : 'Choose arc',
+        (form) => decide('choose', reapply ? 'replace' : form.get('story'))
+      )
+    }
     if (action === 'choose' || action === 'dismiss') return void decide(action)
     const title = '“' + doc.title + '”'
     const prompts = {
@@ -251,7 +308,7 @@ export function mountArcs(host, { project, roundId, api, toast, compose, changed
       draft:
         'Make a video draft based on my chosen arc, ' +
         title +
-        '. Ask if any material or treatment needs a decision.'
+        '. Follow my latest Story edits and beat order. Ask if any material or treatment needs a decision.'
     }
     if (prompts[action]) void compose(prompts[action])
   }

@@ -7,6 +7,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { changePosture } from '../lib/postures.js'
 import { arcTemplate } from '../lib/arc-document.js'
 import { readArcState } from '../lib/arc-store.js'
 import { start } from '../lib/server.js'
@@ -16,6 +17,7 @@ import { fixtureClient } from './test-platform.js'
 const sources = ['Source/one.mp4', 'Source/two.mp4']
 const pitch = (title) => arcTemplate.replace('Arc title', title)
 const direction = 'Show blue, then red, with a silent hard cut.'
+const creatorBrief = 'Teach colour contrast through examples.'
 const propose = {
   scope: 'arcs',
   name: 'colour',
@@ -52,14 +54,31 @@ async function fixture(t) {
         return r.content
       }
       const call = async (name, args) => JSON.parse((await raw(name, args))[0].text)
+      assert.match(prompt, /Give each shot room to breathe/)
+      assert.match(prompt, /Opening style/)
+      assert.doesNotMatch(prompt, /Old inactive scene|Earlier active scene/)
+      assert.equal(names.includes('record_posture'), !stage)
       if (!stage) {
         onSession('lead-arc-test')
         current = await work({ names, raw, call, prompt })
         onText('The task is ready for review.')
         return
       }
+      assert.match(prompt, /scope postures/)
+      const older = await call('project_context', { scope: 'postures', topic: 'Opening style' })
+      assert.deepEqual(
+        older.items.map((item) => item.decision),
+        ['Earlier active scene']
+      )
       models.push([stage, model])
       const mode = mcp.env.STORYBENCH_ARC
+      assert.ok(prompt.includes(creatorBrief))
+      if (!mode) {
+        assert.match(prompt, /Next beat\./)
+        assert.match(prompt, /Hold on blue/)
+        assert.doesNotMatch(prompt, /First beat\.|Describe the opening/)
+        assert.ok(prompt.indexOf('Next beat.') < prompt.indexOf('Hold on blue'))
+      }
       if (mode === 'visual') {
         assert.deepEqual(names.sort(), ['project_context', 'video_arcs', 'video_scout'])
         await assert.rejects(raw('video_scout', { sources: [sources[0]], preview: true }))
@@ -88,6 +107,12 @@ async function fixture(t) {
         for (const name of ['render_video', 'video_rough_cut', 'video_revision']) {
           const schema = definitions.find((t) => t.name === name).inputSchema
           assert.equal(schema.properties.name.const, 'chosen')
+          if (name === 'video_rough_cut') {
+            const range = schema.properties.ranges.items
+            assert.equal(range.items.type, 'number')
+            assert.equal(range.minItems, 2)
+            assert.equal(range.maxItems, 2)
+          }
         }
         assert.equal(
           definitions.find((t) => t.name === 'register_artifact').inputSchema.properties.path.const,
@@ -146,8 +171,32 @@ async function fixture(t) {
     listModels: async () =>
       ['Sol', 'Astra'].map((name) => ({ id: 'model-' + name, name, efforts: ['high'] }))
   })
-  projectId = (await app.store.create({ name: 'Colour studies', template: 'walkthrough' })).id
+  projectId = (
+    await app.store.create({
+      name: 'Colour studies',
+      template: 'walkthrough',
+      brief: creatorBrief
+    })
+  ).id
   const folder = app.store.projectFolder(projectId)
+  const first = changePosture(folder, projectId, {
+    action: 'add',
+    revision: 0,
+    topic: 'Opening style',
+    decision: 'Old inactive scene'
+  })
+  changePosture(folder, projectId, {
+    action: 'edit',
+    revision: 1,
+    id: first.items[0].id,
+    decision: 'Earlier active scene'
+  })
+  for (const [index, decision] of [
+    'Natural light',
+    'Neutral tones',
+    'Give each shot room to breathe'
+  ].entries())
+    changePosture(folder, projectId, { action: 'add', revision: index + 2, topic: 'Shots', decision })
   for (const [i, src] of sources.entries())
     execFileSync(
       'ffmpeg',
@@ -225,7 +274,7 @@ async function fixture(t) {
       await call('delegate_iteration', args)
       return (await call('wait_for_workers')).workers
     }, opts)
-  return { folder, projectId, models, send, workflow, state, choose }
+  return { folder, projectId, store: app.store, models, send, workflow, state, choose }
 }
 const sharing = { title: /Share sampled video frames/, allow: true }
 const escalation = { title: /another pitch/, allow: true }
@@ -234,7 +283,7 @@ test(
   'visual arcs require evidence and creator consent, chat edits cost no workers and production uses only the approved choice',
   { timeout: 60000 },
   async (t) => {
-    const { folder, projectId, models, send, workflow, state, choose } = await fixture(t)
+    const { folder, projectId, store, models, send, workflow, state, choose } = await fixture(t)
     const refused = await workflow(propose, { approval: { ...sharing, allow: false } })
     assert.equal(refused.result[0].status, 'Denied')
     assert.equal(models.length, 0)
@@ -306,6 +355,12 @@ test(
     const accepted = await choose(selected)
     assert.equal(accepted.chosen.index, 1)
     assert.equal(models.length, before + 1)
+    const story = await store.get(projectId)
+    assert.equal(story.brief, creatorBrief)
+    const [, firstBeat, nextBeat, close] = story.beats
+    await store.update(projectId, {
+      beats: [nextBeat, { ...firstBeat, title: 'Hold on blue' }, close]
+    })
     const finished = await workflow({ ...production, round: next.round.id })
     assert.deepEqual(
       finished.result.map((s) => s.status),

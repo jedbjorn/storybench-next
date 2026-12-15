@@ -1,0 +1,129 @@
+.new-output,
+.output-tools,
+.output-tools label,
+.decision-topic,
+.decision button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.new-output,
+.decision button {
+  font-size: 13px;
+  font-weight: 550;
+  padding: 6px;
+  color: var(--muted);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.new-output:hover,
+.decision button:hover {
+  color: var(--accent);
+  background: #faede7;
+}
+.output-tools {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.output-tools label {
+  margin: 0;
+  max-width: 100%;
+  color: var(--muted);
+}
+.output-tools select {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+.library-output {
+  color: var(--ink);
+  font-weight: 550;
+}
+.direction-links {
+  display: grid;
+  gap: 8px;
+}
+.direction-links a {
+  justify-content: space-between;
+}
+.decisions header p,
+.decision .decision-why {
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+.decision {
+  overflow-wrap: anywhere;
+  padding-block: 15px;
+}
+.decision .bar,
+.decision-topic {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.decision-scope {
+  color: #295e51;
+  background: #e6f4ee;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.decision-scope.output {
+  color: #594687;
+  background: #eee9fb;
+}
+.decision p {
+  margin: 6px 0 0;
+  color: var(--ink);
+}
+.decision > small {
+  display: block;
+  margin-top: 12px;
+}
+.decision-history {
+  margin: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.decision-history summary {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 16px 0;
+}
+@media (max-width: 650px) {
+  .production-heading .title {
+    flex-basis: 100%;
+  }
+  .production-heading {
+    gap: 10px;
+  }
+  .production-heading .switch button {
+    padding: 8px 10px;
+  }
+  .output-tools label {
+    flex: 1 1 180px;
+  }
+  .production-heading + .tabs {
+    gap: clamp(10px, 3vw, 18px);
+  }
+  .decision {
+    display: flex;
+    flex-direction: column;
+  }
+  .decision .bar {
+    display: contents;
+  }
+  .decision .actions {
+    order: 1;
+    justify-content: flex-end;
+    margin-top: 5px;
+  }
+  .style-nav:has([href$='/decisions']) {
+    flex-wrap: wrap;
+  }
+}

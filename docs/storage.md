@@ -25,6 +25,8 @@ Creative/
     Work/                     Processing files and reusable video evidence
 ~~~
 
+**New output** gives the next episode its own sibling folder. The original folder remains the first output. Its manifest holds the production name and output IDs. Each additional output points back to the original by ID. The first folder’s hidden `.storybench-postures/index.json` holds [creative decisions](creative-decisions.md), including local exceptions and previous versions. Keep this folder and all siblings together when moving or backing up your work. If the first folder is missing, restore it in the same library to reconnect shared decisions. Renaming a production or output in the app leaves folder paths intact.
+
 When you use video tools, the production also gains `Arcs/<round-id>/` for the
 Markdown proposals, `.storybench-video/` for their index, edit timelines,
 briefs and local caches, and `Work/Video/` for transcripts, render manifests

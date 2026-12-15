@@ -280,6 +280,16 @@ stream_max_retries = 0
     const research = JSON.stringify(requests.at(-1).tools)
     assert.match(research, /storybench/i)
     assert.doesNotMatch(research, /exec_command|write_stdin|web_search/)
+    Object.assign(options.mcp.env, {
+      STORYBENCH_WORKER: '1',
+      STORYBENCH_ITERATION_STAGE: 'bulk',
+      STORYBENCH_ITERATION_TARGET: 'notebook',
+      STORYBENCH_CHAT_MODE: 'video'
+    })
+    await run(undefined, undefined, undefined, { stage: 'bulk' })
+    const assembly = JSON.stringify(requests.at(-1).tools)
+    assert.ok(assembly.includes('video_rough_cut'), 'Codex must expose the first cut tool to assembly')
+    assert.doesNotMatch(assembly, /record_posture/)
     assert.throws(() => readFileSync(unrelated), { code: 'ENOENT' })
   }
 )

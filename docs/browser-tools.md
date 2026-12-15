@@ -4,6 +4,12 @@ The Agent sidebar launches Codex and Claude Code with tools for the current Stor
 
 The launch keeps the CLI’s selected provider and account, native conversation, permission rules, and Storybench’s approval flow. Your usual terminal launch uses your usual tools and plugins. The Agent sidebar can load a specific local pipeline step through `pipeline_skill`.
 
+## Creative decisions
+
+The lead can use `record_posture` in video, slides and Arcs. It records a settled decision directly. If an active decision in the same scope might overlap, the tool returns a short receipt and up to four candidates. The lead compares their meaning and uses the same tool to confirm a duplicate, refine or replace a decision, or keep both. If a pending production decision applies only to the current output, the lead can resolve it as an `exception`. The tool checks it against local decisions before saving. A receipt belongs to one MCP session and output. If the decisions change before confirmation, the lead must submit the proposal again.
+
+The lead and workers receive the three most recent active decisions, up to three older local exceptions on those shared topics and a topic index. The index flags any additional exceptions with `moreExceptions`. Agents can read missing context through `project_context` with scope `postures` and an optional topic. Only the lead can record decisions. Explicit creator requests and current Story edits take priority. Each output sees its own exceptions, which override shared decisions. The model is instructed to request `includeHistory` for superseded and retired versions only when the creator explicitly asks.
+
 ## Codex
 
 Storybench reads the app-server’s effective server names, disables the other entries for the thread, and supplies its project-bound MCP server on both start and resume. If a server already uses the Storybench name, the sidebar uses a separate name so its transport and tool settings stay isolated. The launch disables plugin and Apps tools, native delegation, web search, and the automatic skill catalogue. Evidence stages also disable native command tools. The remaining built-ins depend on the Codex version and model. [Codex configuration reference](https://developers.openai.com/codex/config-reference)
@@ -30,13 +36,14 @@ The fixture compared the same project-bound Storybench server with and without t
 
 | Scope | Storybench tools | Serialized bytes |
 | --- | ---: | ---: |
-| Project-bound, without browser filtering | 33 | 43,743 |
-| Video lead | 25 | 25,716 |
-| Slides lead | 18 | 17,036 |
-| Arcs lead | 11 | 10,255 |
-| Transcript Arc worker, with brief | 4 | 7,148 |
-| Visual Arc worker | 3 | 3,359 |
-| Escalated Arc design worker, with brief | 3 | 3,274 |
+| Project-bound, without browser filtering | 34 | 44,366 |
+| Video lead | 26 | 26,687 |
+| Slides lead | 19 | 18,007 |
+| Arcs lead | 12 | 11,469 |
+| Ordinary video worker | 24 | 35,768 |
+| Transcript Arc worker, with brief | 4 | 7,357 |
+| Visual Arc worker | 3 | 3,568 |
+| Escalated Arc design worker, with brief | 3 | 3,483 |
 
 The video lead gets eight advanced editing operations through `manual_video`, loading schemas individually on demand. A worker’s rules can further constrain a schema, for example to one known transcript. These are MCP catalogue sizes. Clients translate or defer their definitions, so the byte counts are neither provider prompt sizes nor token counts. The same test also sends a synthetic sidebar request, verifies the worker’s actual catalogue, grounds a brief and saves two Markdown pitches for creator review.
 

@@ -120,6 +120,36 @@
   border-radius: 16px;
   box-shadow: 0 3px 14px #2b190708;
 }
+.arc-story {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 clamp(16px, 4vw, 40px) 18px;
+  padding: 12px 14px;
+  color: #295947;
+  background: #edf5f1;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.arc-story span {
+  flex: 1 1 250px;
+}
+.arc-preview {
+  overflow-wrap: anywhere;
+}
+.arc-preview ol {
+  max-height: 40dvh;
+  overflow: auto;
+  padding: 12px 12px 12px 34px;
+  background: var(--paper);
+  border-radius: 10px;
+  line-height: 1.5;
+}
+.arc-preview li + li {
+  margin-top: 10px;
+}
 .arc-document-head,
 .arc-document-body,
 .arc-document-actions,

@@ -23,14 +23,46 @@ function thumb(f, media, poster) {
     ? `<img alt="" loading="lazy" src="${isImage(f) ? media(f) : poster(f)}">`
     : icon(/\.pdf$/i.test(f.name) ? 'file-text' : 'file', 27)
 }
+export function productionHeading(p, modes, projects) {
+  const { production } = p
+  const notes = production && new Map(projects.map((item) => [item.id, item.stats.open]))
+  return `<header class="heading production-heading">
+    <div class="title"><h1>${esc(production?.name ?? p.name)}</h1>
+    ${btn(production ? 'rename-production' : 'rename', '', 'Rename production', 'pencil')}
+    ${production ? '' : btn('folder', '', 'Open folder', 'folder-open')}</div>
+    <button class="new-output" data-do="output">${icon('plus', 15)} New output</button>
+    <div class="switch">${Object.entries(modes)
+      .map(
+        ([k, v]) =>
+          `<button data-do="mode" data-id="${k}" aria-pressed="${p.mode === k}">${icon(k === 'video' ? 'video' : 'presentation', 16)} ${v}</button>`
+      )
+      .join('')}</div>
+    ${
+      production
+        ? `<div class="output-tools">
+      <label>Output<select name="output">${production.outputs
+        .map(({ id, name }) => {
+          const count = notes.get(id)
+          const hint = count ? ' · ' + count + (count === 1 ? ' open note' : ' open notes') : ''
+          return `<option value="${esc(id)}" ${id === p.id ? 'selected' : ''}>${esc(name)}${hint}</option>`
+        })
+        .join('')}</select></label>
+      <div class="tools">${btn('rename', '', 'Rename output', 'pencil')}${btn('folder', '', 'Open folder', 'folder-open')}</div>
+      </div>`
+        : ''
+    }
+  </header>`
+}
 export function story(p, media, poster) {
   const latest = reviewFiles(p, p.mode)[0]
   const review = '#p/' + p.id + '/review' + (latest ? '/' + latest.id : '')
   const t = templates[p.template]
   return `<div class="columns"><div>
- <div class="panel brief"><div class="bar"><h3>${icon('notebook-pen', 18)} Production brief</h3>${btn('brief', '', 'Edit brief', 'pencil')}</div>
+ <div class="panel brief"><div class="bar"><h3>${icon('notebook-pen', 18)} ${p.production ? 'Output' : 'Production'} brief</h3>${btn('brief', '', 'Edit brief', 'pencil')}</div>
  ${p.brief ? '<div class="prose">' + esc(p.brief) + '</div>' : '<button class="bare" data-do="brief">Add a brief for you and your agent…</button>'}</div>
- <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><button class="btn" data-do="beat">${icon('plus', 16)} Add beat</button></div>
+ <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><div class="actions">
+ ${p.mode === 'video' && p.beats.length ? `<button class="btn" data-do="draft-story" title="Prepare an agent message using your latest edits">${icon('messages-square', 16)} Draft from Story</button>` : ''}
+ <button class="btn" data-do="beat">${icon('plus', 16)} Add beat</button></div></div>
  <div class="beats">${
    p.beats
      .map(
@@ -60,7 +92,9 @@ export function story(p, media, poster) {
  <button class="btn" data-do="agent-brief">${icon('clipboard', 15)} Agent brief</button></div></article>
  <article class="panel"><div class="bar"><h3>Resources</h3><a href="#p/${p.id}/assets" title="All assets">${icon('arrow-up-right')}</a></div>
  <p>${p.files.length} file${p.files.length === 1 ? '' : 's'} · ${size(p.files.reduce((a, f) => a + f.size, 0))}</p><button class="btn" data-do="upload">${icon('upload', 16)} Add files</button></article>
- <article class="panel"><h3>Creative direction</h3><p>${t.name} · ${Object.keys(p.style).length} custom field${Object.keys(p.style).length === 1 ? '' : 's'}</p><a class="textlink" href="#p/${p.id}/direction">Edit project style ${icon('arrow-right', 14)}</a></article></div></div>`
+ <article class="panel"><h3>Creative direction</h3><p>${t.name} · ${Object.keys(p.style).length} custom field${Object.keys(p.style).length === 1 ? '' : 's'}</p>
+ <div class="direction-links"><a class="textlink" href="#p/${p.id}/direction/decisions">Creative decisions ${icon('arrow-right', 14)}</a>
+ <a class="textlink" href="#p/${p.id}/direction">Edit ${p.production ? 'output' : 'project'} style ${icon('arrow-right', 14)}</a></div></article></div></div>`
 }
 export function editBeat(p, b) {
   return `<label>Title<input autofocus required maxlength="300" name="title" value="${esc(b?.title)}"></label><label>Story or script<textarea name="body" rows="5" placeholder="What happens here?">${esc(b?.body)}</textarea></label>
@@ -91,8 +125,8 @@ export function editBeat(p, b) {
    ${p.files.length ? '<div class="checks">' + p.files.map((f) => `<label><input type="checkbox" name="assets" value="${esc(f.id)}" ${b?.assets.includes(f.id) ? 'checked' : ''}>${esc(f.path)}</label>`).join('') + '</div>' : '<p>Add files in Assets to attach them to a beat.</p>'}
  </details>`
 }
-export function uploadDialog(kind, mode, files) {
-  return `<p>Files are copied into your production. Existing files are preserved.</p>
+export function uploadDialog(kind, { mode, production }, files) {
+  return `<p>Files are copied into this ${production ? 'output' : 'production'}. Existing files are preserved.</p>
  <label>Save as<select name="kind">${Object.entries(kinds)
    .map(
      ([k, label]) =>
@@ -153,7 +187,7 @@ export function stylePage(data, p) {
  <div class="style-fields">${Object.entries(fields)
    .map(
      ([k, v]) =>
-       `<label class="panel">${v}${p && base[k] ? '<small>Inherited · ' + esc(base[k]) + '</small>' : ''}<textarea name="${k}" rows="3" maxlength="16000" placeholder="${p ? 'Project preference…' : 'Library preference…'}">${esc(saved[k])}</textarea></label>`
+       `<label class="panel">${v}${p && base[k] ? '<small>Inherited · ' + esc(base[k]) + '</small>' : ''}<textarea name="${k}" rows="3" maxlength="16000" placeholder="${p?.production ? 'Output' : p ? 'Project' : 'Library'} preference…">${esc(saved[k])}</textarea></label>`
    )
    .join('')}</div><footer><button class="btn primary">Save style</button></footer></form>`
 }

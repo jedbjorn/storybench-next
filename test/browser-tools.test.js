@@ -25,6 +25,7 @@ const modes = {
   video: { ...lead, STORYBENCH_CHAT_MODE: 'video', STORYBENCH_CHAT_PAGE: 'story' },
   slides: { STORYBENCH_TURN: token, STORYBENCH_CHAT_MODE: 'slides', STORYBENCH_CHAT_PAGE: 'story' },
   arcs: { ...lead, STORYBENCH_CHAT_MODE: 'video', STORYBENCH_CHAT_PAGE: 'arcs' },
+  worker,
   transcriptArcs: {
     ...worker,
     STORYBENCH_ITERATION_STAGE: 'research',
@@ -90,6 +91,9 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   )
   assert.ok(lists.slides.includes('video_transcript') && lists.slides.includes('pipeline_skill'))
   assert.ok(!lists.slides.includes('render_video') && !lists.slides.includes('video_scout'))
+  for (const mode of ['unfiltered', 'slides', 'video', 'arcs'])
+    assert.ok(lists[mode].includes('record_posture'))
+  assert.ok(!lists.worker.includes('record_posture'))
   assert.deepEqual(lists.arcs, [
     'agent_status',
     'ask_creator',
@@ -99,6 +103,7 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
     'delegation_plan',
     'pipeline_skill',
     'project_context',
+    'record_posture',
     'video_arcs',
     'video_ingest',
     'wait_for_workers'
@@ -113,6 +118,8 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   assert.deepEqual(lists.designArcs, ['project_context', 'video_arcs', 'video_brief'])
   const properties = (mode, name) =>
     tools[mode].find((item) => item.name === name).inputSchema.properties
+  for (const mode of Object.keys(tools))
+    assert.ok(properties(mode, 'project_context').scope.enum.includes('postures'))
   assert.equal(properties('transcriptArcs', 'video_arcs').documents.minItems, 2)
   assert.equal(properties('transcriptArcs', 'video_brief').brief.const, 'fixture-arcs')
   assert.equal(properties('visualArcs', 'video_scout').sources, undefined)
@@ -169,6 +176,8 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
           return JSON.parse(result.content[0].text)
         }
         if (run.stage) {
+          const decisions = await call('project_context', { scope: 'postures', topic: 'Voice' })
+          assert.equal(decisions.items[0].decision, 'Use plain language.')
           const { items } = await call('video_transcript', {
             transcript: 'Source/transcript.json',
             view: 'words'
@@ -195,6 +204,8 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
           })
           run.onText('Submitted two pitches.')
         } else {
+          const saved = await call('record_posture', { topic: 'Voice', decision: 'Use plain language.' })
+          assert.equal(saved.result, 'recorded')
           await call('delegate_iteration', {
             scope: 'arcs',
             name: 'fixture-arcs',
@@ -244,7 +255,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
   const chat = 'chat/' + projectId
   let state = await post(chat, {
     action: 'send',
-    text: 'Propose story arcs.',
+    text: 'Use plain language throughout this production. Propose story arcs.',
     surface: { mode: 'video', page: 'arcs' }
   })
   for (let i = 0; state.live && i < 100; i++) {
@@ -258,7 +269,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
     observed.map(({ stage }) => stage),
     [undefined, 'research']
   )
-  assert.equal(observed[0].tools.length, 11)
+  assert.equal(observed[0].tools.length, 12)
   assert.deepEqual(observed[1].tools, [
     'project_context',
     'video_arcs',

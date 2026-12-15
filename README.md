@@ -1,4 +1,4 @@
-# Storybench 3.0.0
+# Storybench 3.1.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -42,9 +42,13 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Report a bug or suggest an improvement](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md). A short description of what you tried and what got in the way is enough. Issues are public. Use the sample production to reproduce a problem if your own project contains confidential material.
 
+## Keep creative decisions across episodes
+
+Tell the agent “For this series, open with the result.” Choose **New output** for the next episode. It has its own Story, files, chat and drafts. The production’s creative decisions carry over. Say “for this episode only” to make an exception. Use **Style → Decisions** to check what applies, change a choice or restore a previous version. [How creative decisions work](docs/creative-decisions.md)
+
 ## Choose the story before making a cut
 
-Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” Open **Arcs** to compare the summary, opening, beats, close and rationale. Ask the coordinator to combine ideas or try another hook. Choose one in the app, then ask for a cut. [Try the full workflow](docs/arc-proposals.md).
+Start with footage alone or add notes and beats in **Story**. Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” Open **Arcs** to compare the summary, opening, beats, close and rationale. Ask the coordinator to combine ideas or try another hook. Choose one in the app, edit the resulting Story beats and ask for a cut. [Try the full workflow](docs/arc-proposals.md).
 
 ![Three story proposals made from one synthetic recording](docs/story-arcs.png)
 

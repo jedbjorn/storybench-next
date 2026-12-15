@@ -4,16 +4,17 @@ A proposal round uses one research worker. The default Balanced preset tries Son
 
 ## Try it with a recording
 
-1. Open a production in **Video** and add your recording. Open **Arcs** and the **Agent** sidebar.
+1. Open a production in **Video** and add your recording. Optionally use **Story** to describe your intent or set out some beats. The agent considers these and your [creative decisions](creative-decisions.md) when pitching. Open **Arcs** and the **Agent** sidebar.
 2. Ask “Pitch three ways to tell this story in one minute. Keep the surprising correction and the limitation. Stop before making a cut.” Specify the spoken language if needed. Storybench can [check for audio and transcribe locally](video-ingest.md) or reuse an existing timed transcript.
 3. Compare the summaries. Select a card to read the opening, ordered beats, close and the model’s reasons. Use **Download .md** for a copy. Reading or choosing a proposal makes no model call.
 4. Use **Discuss this arc** or **Refine this arc**. For example, “Take the opening from B and the close from A. Save one revised pitch and explain what we lose.” Review and send the message. This uses the coordinator. A revision creates a new round and preserves the earlier options.
-5. Click **Choose this arc**. When ready, use **Make draft**, review the message, add any timing or style instructions and send. The selection alone never starts a cut. A transcript-only pitch needs the matching source before rendering.
-6. Review the actual output and leave notes. For a precise trim, ask for a **fix** on the named draft. The [iteration workflow](iteration.md) can skip new design and reuse unchanged shots.
+5. Click **Choose this arc**. Storybench fills an empty Story or untouched template with the opening, beats and close. Your brief stays intact. If you have written beats, preview the alternatives and choose **Keep my beats** or **Replace with this arc**. Replacing also replaces notes and links on those beats. Your files stay where they are.
+6. Use **Edit Story** to change the order, add detail or remove a beat. Your current Story guides the next cut. You can reapply the original proposal from Arcs. When ready, use **Make draft** in Arcs or **Draft from Story** in Story, review the message, add any timing or style instructions and send. The selection alone never starts a cut. A transcript-only pitch needs the matching source before rendering.
+7. Review the actual output and leave notes. For a precise trim, ask for a **fix** on the named draft. The [iteration workflow](iteration.md) can skip new design and reuse unchanged shots.
 
 ![A Sonnet proposal with three alternative stories and the selected document](story-arcs.png)
 
-**More options → Explore with a stronger model** prepares a request for another design pass. It can cost more. The worker receives the saved summaries, the brief when available and your request. Storybench asks for approval even with **Allow all**. New suggestions still need a decision. **Dismiss arc selection** lets you move on. Direct instructions for an already agreed cut can skip proposals.
+**More options → Explore with a stronger model** prepares a request for another design pass. It can cost more. The worker receives the saved summaries, your current Story and creative direction, the transcript brief when available and your request. Storybench asks for approval even with **Allow all**. New suggestions still need a decision. **Dismiss arc selection** lets you move on. Direct instructions for an already agreed cut can skip proposals.
 
 ## For footage without speech
 

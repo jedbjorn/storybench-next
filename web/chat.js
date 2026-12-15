@@ -807,10 +807,15 @@ export function createChat({ api, toast, refresh }) {
     context,
     async compose(text) {
       const current = project?.id
+      const tab = page
       if (!current) return
       if (!expanded) await open()
-      if (project?.id !== current || page !== 'arcs') return
+      if (project?.id !== current || page !== tab) return
       const draft = field.value
+      if (beat && !draft) {
+        beat = null
+        context()
+      }
       if (!draft.endsWith(text)) {
         const next = draft ? draft + '\n\n' + text : text
         if (next.length > field.maxLength) return toast('The message draft is full.')

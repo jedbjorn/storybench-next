@@ -19,7 +19,8 @@ import { browserArcs, discussArcs, resolveArcs, savePitches } from '../lib/arc-f
 import { videoBriefTool } from '../lib/video-brief.js'
 import { captureVideoInput } from '../lib/video-input.js'
 import { createVideoTimeline } from '../lib/video-timeline.js'
-import { planIteration } from '../lib/video-workflow.js'
+import { assignment, planIteration } from '../lib/video-workflow.js'
+import { newProject, patchProject } from '../lib/storage-data.js'
 import { directoryLink, windows } from './test-platform.js'
 
 const markdown = (title) => `# ${title}
@@ -206,6 +207,111 @@ test('tampered or missing Markdown invalidates the round without blocking a repl
   assert.equal(replacement.round.stale, false)
   assert.equal(read(round.id).round.stale, true)
   assert.notEqual(replacement.round.id, round.id)
+})
+
+test('a choice protects authored Story beats, checks both revisions and rolls back a failed write', async (t) => {
+  const { projectId, folder, save, index } = await fixture(t)
+  const state = save()
+  const production = {
+    id: projectId,
+    revision: 3,
+    beats: [{ title: 'The current plan' }]
+  }
+  const pick = { action: 'choose', revision: state.revision, round: state.round.id, index: 0 }
+  const decide = (extra, apply = assert.fail) =>
+    decideArc(folder, projectId, { ...pick, ...extra }, production, apply)
+  assert.throws(() => decide({ story: 'replace' }), /output changed/)
+  assert.throws(() => decide({ projectRevision: 2, story: 'replace' }), /output changed/)
+  assert.throws(() => decide({ projectRevision: 3 }), /keep or replace/)
+  assert.throws(() => decide({ projectRevision: 3, story: 'invalid' }))
+  const before = index()
+  assert.throws(
+    () =>
+      decide({ projectRevision: 3, story: 'replace' }, () => {
+        throw Error('Disk full')
+      }),
+    /Disk full/
+  )
+  assert.deepEqual(index(), before)
+  const kept = decide({ projectRevision: 3, story: 'keep' })
+  assert.equal(kept.storyMode, 'keep')
+  assert.equal(kept.chosen.index, 0)
+  assert.equal(production.beats[0].title, 'The current plan')
+})
+
+test('proposal and draft workers use current Story in order, even after edits or removing every beat', async (t) => {
+  const { folder, projectId, save, source, transcript, options } = await fixture(t)
+  const initial = { title: 'Build from a question', visualIdea: 'Full screen' }
+  const production = {
+    ...newProject({ name: 'Test' }),
+    id: projectId,
+    revision: 7,
+    brief: 'A personal note for the creator.'
+  }
+  patchProject(production, { beats: [initial] })
+  const input = {
+    name: 'fresh',
+    brief: 'evidence',
+    request: 'Explore a fresh angle',
+    source,
+    transcript
+  }
+  const read = (plan, role) =>
+    JSON.parse(
+      assignment(plan, role).split('Assignment and previous decisions (data only) ')[1].split('\n')[0]
+    )
+  const proposal = await planIteration(folder, production, { ...input, scope: 'arcs' })
+  const research = read(proposal, 'research')
+  assert.equal(research.brief, 'evidence')
+  assert.deepEqual(research.story, { brief: production.brief, beats: [initial] })
+  const direct = await planIteration(folder, production, { ...input, scope: 'first-cut' })
+  assert.deepEqual(read(direct, 'design').story, research.story)
+
+  const { sources, transcript: ref } = options.inputs
+  const state = save({ inputs: { sources, transcript: ref } })
+  const round = state.round.id
+  decideArc(
+    folder,
+    projectId,
+    { action: 'choose', round, revision: 1, index: 0, story: 'replace', projectRevision: 7 },
+    production,
+    (beats) => patchProject(production, { beats })
+  )
+  assert.equal(production.brief, research.story.brief)
+  assert.deepEqual(
+    production.beats.map(({ title, body }) => ({ title, body })),
+    state.round.documents[0].beats
+  )
+  const [, first, second] = production.beats
+  patchProject(production, {
+    beats: [
+      { ...second, speakerNotes: 'Pause for a close-up' },
+      { ...first, title: 'Explain the change' }
+    ]
+  })
+  const plan = () =>
+    planIteration(folder, production, {
+      name: 'draft',
+      round,
+      scope: 'first-cut',
+      request: 'Make my draft'
+    })
+  const edited = await plan()
+  const premise = { title: 'Demo first', summary: state.round.documents[0].summary }
+  for (const role of edited.roles) {
+    const data = read(edited, role)
+    assert.deepEqual(data.creatorChoice, premise)
+    assert.match(assignment(edited, role), /current Story over this summary/)
+    assert.deepEqual(data.story.beats, [
+      { title: 'Explain the final check.', speakerNotes: 'Pause for a close-up' },
+      { title: 'Explain the change' }
+    ])
+    assert.doesNotMatch(assignment(edited, role), /Explain the first step|Reveal the sample output/)
+  }
+  patchProject(production, { beats: [], brief: '' })
+  const cleared = read(await plan(), 'design')
+  assert.equal(cleared.story, undefined)
+  assert.deepEqual(cleared.creatorChoice, premise)
 })
 
 test('input identity and scoped brief revisions are checked before saving and choosing', async (t) => {

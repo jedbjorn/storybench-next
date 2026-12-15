@@ -9,9 +9,18 @@ import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
 import { editDetails, packageIds, videoPackage } from './delivery.js'
 import { isDeck } from './deck.js'
-import { mountLibrary, libraryBytes } from './library.js'
+import { mountLibrary, libraryBytes, productions } from './library.js'
 import { templates } from './templates.js'
-import { mountAssets, preview, uploadDialog, story, editBeat, stylePage, storagePage } from './views.js'
+import {
+  mountAssets,
+  preview,
+  uploadDialog,
+  productionHeading,
+  story,
+  editBeat,
+  stylePage,
+  storagePage
+} from './views.js'
 const $ = (q) => document.querySelector(q),
   app = $('#app'),
   modal = $('#modal')
@@ -94,10 +103,15 @@ function sidebar() {
  <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
  <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>
  <div class="recent"><h4>Recent</h4>${
-   data.projects
+   productions(data.projects)
      .slice(0, 7)
      .map((x) =>
-       nav('p/' + x.id, x.name, x.mode === 'video' ? 'clapperboard' : 'presentation', x.id === pid)
+       nav(
+         'p/' + x.id,
+         x.production?.name ?? x.name,
+         x.production ? 'layers' : x.mode === 'video' ? 'clapperboard' : 'presentation',
+         (x.production?.id ?? x.id) === (p?.production?.id ?? pid)
+       )
      )
      .join('') || '<p>Your recent productions will appear here.</p>'
  }</div>
@@ -144,13 +158,7 @@ function project() {
   }
   const open = openNotes(p, p.mode).length
   return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><a href="#agents/delegation" class="dg-entry" aria-label="Delegation presets" title="Delegation presets">${icon('workflow', 16)} <span>Delegation</span></a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
- <header class="heading"><div class="title"><h1>${esc(p.name)}</h1><button class="icon-btn" data-do="rename" title="Rename production">${icon('pencil', 16)}</button><button class="icon-btn" data-do="folder" title="Open folder">${icon('folder-open', 18)}</button></div>
- <div class="switch">${Object.entries(modes)
-   .map(
-     ([k, v]) =>
-       `<button data-do="mode" data-id="${k}" aria-pressed="${p.mode === k}">${icon(k === 'video' ? 'video' : 'presentation', 16)} ${v}</button>`
-   )
-   .join('')}</div></header>
+ ${productionHeading(p, modes, data.projects)}
  <nav class="tabs">${Object.entries(tabs)
    .map(
      ([k, v]) =>
@@ -185,6 +193,8 @@ function promptForm(title, inside, submit, handler, wide = false) {
       await handler(new FormData(form), form)
       // A completed staging form may have been replaced with a separate offer.
       if (form.isConnected) modal.close()
+    } catch (error) {
+      if (form.isConnected) toast(error.message)
     } finally {
       form.ariaBusy = 'false'
     }
@@ -240,6 +250,14 @@ async function render() {
   syncEditor = null
   referenceDrop = null
   data = state
+  const outputs = new Map(data.projects.map((item) => [item.id, item]))
+  for (const { id: primary, production } of data.projects) {
+    if (!production || primary !== production.id) continue
+    for (const { id } of production.outputs) {
+      const item = outputs.get(id)
+      if (item?.productionId === production.id) item.production = production
+    }
+  }
   data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   if (pid !== id || page !== tab) {
     picked.clear()
@@ -269,7 +287,10 @@ async function render() {
   const workspace = page === 'release' && sample && releaseFiles(p).some((f) => f.id === sample.id)
   document.body.classList.toggle('release-workspace', !!workspace)
   document.title =
-    (workspace ? (sample.title || sample.name) + ' • ' : '') + (p ? p.name + ' • ' : '') + 'Storybench'
+    (workspace ? (sample.title || sample.name) + ' • ' : '') +
+    (p ? p.name + ' • ' : '') +
+    (p?.production && p.production.name !== p.name ? p.production.name + ' • ' : '') +
+    'Storybench'
   app.innerHTML =
     sidebar() +
     `<main><div class="inner"><div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
@@ -339,8 +360,12 @@ async function render() {
         project: p,
         roundId: detail,
         api,
+        promptForm,
         toast,
         compose: chat.compose,
+        updated: (revision) => {
+          if (view.isConnected) p.revision = revision
+        },
         changed: chat.context
       })
       viewContext = arcs.context
@@ -370,7 +395,9 @@ async function render() {
     } else if (page === 'history') {
       const events = await api('history/' + pid)
       view.innerHTML =
-        '<h2>Production history</h2><div class="panel timeline">' +
+        '<h2>' +
+        (p.production ? 'Output' : 'Production') +
+        ' history</h2><div class="panel timeline">' +
         events
           .reverse()
           .map(
@@ -458,8 +485,8 @@ function upload(kind, files) {
   const context = p
   promptForm(
     'Add files',
-    uploadDialog(kind, p.mode, files),
-    'Add to production',
+    uploadDialog(kind, p, files),
+    p.production ? 'Add to output' : 'Add to production',
     async (values, form) => {
       const selected = files || values.getAll('files')
       const target = values.get('kind')
@@ -513,6 +540,20 @@ document.addEventListener('click', async (e) => {
       )
     case 'new':
       return create(id)
+    case 'output': {
+      const owner = p.id
+      return promptForm(
+        'New output',
+        `<p>Start another story in <b>${esc(p.production?.name ?? p.name)}</b>. It shares production decisions and has its own brief, files, drafts and chat.</p>
+        <p>Keep all output folders together in your library. The first output’s folder holds the shared decisions.</p>
+        <label>Output name<input name="name" maxlength="140" placeholder="Episode 2 or a short trailer" required autofocus></label>`,
+        'Create output',
+        async (values) => {
+          const output = await api('output/' + owner, { name: values.get('name') })
+          if (owner === pid) location.hash = 'p/' + output.id
+        }
+      )
+    }
     case 'mode':
       if (id !== p.mode) {
         picked.clear()
@@ -568,17 +609,30 @@ document.addEventListener('click', async (e) => {
       }
       break
     }
-    case 'rename':
+    case 'rename-production':
+    case 'rename': {
+      const production = action === 'rename-production'
+      const previous = production ? p.production.name : p.name
       return promptForm(
-        'Rename production',
+        !production && p.production ? 'Rename output' : 'Rename production',
         '<label>Name<input name="name" required maxlength="140" value="' +
-          esc(p.name) +
+          esc(previous) +
           '"></label><p>The folder name stays the same to keep existing file references intact.</p>',
         'Rename',
-        (v) => save({ name: v.get('name') })
+        async (v) => {
+          const name = v.get('name')
+          if (!production) return save({ name })
+          await post('production', { name, previous })
+          await render()
+        }
       )
+    }
     case 'chat':
       return chat.toggle()
+    case 'draft-story':
+      return chat.compose(
+        'Make a new video draft from the current Story. Use my latest edits to the beats, visual ideas and speaker notes, even where they differ from the original arc. Follow the active creative decisions and keep previous drafts.'
+      )
     case 'ask-beat':
       return chat.beat(p.beats[i])
     case 'agent-brief': {
@@ -591,7 +645,7 @@ document.addEventListener('click', async (e) => {
         p.id +
         '" in ' +
         p.mode +
-        ' mode. Read the brief, story, effective style and open feedback. Load only relevant files and pipeline_skill steps. Follow my visual ideas and speaker notes. When it helps explain a beat, illustrate that specific idea with a bespoke SVG that builds with the narration. Keep the final image readable. ' +
+        ' mode. Read the brief, current Story edits, active creative decisions, effective style and open feedback. Load only relevant files and pipeline_skill steps. Follow my visual ideas and speaker notes. When it helps explain a beat, illustrate that specific idea with a bespoke SVG that builds with the narration. Keep the final image readable. ' +
         direction +
         ' Keep prior drafts and original files. Ask before using external services. Leave release and publication to me.'
       return show(
@@ -722,6 +776,14 @@ document.addEventListener('click', async (e) => {
   }
 })
 document.addEventListener('change', (e) => {
+  if (e.target.name === 'output') {
+    const section = ['story', 'direction', 'assets', 'review', 'release', 'history'].includes(page)
+      ? page
+      : 'story'
+    const detail = section === 'direction' ? location.hash.split('/')[3] : ''
+    location.hash = ['p', e.target.value, section, detail].filter(Boolean).join('/')
+    return
+  }
   if (e.target.name === 'assets') {
     const resources = e.target.closest('.beat-resources')
     if (resources)
@@ -783,12 +845,14 @@ setInterval(async () => {
   if (document.hidden || pending || !data) return
   pending = true
   try {
-    const next = await api('changes')
+    const decisions = $('#view [data-posture-revision]')
+    const next = await api(decisions ? 'changes?project=' + encodeURIComponent(pid) : 'changes')
     chat.syncPreset(next.presetState)
     syncEditor?.(next.presetState)
     chat.activity(next.approvals || [], data.projects, next.questions || [])
     const current = new Map(data.projects.map((project) => [project.id, project]))
     if (
+      (decisions?.isConnected && String(next.postureRevision) !== decisions.dataset.postureRevision) ||
       next.projects.length !== data.projects.length ||
       next.projects.some(({ id, revision, stale }) => {
         const project = current.get(id)

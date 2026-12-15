@@ -1,4 +1,5 @@
 import { draftName, isDeck } from './deck.js'
+import { mountDecisions } from './decisions.js'
 import { esc, icon, when } from './ui.js'
 import { fields, effectiveStyle } from './templates.js'
 
@@ -88,7 +89,7 @@ function proposalView(data, project, base) {
   if (q.style.privacy)
     next.privacy = [...new Set([active.privacy, q.style.privacy].filter(Boolean))].join('\n')
   return `<section>
- <div class="bar"><div><h2>Proposed changes</h2><small>${when(q.createdAt)} · ${project ? 'This production only' : 'Library defaults'}</small></div>
+ <div class="bar"><div><h2>Proposed changes</h2><small>${when(q.createdAt)} · ${project?.production ? 'This output only' : project ? 'This production only' : 'Library defaults'}</small></div>
  <div class="actions">${action('dismiss', 'Dismiss proposal', 'x')}${q.stale ? '' : action('approve', 'Approve style', 'check', true)}</div></div>
  ${q.stale ? '<p class="warning">The style, a source or a specimen has changed. Ask your agent to revise this proposal before approval.</p>' : ''}
  <p class="prose">${esc(q.summary)}</p>
@@ -125,7 +126,7 @@ function editor(kind, old, project, files, link = '') {
     files: files
       ? `<div class="filelist">${files.map((f) => '<div>' + esc(f.name) + '</div>').join('')}</div>`
       : '<label>Files<input type="file" name="files" multiple required></label>',
-    asset: `<label>Production file<select name="fileId" required>${project?.files.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.path) + '</option>').join('') || ''}</select></label>`,
+    asset: `<label>${project?.production ? 'Output' : 'Production'} file<select name="fileId" required>${project?.files.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.path) + '</option>').join('') || ''}</select></label>`,
     edit: old ? '<p>' + esc(old.url || sourcePath(old, project)) + '</p>' : ''
   }[kind]
   return `${source}
@@ -145,19 +146,29 @@ export function mountStyle(
   { data, project, section, base, api, toast, render, promptForm, show, profile }
 ) {
   const { references: refs, proposal } = project || data
-  const current = ['references', 'proposal'].includes(section) ? section : 'profile'
+  const sections = {
+    profile: 'Profile',
+    ...(project && { decisions: 'Decisions' }),
+    references: 'References',
+    proposal: 'Proposal'
+  }
+  const current = Object.hasOwn(sections, section) ? section : 'profile'
   const suffix = project ? '/' + project.id : ''
   const call = (action, input) => api('reference' + suffix, { action, input })
-  const nav = Object.entries({ profile: 'Profile', references: 'References', proposal: 'Proposal' })
+  const nav = Object.entries(sections)
     .map(
       ([k, label]) =>
         `<a href="${base}${k === 'profile' ? '' : '/' + k}" aria-label="${label}" class="${current === k ? 'active' : ''}">${label}${k === 'references' && refs.length ? ' <em>' + refs.length + '</em>' : ''}${k === 'proposal' && proposal ? ' <em>1</em>' : ''}</a>`
     )
     .join('')
-  view.innerHTML = `<div class="bar style-title">${project ? '<h2>Project style</h2>' : '<h1>Global style</h1>'}<nav class="style-nav">${nav}</nav></div>
- ${current === 'profile' ? profile() : current === 'proposal' ? proposalView(data, project, base) : collection(refs, project)}`
+  view.innerHTML = `<div class="bar style-title">${project ? '<h2>' + (project.production ? 'Output style' : 'Project style') + '</h2>' : '<h1>Global style</h1>'}<nav class="style-nav">${nav}</nav></div>
+ ${current === 'profile' ? profile() : current === 'decisions' ? '<section class="decisions"></section>' : current === 'proposal' ? proposalView(data, project, base) : collection(refs, project)}`
+  if (current === 'decisions') {
+    void mountDecisions(view.querySelector('.decisions'), { project, api, promptForm, toast })
+    return
+  }
   function edit(kind, ref, files, link) {
-    if (kind === 'asset' && !project.files.length) return toast('Add files to this production first.')
+    if (kind === 'asset' && !project.files.length) return toast('Add files in Assets first.')
     promptForm(
       { url: 'Add link', asset: 'Use asset', files: 'Add files', edit: 'Edit reference' }[kind],
       editor(kind, ref, project, files, link),
@@ -274,7 +285,11 @@ export function mountStyle(
         approve ? 'Approve style?' : 'Dismiss proposal?',
         approve
           ? '<p>Apply the proposed fields to ' +
-              (project ? 'this production' : 'the entire library') +
+              (project?.production
+                ? 'this output'
+                : project
+                  ? 'this production'
+                  : 'the entire library') +
               '. Existing privacy requirements stay in effect.</p>'
           : '<p>Your current style, references and sample files stay in place.</p>',
         approve ? 'Apply changes' : 'Dismiss',

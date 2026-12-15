@@ -48,7 +48,8 @@ The ending makes the opening easier to understand.
 
 let browser, page
 try {
-  const project = await store.create({ name: 'The Field Atlas', template: 'walkthrough' })
+  const brief = 'Show how the pieces fit together.'
+  const project = await store.create({ name: 'The Field Atlas', template: 'walkthrough', brief })
   const folder = store.projectFolder(project.id)
   await mkdir(path.join(folder, 'Source'), { recursive: true })
   const file = path.join(folder, 'Source', 'field-transcript.json')
@@ -122,6 +123,27 @@ try {
     round: newest.round.id,
     index: 1
   })
+  await page.getByRole('link', { name: 'Edit Story' }).click()
+  await page.locator('.brief').getByText(brief).waitFor()
+  const beats = page.locator('.beat')
+  assert.deepEqual(await beats.locator('.beat-content strong').allTextContents(), [
+    'Open',
+    'Show the design choice.',
+    'Reveal the result.',
+    'Close'
+  ])
+  await beats.nth(1).getByRole('button', { name: 'Move down' }).click()
+  await beats.nth(1).getByText('Reveal the result.').waitFor()
+  await beats.nth(1).getByRole('button', { name: 'Edit beat' }).click()
+  await page.getByLabel('Story or script').fill('Reveal it slowly.')
+  await button('Save beat').click()
+  await beats.nth(1).getByText('Reveal it slowly.').waitFor()
+  await page.getByRole('link', { name: 'Story arcs', exact: true }).click()
+  await button('Reapply to Story').click()
+  await page.getByRole('heading', { name: 'Replace Story beats?' }).waitFor()
+  assert.equal(await page.locator('.arc-preview li').count(), 4)
+  await button('Cancel').click()
+  assert.equal((await store.get(project.id)).beats[1].body, 'Reveal it slowly.')
 
   let sends = 0
   let surface
@@ -182,9 +204,31 @@ try {
   await button('Close chat').click()
   await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/arcs/' + newest.round.id)
   await button('Make draft').waitFor()
+  await button('Reapply to Story').click()
+  await store.update(project.id, { beats: [{ title: 'Concurrent edit' }] })
+  await button('Replace beats').click()
+  await page.locator('.toast').filter({ hasText: 'output changed' }).waitFor()
+  assert.equal((await store.get(project.id)).beats[0].title, 'Concurrent edit')
+  await button('Reapply to Story').click()
+  await button('Replace beats').click()
+  await page.locator('.toast').filter({ hasText: 'Story beats updated' }).waitFor()
+  const applied = await store.get(project.id)
+  assert.equal(applied.beats[1].title, 'Show the design choice.')
+  assert.equal(applied.brief, brief)
+  await page.locator('.arc-option').filter({ hasText: 'Build in reverse' }).click()
+  await button('Choose this arc').click()
+  assert.equal(await page.getByLabel('Keep my beats').isChecked(), true)
+  await button('Choose arc').click()
+  await button('Apply to Story').waitFor()
+  const kept = await store.get(project.id)
+  assert.equal(kept.revision, applied.revision)
+  assert.deepEqual(kept.beats, applied.beats)
+  await page.locator('.arc-option').filter({ hasText: 'Follow the materials' }).click()
+  assert.equal(sends, 1)
   await page.locator('.arc-more summary').click()
   await button('Dismiss arc selection').click()
   await page.locator('.arc-status').filter({ hasText: 'Selection dismissed' }).waitFor()
+  assert.deepEqual((await store.get(project.id)).beats, applied.beats)
 
   await appendFile(file, '\n')
   await button('Refresh arcs').click()
@@ -226,7 +270,7 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log(
-    'PASS arc history, comparison, Markdown download, choose and dismiss, draft-safe composer, scope, chat link, stale and mobile views'
+    'PASS arc history, comparison, Markdown download, editable Story, preview, stale and kept beats, reapply, dismiss, draft-safe composer, scope, chat link and mobile views'
   )
 } finally {
   await browser?.close()
