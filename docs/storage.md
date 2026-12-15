@@ -174,7 +174,7 @@ No nested directory, transcript, JSON, edit script or release output qualifies
 for this registration. Plugin cleanup tools operate separately and cannot see
 Storybench pins. Avoid running them on a managed workspace.
 
-## Style evidence and proposals
+## Style evidence
 
 Workspace-level uploads live in the visible **Style references** folder. New
 productions reserve this name and uploads never overwrite existing files.
@@ -185,8 +185,8 @@ an association in the global reference folder can be managed directly from
 your file manager. **Storage** includes these visible, unlinked files in the
 global reference total and reports their size separately.
 
-Workspace references and pending proposals live with your settings. Project
-references and proposals live in the production manifest. Back up these files
+Workspace references live with your settings. Project references live in the
+production manifest. Back up these files
 along with your originals. Reference addresses and notes are stored as plain
 text. Avoid signed links, tokens and sensitive material. Storybench accepts
 HTTP and HTTPS links without embedded login credentials. It does not retrieve
@@ -198,16 +198,15 @@ local file also invalidates cached findings. Restoring it to the same location
 allows a new analysis. Use Prepare again if a linked site changes. Findings
 are limited to 4,000 characters per reference.
 
-A proposal cites analyzed reference versions in its own scope. Draft specimens
-may come from any production for a workspace proposal or the same production
-for a project proposal. Changing the cited evidence, specimen files or the
-underlying style can make the proposal stale. Dismiss it or request a new
-proposal. Approval merges proposed fields and preserves existing privacy
-instructions. It never silently reapplies changes after a later edit.
+A project reference protects its local file from cleanup. Earlier versions
+of Storybench could also save pending style proposals. Existing proposal
+data and protections for attached samples are preserved. No proposal is
+applied during an upgrade.
 
-A project reference protects its local file from cleanup. A pending proposal
-protects its specimens until approval, dismissal or replacement. Pin any draft
-you want to keep after these protections end.
+[Learned preferences](creative-decisions.md#what-the-agent-learns-as-you-work)
+and their history live alongside explicit creative decisions. The original
+chat excerpts used in distillation are stored separately in the desktop chat
+database. Deleting the source chat removes the excerpts.
 
 ## Live slide drafts
 
@@ -216,7 +215,9 @@ index and dependencies together for review. A change to a companion file
 can invalidate an earlier marked still. Keep each reviewed build intact.
 Automatic cleanup skips these folders. The review ZIP contains the visible
 files in that folder with the index at the archive root. The app checks
-the production revision again when the download starts.
+the production revision again when the download starts. **Publish deck** saves
+the same ZIP in `Release/Slides` and checks the revision again before exposing
+the copy. Each publication gets a distinct filename. No files are uploaded.
 
 The live player uses a separate temporary loopback port and checks the
 presentation and presenter scripts against the supported plugin version. Keep

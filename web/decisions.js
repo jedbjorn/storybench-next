@@ -19,7 +19,7 @@ function card(item) {
     </div></div>
     <p>${esc(item.decision)}</p>
     ${item.rationale ? `<p class="decision-why">${esc(item.rationale)}</p>` : ''}
-    <small>${esc(item.source)} · ${when(item.createdAt)}</small>
+    <small>${item.learned ? 'Learned preference' : esc(item.source)} · ${when(item.createdAt)}</small>
   </article>`
 }
 
@@ -32,7 +32,7 @@ function editor(item) {
         : `<label>Applies to<select name="scope"><option value="production">All outputs in this production</option><option value="output">This output only</option></select></label>`
     }
     <label>Why <small>Optional</small><textarea name="rationale" rows="2" maxlength="500" placeholder="Show viewers what they’ll make before the first step.">${esc(item?.rationale)}</textarea></label>
-    <label>Source <small>Optional</small><input name="source" maxlength="180" placeholder="Creator" value="${esc(item?.source)}"></label>`
+    <label>Source <small>Optional</small><input name="source" maxlength="180" placeholder="Creator" value="${item?.learned ? '' : esc(item?.source)}"></label>`
 }
 
 export async function mountDecisions(host, { project, api, promptForm, toast }) {

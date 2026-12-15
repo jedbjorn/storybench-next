@@ -37,10 +37,6 @@
   background: #d9d8d1;
   color: #57564e;
 }
-.style-nav a:last-child em {
-  background: var(--accent);
-  color: white;
-}
 .style-title {
   margin-bottom: 26px;
 }
@@ -160,8 +156,7 @@
   margin-top: 10px;
   font-size: 13px;
 }
-.ref-content details p,
-.evidence p {
+.ref-content details p {
   padding: 14px;
   background: var(--paper);
   border-radius: 8px;
@@ -207,58 +202,6 @@
   margin-top: 24px;
   font-size: 12px;
 }
-.diff {
-  margin: 24px 0 30px;
-  padding: 4px 24px;
-}
-.diff article {
-  display: grid;
-  grid-template-columns: 20% 1fr 1fr;
-  gap: 24px;
-  align-items: start;
-  padding: 22px 0;
-}
-.diff article + article {
-  border-top: 1px solid var(--line);
-}
-.diff p {
-  margin-bottom: 0;
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.diff article div:last-child p {
-  color: var(--ink);
-}
-.diff article div:last-child small {
-  font-weight: 650;
-  color: #1b644c;
-}
-.specimens {
-  margin-top: 22px;
-}
-.specimen {
-  max-width: 450px;
-}
-.specimen img {
-  width: 100%;
-  display: block;
-  aspect-ratio: 16/9;
-  object-fit: contain;
-  background: #ecebe7;
-}
-.specimen small {
-  display: block;
-  margin: 3px 0 10px;
-}
-.specimen strong {
-  overflow-wrap: anywhere;
-}
-.evidence {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
 @media (max-width: 1120px) {
   .ref-drop {
     flex-wrap: wrap;
@@ -281,8 +224,7 @@
     padding: 7px 9px;
     font-size: 12px;
   }
-  .ref-tips,
-  .diff article {
+  .ref-tips {
     grid-template-columns: 1fr;
     gap: 12px;
   }

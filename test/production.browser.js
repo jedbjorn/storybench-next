@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { recordObservation } from '../lib/postures.js'
 import { start } from '../lib/server.js'
 import { launchBrowser } from './browser-driver.js'
 import { fixtureClient } from './test-platform.js'
@@ -186,10 +187,36 @@ try {
   await $('.decisions .warning').filter({ hasText: 'Production unavailable' }).waitFor()
   await click('Retry')
   await active.filter({ hasText: original }).waitFor()
+
+  const preference = 'Leave a quiet beat after the final line.'
+  recordObservation(
+    store,
+    { projectId: secondId, topic: 'Ending', decision: preference, trigger: 'reasoned_reaction' },
+    () => {}
+  )
+  await page.reload()
+  const learned = active.filter({ hasText: preference })
+  await learned.getByText(/Learned preference/).waitFor()
+  assert.equal(await active.filter({ hasText: 'Learned preference' }).count(), 1)
+  await learned.getByRole('button', { name: 'Edit' }).click()
+  assert.equal(await field('source').inputValue(), '')
+  await click('Cancel')
+  await learned.getByRole('button', { name: 'Retire' }).click()
+  await submit('Retire decision')
+  await page.reload()
+  await active.filter({ hasText: original }).waitFor()
+  assert.equal(await learned.count(), 0)
+  await $('.decision-history summary').click()
+  const retired = $('.decision-history .decision').filter({ hasText: preference })
+  await retired.getByText(/Learned preference/).waitFor()
+  await retired.getByRole('button', { name: 'Restore' }).click()
+  await submit('Restore decision')
+  await learned.getByText(/Creator/).waitFor()
+  assert.doesNotMatch(await learned.innerText(), /Learned preference/)
   assert.deepEqual(errors, [])
   assert.equal(turns, 0)
   console.log(
-    'PASS production grouping, output switching, shared and local decisions, history, mobile and unsent Story draft'
+    'PASS production grouping, output switching, shared and local decisions, learned preferences, history, mobile and unsent Story draft'
   )
 } catch (error) {
   if (page) {

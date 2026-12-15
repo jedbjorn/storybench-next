@@ -711,3 +711,13 @@ test(
     await assert.rejects(readFile(unrelated), { code: 'ENOENT' })
   }
 )
+
+nativeFixtureTest('Sonnet distillation has no tools, MCP or persisted session', async (t) => {
+  const { run, wire } = await fixture(t, "done('ok')")
+  await run({ mcp: undefined, model: 'sonnet', stage: 'distill' })
+  const [{ args }] = await wire()
+  for (const flag of ['--safe-mode', '--no-session-persistence', '--strict-mcp-config', '--tools'])
+    assert.ok(args.includes(flag))
+  assert.equal(args[args.indexOf('--tools') + 1], '')
+  assert.ok(!args.includes('--mcp-config'))
+})

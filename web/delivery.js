@@ -305,6 +305,7 @@ export function mountRelease(el, ctx, file) {
   const usage = file.assetCleanup
     ? `<small>${consumed}</small>`
     : `<button class="textlink" data-usage="${id}" title="Edit usage">${consumed} ${icon('pencil', 14)}</button>`
+  const archive = /\.zip$/i.test(file.name)
   const zip = new URLSearchParams(packageIds(file).map((id) => ['id', id]))
   const action = (op, label, symbol) =>
     `<button class="icon-btn" title="${label}" aria-label="${label}" data-do="${op}" data-id="${id}">${icon(symbol, 16)}</button>`
@@ -335,8 +336,8 @@ export function mountRelease(el, ctx, file) {
             ${action('pin', file.pinned ? 'Unpin' : 'Pin to keep', file.pinned ? 'pin-off' : 'pin')}
             ${action('folder', 'Show folder', 'folder-open')}${action('path', 'Copy file path', 'link')}
             ${/\.(txt|md|vtt|srt)$/i.test(file.name) ? action('copytext', 'Copy text', 'copy') : ''}
-            <a class="btn" download href="${media(file)}?download">${icon('download', 16)} Download</a>
-            <a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>
+            <a class="btn" download href="${media(file)}?download">${icon('download', 16)} Download${archive ? ' ZIP' : ''}</a>
+            ${archive ? '' : `<a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>`}
           </div>
         </div>
         ${

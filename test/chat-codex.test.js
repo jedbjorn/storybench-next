@@ -721,3 +721,17 @@ nativeFixtureTest(
     assert.match(answers.oversize.answers[0], /No user answer.*ask_creator.*Question for you:/)
   }
 )
+
+nativeFixtureTest(
+  'Sol distillation is a fresh ephemeral read-only thread without MCP or shell',
+  async (t) => {
+    const options = fixture(t, 'usage')
+    await runCodex({ ...options, stage: 'distill', mcp: undefined, model: 'gpt-6.2-sol' })
+    const [argv, ...messages] = options.log()
+    assert.ok(argv.includes('features.shell_tool=false'))
+    const { params } = messages.find((m) => m.method === 'thread/start')
+    assert.equal(params.sandbox, 'read-only')
+    assert.equal(params.ephemeral, true)
+    assert.deepEqual(params.config.mcp_servers, { example: { enabled: false } })
+  }
+)

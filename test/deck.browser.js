@@ -258,6 +258,34 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
   const [first, second, third] = pixels.ink
   assert(Math.max(first, second) + 50 < third, 'Wrong reveal in PNG: ' + pixels.ink)
   console.log('PASS marked reveal PNG via frame CLI')
+
+  await page.keyboard.press('Escape')
+  await click('Publish deck')
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByText(/includes speaker notes/).waitFor()
+  await dialog.getByText('presenter.html', { exact: false }).waitFor()
+  await store.update(projectId, { brief: 'New brief while the dialog was open.' })
+  await dialog.getByRole('button', { name: /Publish deck/ }).click()
+  await dialog.getByText(/Check the updated file list/).waitFor()
+  assert.ok(
+    !(await store.get(projectId)).files.some((f) => f.sourceId === fileId && f.kind === 'release')
+  )
+  await dialog.getByRole('button', { name: /Publish deck/ }).click()
+  const direct = link('Download ZIP')
+  await direct.waitFor()
+  const published = (await store.get(projectId)).files.find(
+    (f) => f.sourceId === fileId && f.kind === 'release'
+  )
+  assert.equal(published.path, 'Release/Slides/Workflow v1.zip')
+  assert.ok(page.url().endsWith('/release/' + published.id))
+  const [delivery] = await Promise.all([page.waitForEvent('download'), direct.click()])
+  assert.equal(delivery.suggestedFilename(), 'Workflow v1.zip')
+  const staged = join(tmp, 'published.zip')
+  await delivery.saveAs(staged)
+  assert.deepEqual(await readFile(staged), await readFile(zip))
+  assert.deepEqual(errors, [])
+  assert.deepEqual(external, [])
+  console.log('PASS publish deck to Slides Release and download the complete original ZIP')
 } catch (error) {
   if (page) {
     await page.screenshot({ path: join(out, 'deck-failure.png'), fullPage: true })

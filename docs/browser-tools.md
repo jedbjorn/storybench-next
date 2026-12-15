@@ -8,7 +8,9 @@ The launch keeps the CLI’s selected provider and account, native conversation,
 
 The lead can use `record_posture` in video, slides and Arcs. It records a settled decision directly. If an active decision in the same scope might overlap, the tool returns a short receipt and up to four candidates. The lead compares their meaning and uses the same tool to confirm a duplicate, refine or replace a decision, or keep both. If a pending production decision applies only to the current output, the lead can resolve it as an `exception`. The tool checks it against local decisions before saving. A receipt belongs to one MCP session and output. If the decisions change before confirmation, the lead must submit the proposal again.
 
-The lead and workers receive the three most recent active decisions, up to three older local exceptions on those shared topics and a topic index. The index flags any additional exceptions with `moreExceptions`. Agents can read missing context through `project_context` with scope `postures` and an optional topic. Only the lead can record decisions. Explicit creator requests and current Story edits take priority. Each output sees its own exceptions, which override shared decisions. The model is instructed to request `includeHistory` for superseded and retired versions only when the creator explicitly asks.
+The sidebar lead can also call `record_observation` once per turn for a significant inferred preference. Use a short topic, a decision of at most 450 characters and one trigger from `repeated_correction`, `reasoned_reaction` or `deliberate_rejection`. Storybench attaches conversation evidence automatically. Workers and external MCP sessions have no observation tool. [How learning and distillation work](creative-decisions.md#what-the-agent-learns-as-you-work)
+
+The lead and workers receive up to three recent explicit choices and two learned preferences, up to three older local exceptions on those shared topics and a topic index. The index flags any additional exceptions with `moreExceptions`. Agents can read missing context through `project_context` with scope `postures` and an optional topic. Only the lead can record decisions. Explicit creator requests and current Story edits take priority. Each output sees its own exceptions, which override shared decisions. The model is instructed to request `includeHistory` for superseded and retired versions only when the creator explicitly asks.
 
 ## Codex
 
@@ -36,11 +38,11 @@ The fixture compared the same project-bound Storybench server with and without t
 
 | Scope | Storybench tools | Serialized bytes |
 | --- | ---: | ---: |
-| Project-bound, without browser filtering | 34 | 44,366 |
-| Video lead | 26 | 26,687 |
-| Slides lead | 19 | 18,007 |
-| Arcs lead | 12 | 11,469 |
-| Ordinary video worker | 24 | 35,768 |
+| Project-bound, without browser filtering | 33 | 42,883 |
+| Video lead | 26 | 26,101 |
+| Slides lead | 19 | 17,421 |
+| Arcs lead | 13 | 12,445 |
+| Ordinary video worker | 23 | 34,206 |
 | Transcript Arc worker, with brief | 4 | 7,357 |
 | Visual Arc worker | 3 | 3,568 |
 | Escalated Arc design worker, with brief | 3 | 3,483 |

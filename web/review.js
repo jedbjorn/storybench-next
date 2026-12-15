@@ -65,7 +65,7 @@ export function mountReview(el, ctx) {
     <button class="btn" data-do="edit-file" data-id="${esc(file.id)}">${icon('pencil', 15)} Edit details</button>
     ${
       deck
-        ? deckActions()
+        ? deckActions(file)
         : `<button ${retired ? 'hidden' : ''} class="btn primary" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)} Copy to Release</button>
     <a class="btn" aria-label="Download draft" title="Download draft" href="${esc(ctx.media(file))}" download="${esc(file.name)}">${icon('download', 16)}</a>`
     }

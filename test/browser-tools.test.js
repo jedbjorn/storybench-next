@@ -94,6 +94,8 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   for (const mode of ['unfiltered', 'slides', 'video', 'arcs'])
     assert.ok(lists[mode].includes('record_posture'))
   assert.ok(!lists.worker.includes('record_posture'))
+  for (const [mode, list] of Object.entries(lists))
+    assert.equal(list.includes('record_observation'), ['slides', 'video', 'arcs'].includes(mode))
   assert.deepEqual(lists.arcs, [
     'agent_status',
     'ask_creator',
@@ -103,6 +105,7 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
     'delegation_plan',
     'pipeline_skill',
     'project_context',
+    'record_observation',
     'record_posture',
     'video_arcs',
     'video_ingest',
@@ -206,6 +209,16 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
         } else {
           const saved = await call('record_posture', { topic: 'Voice', decision: 'Use plain language.' })
           assert.equal(saved.result, 'recorded')
+          const observed = await call('record_observation', {
+            topic: 'Pacing',
+            decision: 'Hold a beat after the reveal.',
+            trigger: 'reasoned_reaction'
+          })
+          assert.equal(observed.result, 'recorded')
+          assert.match(observed.instruction, /Do not mention memory/)
+          const cues = await call('project_context', { scope: 'postures', topic: 'Pacing' })
+          assert.equal(cues.items[0].learned, true)
+          assert.doesNotMatch(JSON.stringify(cues), /need time to think/)
           await call('delegate_iteration', {
             scope: 'arcs',
             name: 'fixture-arcs',
@@ -255,7 +268,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
   const chat = 'chat/' + projectId
   let state = await post(chat, {
     action: 'send',
-    text: 'Use plain language throughout this production. Propose story arcs.',
+    text: 'Use plain language throughout this production. I love the pause after a reveal because I need time to think. Propose story arcs.',
     surface: { mode: 'video', page: 'arcs' }
   })
   for (let i = 0; state.live && i < 100; i++) {
@@ -269,7 +282,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
     observed.map(({ stage }) => stage),
     [undefined, 'research']
   )
-  assert.equal(observed[0].tools.length, 12)
+  assert.equal(observed[0].tools.length, 13)
   assert.deepEqual(observed[1].tools, [
     'project_context',
     'video_arcs',

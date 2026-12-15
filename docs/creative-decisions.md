@@ -15,6 +15,22 @@ Each output has a separate Story, Arcs, files, reviews, releases and chat. Its v
 
 Start a separate production for work that should have its own direction. To switch episodes within a production, use the **Output** menu. The production name and individual output names can be changed independently.
 
+## What the agent learns as you work
+
+You can simply give feedback on drafts. If you keep asking for quicker openings because viewers want to see the result, the sidebar agent can learn to start with the result next time. Cutting four seconds from a particular clip is just an edit.
+
+The agent looks for repeated corrections, strong reactions with a reason and deliberate rejections that reveal lasting tastes. It can save at most one inferred preference per turn. Most turns need none. These preferences stay within the production and apply across its outputs. Current feedback, Story edits, explicit decisions, style profiles, requirements and privacy rules take priority. Learning never grants permission to share material.
+
+There is no review queue. In **Style → Decisions**, choose **Retire** to stop using a learned preference. Editing or restoring it makes it an explicit decision. Explicit decisions and output exceptions stay outside automatic distillation.
+
+### How distillation works
+
+When a preference is saved, Storybench captures short excerpts of the current creator message, answers, two preceding exchanges and relevant review context. These stay in the local chat database. Deleting a chat removes its excerpts. The preferences themselves travel with the production and remain available until retired or replaced.
+
+At 40 active learned preferences, a separate background session checks them against the original evidence. It merges related ideas, drops one-off details and keeps up to 20 preferences from the eligible batch. Preferences without available excerpts from that client stay untouched. An incomplete reply leaves the entire set in place. It can revisit the original excerpts in later rounds. A concurrent change to your decisions invalidates the result.
+
+This session uses your existing client and provider quota. Codex uses Sol and Claude Code uses Sonnet. Only excerpts from the same client, library and production are eligible. OpenCode can record preferences but does not launch a distillation session. If the required model is unavailable, the 40 preferences stay in use. Storybench pauses further inferred writes at the cap and can retry on a later compatible chat turn.
+
 ## Check what the agent is using
 
 Open **Style → Decisions** to inspect active choices, their scope, and any recorded reasons. You can add or edit a decision yourself. **Retire** removes it from the active set. Open **Decision history** to see earlier versions. **Restore** makes a new active copy and replaces the current version of that decision. Other choices on the same topic remain in place.
@@ -32,7 +48,7 @@ node scripts/benchmark-direction.js --live sonnet
 node scripts/benchmark-direction.js --live gpt-6.2-sol
 ```
 
-Append `decisions` to run only the creative decision checks or `arcs` to run the proposal and draft checks separately. Append `empty` to pitch from footage with a blank Story, check that selecting an arc fills the beats, and verify a later edit in a fresh chat without rendering.
+Append `learning` to check a routine edit, an inferred preference and fresh-chat recall. Use `decisions` to check explicit decisions or `arcs` to run the proposal and draft checks separately. Append `empty` to pitch from footage with a blank Story, check that selecting an arc fills the beats, and verify a later edit in a fresh chat without rendering.
 
 ### Observed decision calls
 

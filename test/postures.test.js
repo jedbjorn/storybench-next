@@ -16,8 +16,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { z } from 'zod'
 import { createMcp } from '../lib/mcp.js'
-import { changePosture, postureContext, readPostures } from '../lib/postures.js'
+import {
+  changePosture,
+  observationShape,
+  postureContext,
+  readPostures,
+  recordObservation
+} from '../lib/postures.js'
 import { Store } from '../lib/store.js'
 import { directoryLink } from './test-platform.js'
 
@@ -65,11 +72,140 @@ async function connect(root, sessions, bound) {
     return JSON.parse(result.content[0].text)
   }
   return {
+    properties: async (name) =>
+      (await client.listTools()).tools.find((item) => item.name === name).inputSchema.properties,
     overview: (search) => call('workspace_overview', { search }),
     record: (projectId, input) => call('record_posture', { projectId, ...input }),
     recall: (projectId, options) => call('project_context', { projectId, scope: 'postures', ...options })
   }
 }
+
+test('agent schemas leave headroom while accepting creative decisions at the true limits', async (t) => {
+  const { connect, id, store } = await fixture(t)
+  const { properties, record } = await connect(id)
+  const schema = await properties('record_posture')
+  const learned = z.toJSONSchema(z.strictObject(observationShape)).properties
+  for (const fields of [schema, learned]) {
+    assert.equal(fields.topic.maxLength, 57)
+    assert.equal(fields.decision.maxLength, 450)
+  }
+  assert.equal(schema.rationale.maxLength, 450)
+  assert.equal(schema.source.maxLength, 162)
+  const decision = 'd'.repeat(500)
+  const explicit = { topic: 't'.repeat(64), decision, rationale: decision, source: 's'.repeat(180) }
+  assert.equal((await record(id, explicit)).result, 'recorded')
+  await assert.rejects(record(id, { ...explicit, decision: decision + 'x' }))
+  const observation = {
+    projectId: id,
+    topic: 'Tone',
+    trigger: 'reasoned_reaction',
+    decision: 'v'.repeat(500)
+  }
+  assert.equal(recordObservation(store, observation, () => {}).result, 'recorded')
+  for (const invalid of [
+    { decision: decision + '!' },
+    { decision: 'first\nsecond' },
+    { trigger: 'routine_edit' },
+    { trigger: undefined },
+    { scope: 'output' },
+    { source: 'Creator' },
+    { evidence: 'private' }
+  ]) {
+    let captured = false
+    assert.throws(() =>
+      recordObservation(store, { ...observation, ...invalid }, () => (captured = true))
+    )
+    assert.equal(captured, false)
+  }
+})
+
+test('learning captures privately before commit, respects retirements and pins creator edits', async (t) => {
+  const { id, store, read, change, folder } = await fixture(t)
+  const input = {
+    projectId: id,
+    topic: 'Opening',
+    decision: opening.decision,
+    trigger: 'repeated_correction'
+  }
+  assert.throws(
+    () =>
+      recordObservation(store, input, () => {
+        throw Error('Turn closed')
+      }),
+    /Turn closed/
+  )
+  assert.equal(read().revision, 0)
+  let captured
+  const result = recordObservation(store, input, (projectId, observationId) => {
+    assert.equal(projectId, id)
+    assert.equal(read().revision, 0)
+    captured = observationId
+  })
+  assert.deepEqual(result, { result: 'recorded' })
+  const pref = read().items[0]
+  assert.equal(pref.id, captured)
+  assert.equal(pref.source, 'Learned')
+  assert.equal(pref.learned, true)
+  assert.equal(pref.scope, 'production')
+  assert.equal(postureContext(folder, id).recent[0].learned, true)
+  assert.doesNotMatch(JSON.stringify(read({ history: true })), /learning|trigger|repeated_correction/)
+  const duplicate = { ...input, topic: 'Hook', decision: 'LEAD   with the finished map!' }
+  assert.equal(recordObservation(store, duplicate, assert.fail).result, 'dedup')
+  change({ revision: 1, action: 'retire', id: captured })
+  assert.equal(recordObservation(store, duplicate, assert.fail).result, 'dedup')
+  assert.equal(postureContext(folder, id), undefined)
+  const restored = change({ revision: 2, action: 'restore', id: captured }).items[0]
+  assert.equal(restored.learned, undefined)
+  assert.equal(restored.source, 'Creator')
+  recordObservation(store, { ...input, topic: 'Voice', decision: 'Whisper.' }, () => {})
+  const edited = change({ revision: 4, action: 'edit', id: read().items[0].id, decision: 'Speak up.' })
+  assert.equal(edited.items[0].source, 'Creator')
+  assert.equal(edited.items[0].learned, undefined)
+  assert.throws(() => change({ revision: 5, action: 'add', ...opening, learned: true }))
+})
+
+test('explicit direction takes priority and only the current output can see its own exceptions', async (t) => {
+  const { id, folder, store, connect, change, read } = await fixture(t)
+  const { id: sibling } = await store.createOutput(id, { name: 'Preview' })
+  const other = store.projectFolder(sibling)
+  const { record, recall } = await connect()
+  const input = {
+    projectId: id,
+    topic: 'Hook',
+    decision: 'Open on a result.',
+    trigger: 'deliberate_rejection'
+  }
+  change({ action: 'add', revision: 0, ...opening, scope: 'output' })
+  assert.equal(recordObservation(store, input, assert.fail).result, 'skipped')
+  assert.equal(recordObservation(store, { ...input, projectId: sibling }, () => {}).result, 'recorded')
+  assert.equal((await recall(sibling)).items[0].learned, true)
+  assert.equal((await recall(sibling)).total, 1)
+  assert.ok(!JSON.stringify(postureContext(other, sibling)).includes(opening.decision))
+  for (const revision of [2, 3, 4])
+    change({ action: 'add', revision, topic: 'Light', decision: 'Cue ' + revision })
+  const recent = postureContext(folder, id).recent
+  assert.equal(recent.length, 5)
+  assert.equal(recent[3].learned, true)
+  assert.equal(recent[4].decision, opening.decision)
+  assert.equal(
+    (await record(sibling, { topic: 'Opening', decision: input.decision })).result,
+    'recorded'
+  )
+  assert.ok(read().items.every((item) => !item.learned))
+  assert.equal((await recall(sibling, { topic: 'Hook' })).items[0].source, 'Lead chat')
+  assert.equal(
+    recordObservation(
+      store,
+      { ...input, projectId: sibling, decision: 'Use natural light for openings.' },
+      () => {}
+    ).result,
+    'recorded'
+  )
+  change({ action: 'add', revision: 7, topic: 'Opening', decision: 'Use one title card.' })
+  assert.ok(
+    read().items.some((item) => item.learned && item.decision === 'Use natural light for openings.')
+  )
+})
 
 test('creator changes preserve provenance and restore a decision independently of other choices in the same topic', async (t) => {
   const { read, change, folder, id } = await fixture(t)

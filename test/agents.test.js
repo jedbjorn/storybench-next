@@ -45,9 +45,9 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   const { client, call } = await start(root, checkout)
   t.after(() => client.close())
   const names = (await client.listTools()).tools.map((tool) => tool.name)
-  for (const name of ['style_references', 'add_style_reference', 'record_findings', 'propose_style'])
+  for (const name of ['style_references', 'add_style_reference', 'record_findings'])
     assert.ok(names.includes(name))
-  assert.ok(!names.some((name) => /approve|prepare|decide/.test(name)))
+  assert.ok(!names.some((name) => /approve|prepare|decide|propose_style|record_observation/.test(name)))
   const overview = await call('workspace_overview')
   assert.equal(overview.root, root)
   assert.equal(overview.total, 0)
@@ -508,7 +508,7 @@ test('style reference discovery requires scope, never fetches a link and keeps p
   assert.equal(hits, 2)
 })
 
-test('an agent can cache project evidence and propose a change for human review', async (t) => {
+test('an agent can cache project evidence without changing the profile', async (t) => {
   const root = temp(t)
   const { client, call } = await start(root, temp(t))
   t.after(() => client.close())
@@ -545,38 +545,15 @@ test('an agent can cache project evidence and propose a change for human review'
   const cached = await detail()
   assert.equal(cached.handoff, undefined)
   assert.equal(cached.items[0].findings, findings)
-  const request = {
-    projectId,
-    summary: 'Headings per the guide',
-    style: { voice: findings },
-    sources: [citation(analyzed)]
-  }
-  const submit = (patch) => call('propose_style', { ...request, ...patch })
-  await assert.rejects(submit({ sources: [citation(ready)] }))
-  await assert.rejects(submit({ projectId: null }))
-  await assert.rejects(submit({ specimens: [{ projectId, fileId: file.id }] }))
-  await assert.rejects(submit({ approve: true }))
-  const pending = await submit({})
-  assert.equal((await detail()).proposal.id, pending.id)
+  assert.ok(!('proposal' in cached))
   assert.equal((await detail({ includeStyle: true })).style.voice, 'Direct.')
   writeFileSync(assetPath, 'A new edition of the writing guide')
   const stale = await detail()
-  assert.equal(stale.proposal.stale, true)
   assert.equal(stale.items[0].status, 'new')
   assert.equal(stale.items[0].findings, undefined)
-  await assert.rejects(store.decide(projectId, pending.id, 'approve'))
   const fresh = await store.reference(projectId, 'prepare', citation(stale.items[0]))
-  const next = await call('record_findings', {
-    projectId,
-    ...citation(fresh),
-    findings: 'New guidance pending clarification.'
-  })
-  const changed = await submit({
-    sources: [citation(next)],
-    style: { voice: 'Confirm with the editor.' }
-  })
-  await store.decide(projectId, changed.id, 'approve')
-  assert.equal((await detail({ includeStyle: true })).style.voice, 'Confirm with the editor.')
+  await record(fresh)
+  assert.equal((await detail({ includeStyle: true })).style.voice, 'Direct.')
   assert.deepEqual((await store.list()).style, { voice: 'Direct.' })
 })
 
@@ -677,24 +654,9 @@ test('bundled style readers supply a global palette and a project contact sheet'
   const clip = await inspect(projectId, reference)
   const sheet = join(clip.scratch, 'frames.jpg')
   assert.equal(readFileSync(sheet).readUInt16BE(), 0xffd8)
-  const specimen = await store.addFile(
-    projectId,
-    { kind: 'draft', mode: 'slides', name: 'Contact sheet.jpg' },
-    sheet
-  )
-  const pending = await call('propose_style', {
-    projectId: null,
-    summary: 'Use the SVG ground color.',
-    style: { visuals: 'Deep teal #103635.' },
-    sources: [citation(analyzed)],
-    specimens: [{ projectId, fileId: specimen.id }]
-  })
+  assert.equal(analyzed.status, 'analyzed')
   assert.equal((await store.list()).style.visuals, undefined)
-  await store.decide(null, pending.id, 'approve')
-  assert.equal(
-    (await call('project_context', { projectId, scope: 'style' })).effective.visuals,
-    'Deep teal #103635.'
-  )
+  assert.equal((await call('project_context', { projectId, scope: 'style' })).global.visuals, undefined)
 })
 
 test('agents only receive actionable review feedback and can retire a verified predecessor', async (t) => {

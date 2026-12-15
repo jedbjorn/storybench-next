@@ -1,4 +1,4 @@
-# Storybench 3.1.0
+# Storybench 3.2.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -44,7 +44,9 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 ## Keep creative decisions across episodes
 
-Tell the agent “For this series, open with the result.” Choose **New output** for the next episode. It has its own Story, files, chat and drafts. The production’s creative decisions carry over. Say “for this episode only” to make an exception. Use **Style → Decisions** to check what applies, change a choice or restore a previous version. [How creative decisions work](docs/creative-decisions.md)
+Tell the agent “For this series, open with the result.” Choose **New output** for the next episode. It has its own Story, files, chat and drafts. The production’s creative decisions carry over. Say “for this episode only” to make an exception.
+
+Your agent can also learn from repeated corrections and the reasons you give for a choice. Open **Style → Decisions** to see what applies. Entries marked **Learned preference** guide the agent, and your own decisions take priority. Choose **Retire** to stop using a preference. Editing it or restoring it from **Decision history** makes it one of your own decisions. [How creative decisions work](docs/creative-decisions.md)
 
 ## Choose the story before making a cut
 
@@ -81,7 +83,7 @@ Select **New production → Try sample deck → Create sample**. The Tideglass L
 * **Story** lets you add an optional **Visual idea** and **Speaker notes** to any beat. For example, “Draw the railway across the river when I introduce the bridge. Pause before revealing the coast.” Use **Agent brief** to hand your connected agent an editable prompt. The agent reads the actual production through MCP.
 * **Review** lets you step between slides and individual diagram stages or clips. Replay a build, draw a box and leave a note. Click a note to return to the same reveal. Your agent can request a marked still of that moment. Capturing deck stills uses a Chromium-family browser. Set `CHROMIUM` to override detection.
 * **Rehearse** opens the plugin’s [audience view](docs/sample-present.png). Press **N** in that window to open the synchronized [presenter view](docs/sample-notes.png) with notes, timer and controls. Share only the audience window. Use Up and Down for slides and Left and Right for reveals in the sample.
-* **ZIP** includes all visible files in the draft folder, including speaker notes. For an audience copy, ask your agent to run the plugin's `package --without-notes` export and verify it before sharing.
+* **Publish deck** in Review saves a complete offline ZIP in **Release → Slides** and opens it for download. Nothing is uploaded. Publishing again creates a separate copy. **ZIP** downloads a copy directly from Review. Both include speaker notes and all visible files in the deck folder. For an audience copy, ask your agent to run the plugin's `package --without-notes` export and verify it before sharing.
 
 The live player accepts decks from the [bundled presentation engine](plugins/storybench-slides/engine), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
 
@@ -98,20 +100,16 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 
 ![Starter templates](docs/library.png)
 
-## Learn a style from references
+## Guide your agent with style references
 
 Storybench includes its own [video and slide plugins](docs/native-plugins.md). Your agent can use its own readers, local plugin tools or other integrations you choose. Storybench needs no provider account.
 
 1. Open **Global style → References** for your library or **Style → References** within a production. Drop a brand guide, screenshot or video, paste a web address, or select an existing production file with **Use asset**.
 2. Mark each source as **Requirement**, **Example** or **Inspiration**. A useful note for a walkthrough might be “Follow our PDF for colours. Borrow only the pacing of this video. Skip the intro.”
 3. Click **Prepare** on the sources you want analyzed. **Copy agent brief** and paste it into your connected agent. You can close the app while the agent works. Storybench never fetches saved URLs. Give your agent permission separately to use websites or external services.
-4. Open **Proposal** to compare the proposed fields with your current style. Review attached samples like other drafts. Approve or dismiss the proposal. Changing the evidence, sample or underlying style blocks outdated approvals.
-
-![Global references with a brand guide, cached findings and a website waiting for the agent](docs/references.png)
+4. Open **Findings** on a reference to see what the agent picked up. These findings guide the work and leave your **Profile** unchanged. You can edit the profile directly at any time.
 
 The agent can reuse saved findings between sessions. For a changed website, use **Prepare again**. Local file changes invalidate old findings automatically. See [the agent handoff](docs/agents.md#develop-a-style-from-references) for the tools, permissions and examples.
-
-![Project style proposal with a sample slide and the current and proposed directions](docs/style-proposal.png)
 
 ## Compare options without leaving the library
 

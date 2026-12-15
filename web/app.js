@@ -8,7 +8,7 @@ import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
 import { editDetails, packageIds, videoPackage } from './delivery.js'
-import { isDeck } from './deck.js'
+import { isDeck, publishDeckDialog } from './deck.js'
 import { mountLibrary, libraryBytes, productions } from './library.js'
 import { templates } from './templates.js'
 import {
@@ -696,6 +696,46 @@ document.addEventListener('click', async (e) => {
       await post('pin', { fileId: id, pinned: !file.pinned })
       await render()
       break
+    case 'publish-deck':
+      if (!file || !isDeck(file) || file.retired) return toast('This live deck is unavailable.')
+      return show(publishDeckDialog(p, file))
+    case 'confirm-publish-deck': {
+      if (!file || !isDeck(file)) return toast('This live deck is unavailable.')
+      const owner = pid
+      const stillOpen = () => owner === pid && modal.open && modal.contains(b)
+      const content = b.innerHTML
+      b.disabled = true
+      b.textContent = 'Publishing…'
+      try {
+        const result = await post('publish-deck', {
+          fileId: file.id,
+          revision: Number(b.dataset.revision)
+        })
+        if (!stillOpen()) return
+        modal.close()
+        history.pushState(null, '', '#p/' + pid + '/release/' + result.id)
+        await render()
+        toast('Deck published to Release · Download the ZIP here')
+      } catch (error) {
+        if (error.status !== 409) throw error
+        if (!stillOpen()) return
+        await render()
+        if (!stillOpen()) return
+        const current = p.files.find((f) => f.id === file.id && isDeck(f) && !f.retired)
+        if (!current) {
+          modal.close()
+          return toast('This live deck is unavailable.')
+        }
+        show(publishDeckDialog(p, current))
+        toast('The production changed. Check the updated file list before publishing.')
+      } finally {
+        if (b.isConnected) {
+          b.disabled = false
+          b.innerHTML = content
+        }
+      }
+      return
+    }
     case 'release':
       if (videoPackage(file)) {
         const owner = pid
@@ -854,13 +894,11 @@ setInterval(async () => {
     if (
       (decisions?.isConnected && String(next.postureRevision) !== decisions.dataset.postureRevision) ||
       next.projects.length !== data.projects.length ||
-      next.projects.some(({ id, revision, stale }) => {
+      next.projects.some(({ id, revision }) => {
         const project = current.get(id)
-        return !project || revision !== project.revision || stale !== !!project.proposal?.stale
+        return !project || revision !== project.revision
       }) ||
       JSON.stringify(next.referenceVersions) !== JSON.stringify(data.references.map((r) => r.version)) ||
-      next.proposalId !== data.proposal?.id ||
-      next.stale !== !!data.proposal?.stale ||
       JSON.stringify(next.style) !== JSON.stringify(data.style) ||
       JSON.stringify(next.policy) !== JSON.stringify(data.policy)
     )

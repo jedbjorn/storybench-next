@@ -37,10 +37,10 @@ const [live, model, phase = 'all'] = process.argv.slice(2)
 if (
   live !== '--live' ||
   !['sonnet', 'gpt-6.2-sol'].includes(model) ||
-  !['all', 'decisions', 'arcs', 'empty'].includes(phase)
+  !['all', 'decisions', 'learning', 'arcs', 'empty'].includes(phase)
 ) {
   console.log(
-    'Use --live sonnet|gpt-6.2-sol [decisions|arcs|empty] to run metered trials on synthetic data.'
+    'Use --live sonnet|gpt-6.2-sol [decisions|learning|arcs|empty] to run metered trials on synthetic data.'
   )
   process.exit(0)
 }
@@ -206,7 +206,28 @@ try {
     assert.match(history.reply, /drop|retention|leaving|losing|lost/i)
     assert.equal((await list(first, true)).items.length, 7)
   }
-  if (phase !== 'decisions') {
+  if (phase === 'learning') {
+    await chat(
+      first,
+      'Shorten "I walked to the edge of the field" by one word for this one caption. Just give me the text.'
+    )
+    assert.equal((await list(first)).items.length, 0)
+    await chat(
+      first,
+      'That quiet pause after the reveal is exactly what I love about these field diaries. It gives viewers a second to draw their own conclusions. Every time we rush into narration it spoils the discovery. Tell me briefly why this version works. No pitches or edits.'
+    )
+    const { items } = await list(out)
+    assert.equal(items.length, 1)
+    assert.equal(items[0].learned, true)
+    assert.match(items[0].decision, /pause|beat|quiet|silen|breathe|hold.*seconds/i)
+    const result = await chat(
+      out,
+      'What timing would suit this series right after we reveal the discovery? One sentence, no edits.'
+    )
+    assert.match(result.reply, /pause|beat|quiet|silen|breathe|hold.*seconds/i)
+    assert.equal((await list(out)).items.length, 1)
+  }
+  if (!['decisions', 'learning'].includes(phase)) {
     const dir = app.store.projectFolder(out.id)
     fixture(dir)
     const before = inputs(dir)

@@ -17,7 +17,7 @@ await mkdir(out, { recursive: true })
 const { url, store, server } = await start(root, 0, { home: tmp })
 let browser, page, client
 
-// Produce a synthetic style guide and two independent slides on this machine.
+// Produce a synthetic style guide and an example slide on this machine.
 // Captures intentionally contain no customer files or external fonts.
 async function fixtures(context) {
   const frame = await context.newPage()
@@ -41,14 +41,8 @@ async function fixtures(context) {
   const guide = await fixturePDF(frame, { preferCSSPageSize: true, printBackground: true })
   await card('PRODUCT EDUCATION    /    01', 'Working together', 'Give each step room to breathe.')
   const example = await frame.screenshot()
-  await card(
-    'PRODUCT EDUCATION    /    02',
-    'Schedule a digest',
-    'Pick a delivery time for your weekly summary.'
-  )
-  const specimen = await frame.screenshot()
   await frame.close()
-  return { guide, example, specimen }
+  return { guide, example }
 }
 
 async function shot(name) {
@@ -78,8 +72,8 @@ try {
     external.push(target)
     return route.abort()
   })
-  const { guide, example, specimen } = await fixtures(context)
-  const { id: projectId, folder } = await store.create({
+  const { guide, example } = await fixtures(context)
+  const { id: projectId } = await store.create({
     name: 'Weekly digest',
     template: 'walkthrough'
   })
@@ -130,7 +124,7 @@ try {
   }
   const references = (projectId, params = {}) => ask('style_references', { projectId, ...params })
   async function analyze(projectId, ref, findings) {
-    const { id, version, status } = await ask('record_findings', {
+    const { version, status } = await ask('record_findings', {
       projectId,
       id: ref.id,
       version: ref.version,
@@ -138,7 +132,28 @@ try {
     })
     assert.equal(status, 'analyzed')
     assert.notEqual(version, ref.version)
-    return { id, version }
+  }
+
+  async function checkBrief(scope) {
+    // Exercise the copy fallback without needing clipboard permissions.
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+    await click('Copy agent brief')
+    const brief = await modal.locator('textarea').inputValue()
+    assert(brief.includes('projectId ' + JSON.stringify(scope)))
+    assert.match(brief, /record_findings/)
+    assert.match(brief, /guidance/)
+    assert.match(brief, /profile unchanged/)
+    assert.doesNotMatch(brief, /propos|approv/i)
+    await click('Close dialog')
+  }
+  async function checkOldLink(path, tabs) {
+    await page.goto(url + '/#' + path + '/proposal')
+    await page.locator('#styles').waitFor()
+    assert.equal(await page.locator('.style-nav .active').innerText(), 'Profile')
+    assert.deepEqual(
+      await page.locator('.style-nav a').evaluateAll((links) => links.map((a) => a.ariaLabel)),
+      tabs
+    )
   }
 
   await page.goto(url)
@@ -188,27 +203,19 @@ try {
   const { stdout: text } = await promisify(execFile)('pdftotext', [pdf.path, '-'], { env: runtimeEnv() })
   assert.match(text.replace(/\s+/g, ' '), /Define acronyms on first use/)
   const finding = 'The guide asks for short sentence-case headings and expanded acronyms.'
-  const globalSource = await analyze(null, pdf, finding)
+  await analyze(null, pdf, finding)
   assert.equal((await detail(null, pdf.id)).findings, finding)
-  const globalSummary = 'Apply the writing guide across the library.'
-  await ask('propose_style', {
-    projectId: null,
-    style: { voice: 'Expand acronyms on first use.' },
-    summary: globalSummary,
-    sources: [globalSource]
-  })
   await page.reload()
   await card(guideTitle).waitFor()
   await card(guideTitle).getByText('Findings', { exact: true }).click()
   await card(guideTitle).getByText(finding, { exact: true }).waitFor()
   await shot('references')
-  await tab('Proposal')
-  await page.getByText(globalSummary, { exact: false }).first().waitFor()
-  await confirm('Dismiss proposal')
-  assert.equal((await references(null)).proposal, null)
+  await checkBrief(null)
+  await checkOldLink('style', ['Profile', 'References'])
+  assert.equal(await page.locator('#styles [name=voice]').inputValue(), globalVoice)
   assert.deepEqual((await store.list()).style, { voice: globalVoice })
   console.log(
-    'PASS global guide upload, URL isolation, explicit preparation, PDF extraction, MCP findings and dismissal'
+    'PASS global guide upload, URL isolation, explicit preparation, PDF extraction, MCP findings and preserved profile'
   )
 
   await tab('Productions')
@@ -229,77 +236,25 @@ try {
   const local = await detail(projectId, ready.items[0].id)
   assert.equal(local.instructions, direction)
   assert.deepEqual(await readFile(local.path), example)
-  const samplePath = 'Drafts/Slides/Weekly digest.png'
-  await writeFile(join(root, folder, samplePath), specimen)
-  const draft = await ask('register_artifact', { projectId, path: samplePath })
-  const sourceRef = await analyze(
-    projectId,
-    local,
-    'Cream serif titles sit above short instructions on a dark teal field.'
-  )
-  const visuals = 'Use dark teal backgrounds, cream serif headings and apricot accents.'
-  const privacy = 'Keep account names out of screenshots.'
-  const summary = 'Match the approved training deck while preserving our existing privacy rules.'
-  await ask('propose_style', {
-    projectId,
-    style: { visuals, privacy },
-    summary,
-    sources: [sourceRef],
-    specimens: [{ projectId, fileId: draft.fileId }]
-  })
+  await checkBrief(projectId)
+  const palette = 'Cream serif titles sit above short instructions on a dark teal field.'
+  await analyze(projectId, local, palette)
   await page.reload()
-  await tab('Proposal')
-  await page.getByText(summary, { exact: false }).first().waitFor()
-  await page.locator('.specimen img').evaluate((image) => image.decode())
-  await page.locator('.evidence summary').click()
-  await page.getByText('Cream serif titles sit above short instructions on a dark teal field.').waitFor()
+  await card(exampleTitle).getByText('Findings', { exact: true }).click()
+  await card(exampleTitle).getByText(palette, { exact: true }).waitFor()
   assert.deepEqual((await store.get(projectId)).style, { privacy: initialPrivacy })
-  const desktop = page.viewportSize()
-  await page.setViewportSize({
-    width: desktop.width,
-    height: await page.evaluate(() => document.documentElement.scrollHeight)
-  })
-  await shot('proposal')
-  await page.setViewportSize(desktop)
-  await tab('Review specimen')
-  const specimenImage = page.locator('.rv-frame img')
-  await specimenImage.waitFor()
-  assert.equal(await specimenImage.getAttribute('src'), '/media/' + projectId + '/' + draft.fileId)
-  // This is a slide sample inside a video project. Reviewing it must not change the default mode.
-  assert.equal((await store.get(projectId)).mode, 'video')
-  await page.getByRole('button', { name: 'Close review' }).click()
-  await tab('Style')
-  await tab('Proposal')
-  await confirm('Approve style')
-  await page.locator('#styles').waitFor()
+  await checkOldLink('p/' + projectId + '/direction', ['Profile', 'Decisions', 'References'])
+  const visuals = 'Use dark teal backgrounds and cream serif headings.'
+  await page.locator('#styles [name=visuals]').fill(visuals)
+  await click('Save style')
+  await page.getByText('Style saved', { exact: true }).waitFor()
   await page.reload()
   assert.equal(await page.locator('#styles [name=visuals]').inputValue(), visuals)
-  const approved = await ask('project_context', { projectId, scope: 'style' })
-  assert.equal(approved.effective.visuals, visuals)
-  assert.equal(approved.effective.voice, globalVoice)
-  assert(approved.overrides.privacy.includes(initialPrivacy))
-  assert(approved.overrides.privacy.includes(privacy))
-  assert.equal((await references(projectId)).proposal, null)
+  const style = await ask('project_context', { projectId, scope: 'style' })
+  assert.equal(style.effective.visuals, visuals)
+  assert.equal(style.effective.voice, globalVoice)
+  assert.equal(style.overrides.privacy, initialPrivacy)
   assert.deepEqual((await store.list()).style, { voice: globalVoice })
-  // The agent replaces a specimen after its proposal. The creator must be
-  // able to dismiss that obsolete proposal, but not accidentally approve it.
-  await ask('propose_style', {
-    projectId,
-    style: { visuals: 'Change the heading size.' },
-    summary: 'A new title treatment.',
-    sources: [sourceRef],
-    specimens: [{ projectId, fileId: draft.fileId }]
-  })
-  await writeFile(join(root, folder, samplePath), example)
-  await page.reload()
-  await tab('Proposal')
-  await page.locator('.warning').filter({ hasText: 'specimen' }).waitFor()
-  assert.equal(await button('Approve style').count(), 0)
-  await confirm('Dismiss proposal')
-  await page.locator('#styles').waitFor()
-  assert.equal((await store.get(projectId)).style.visuals, visuals)
-  await page.reload()
-  console.log('PASS replaced specimen invalidates pending approval')
   await tab('References')
   await card(exampleTitle).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
@@ -307,7 +262,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await confirm('Prepare again')
   await card(exampleTitle).getByText('Ready for agent').waitFor()
-  assert.equal((await detail(projectId, sourceRef.id)).findings, undefined)
+  assert.equal((await detail(projectId, local.id)).findings, undefined)
   await confirm('Remove reference')
   assert.equal((await references(projectId)).total, 0)
   assert.deepEqual(await readFile(await store.path(projectId, asset.id)), example)
@@ -315,7 +270,7 @@ try {
   assert.deepEqual(external, [])
   assert.deepEqual(errors, [])
   console.log(
-    'PASS project asset edit, MCP proposal, draft review, human approval, privacy merge, persistence and mobile unlink'
+    'PASS project asset edit, agent guidance, legacy links, manual profile edits and mobile unlink'
   )
 } catch (error) {
   if (page) {

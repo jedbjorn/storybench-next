@@ -19,20 +19,35 @@ export function reviewFiles(project, mode, retired = false) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export const deckActions = () => `
+export const deckActions = (file) => `
+  ${file && !file.retired ? `<button class="btn primary" data-do="publish-deck" data-id="${esc(file.id)}" aria-label="Publish deck" title="Save a shareable ZIP of this deck in Release">${icon('package-plus', 16)} Publish deck</button>` : ''}
   <a class="btn" aria-label="Rehearse" data-rv="rehearse" target="_blank" rel="noopener noreferrer"
     title="Open the original deck. Press N there for the presenter window." hidden>${icon('presentation', 16)} Rehearse</a>
   <button class="btn" data-rv="deck-zip" aria-label="Download deck" title="Download deck" hidden>${icon('download', 16)} ZIP</button>`
 
-function deckDownload(ctx, file) {
-  const members = ctx.project.files.filter((f) => f.path.startsWith(folder(file)))
+function archiveDetails(project, file) {
+  const members = project.files.filter((f) => f.path.startsWith(folder(file)) && !f.missing)
   const total = size(members.reduce((n, f) => n + f.size, 0))
+  const list = `<p class="rv-warning">The ZIP includes speaker notes and every file in the deck folder. Check for private material before sharing.</p>
+    <div class="filelist">${members.map((f) => `<div>${esc(f.path.slice(folder(file).length))} <small>${size(f.size)}</small></div>`).join('')}</div>`
+  return { total, list }
+}
+
+function deckDownload(ctx, file) {
+  const { total, list } = archiveDetails(ctx.project, file)
   const query = new URLSearchParams({ deck: file.id, revision: ctx.project.revision })
   const href = '/api/zip/' + encodeURIComponent(ctx.project.id) + '?' + query
   ctx.show(`<h2>Download ${esc(draftName(file))}</h2>
-    <p class="rv-warning">This ZIP includes speaker notes and every file in the deck folder. Check for private material before sharing.</p>
-    <div class="filelist">${members.map((f) => `<div>${esc(f.path.slice(folder(file).length))} <small>${size(f.size)}</small></div>`).join('')}</div>
+    ${list}
     <footer><a class="btn primary" download href="${esc(href)}">${icon('download', 16)} Download ZIP · ${total}</a></footer>`)
+}
+
+export function publishDeckDialog(project, file) {
+  const { total, list } = archiveDetails(project, file)
+  return `<h2>Publish ${esc(draftName(file))}</h2>
+    <p>Storybench saves a ZIP of this live deck in Release/Slides on this computer. Nothing is uploaded.</p>
+    ${list}
+    <footer><button class="btn primary" data-do="confirm-publish-deck" data-id="${esc(file.id)}" data-revision="${project.revision}">${icon('package-plus', 16)} Publish deck · ${total}</button></footer>`
 }
 
 // Fixed dimensions preserve the plugin's desktop composition (including its

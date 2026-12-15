@@ -84,7 +84,7 @@ function card(file, ctx, count) {
       <button class="textlink" data-state-file="${id}">${icon(file.retired || file.consumed ? 'rotate-ccw' : draft ? 'archive' : 'check-check', 15)} ${status}</button>
       <div class="tools">
         <button class="icon-btn" data-do="edit-file" data-id="${id}" title="Edit details" aria-label="Edit details">${icon('pencil', 15)}</button>
-        ${!draft ? `<a class="icon-btn" download href="${media(file)}?download" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : !isDeck(file) && !file.retired ? `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>` : ''}
+        ${!draft ? `<a class="icon-btn" download href="${media(file)}?download" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : file.retired ? '' : isDeck(file) ? `<button class="icon-btn" data-do="publish-deck" data-id="${id}" title="Publish deck" aria-label="Publish deck">${icon('package-plus', 16)}</button>` : `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>`}
       </div>
     </div>
   </article>`
