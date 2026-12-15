@@ -82,7 +82,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## In-app updates
 
-Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.3.0, 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.4.0. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.4.0, 2.3.0, 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.4.1. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 

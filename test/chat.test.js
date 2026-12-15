@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { Store } from '../lib/store.js'
 import { chatService } from '../lib/chat.js'
 import { start } from '../lib/server.js'
-import { fixtureClient, shellFixture, windows } from './test-platform.js'
+import { clientName, fixtureClient, shellFixture, windows } from './test-platform.js'
 
 async function setup(
   t,
@@ -103,6 +103,110 @@ test(
     )
   }
 )
+test('only an unconfigured chat discovers across clients, without starting a turn', async (t) => {
+  const { home, store, p, options, cleanup } = await setup(t)
+  await fixtureClient(home, 'claude')
+  await fixtureClient(home, 'opencode')
+  const seen = []
+  const signedOut = new Set()
+  const models = {
+    codex: [{ id: 'gpt-6.2-sol' }],
+    claude: [{ id: 'sonnet' }],
+    opencode: [{ id: 'cloud/claude-sonnet-5' }]
+  }
+  const service = chatService(store, {
+    ...options,
+    listModels: async ({ executable, onSignInRequired }) => {
+      const name = clientName(executable)
+      seen.push(name)
+      if (signedOut.has(name)) onSignInRequired()
+      if (!models[name]) throw Error('Not connected')
+      return models[name]
+    }
+  })
+  cleanup.push(() => service.close())
+  const catalog = (discoverLead = true) =>
+    service.action(p.id, {
+      action: 'catalog',
+      provider: 'codex',
+      refresh: true,
+      discoverLead
+    })
+  assert.equal((await catalog()).recommendedModel, 'gpt-6.2-sol')
+  assert.deepEqual(seen, ['codex'])
+  models.codex = [{ id: 'gpt-6-astra', default: true }]
+  assert.equal((await catalog(false)).recommendedModel, '')
+  assert.deepEqual(seen, ['codex', 'codex'])
+  const next = await catalog()
+  assert.equal(next.id, 'claude')
+  assert.equal(next.recommendedModel, 'sonnet')
+  assert.deepEqual(seen.slice(-2), ['codex', 'claude'])
+  signedOut.add('codex')
+  models.codex = [{ id: 'gpt-6.2-sol', efforts: ['high'] }]
+  assert.equal((await catalog()).id, 'claude')
+  const explicit = await catalog(false)
+  assert.equal(explicit.id, 'codex')
+  assert.equal(explicit.signInRequired, true)
+  assert.equal(explicit.recommendedModel, '')
+  assert.equal(explicit.models.length, 1)
+  const plan = await service.setup('delegation', { action: 'read' })
+  assert.deepEqual(plan.catalogs.find((c) => c.id === 'codex').models, [])
+  assert.ok(plan.warnings.some((w) => w.includes('signed out')))
+  signedOut.clear()
+  models.codex = [{ id: 'gpt-6-astra', default: true }]
+  models.claude = undefined
+  assert.equal((await catalog()).id, 'opencode')
+  models.opencode = []
+  assert.equal((await catalog()).id, 'codex')
+  signedOut.add('codex')
+  assert.equal((await catalog()).id, 'codex')
+  signedOut.clear()
+  models.codex = undefined
+  models.claude = [{ id: 'opus' }]
+  assert.equal((await catalog()).id, 'claude')
+  models.claude = []
+  assert.equal((await catalog()).id, 'codex')
+  assert.deepEqual((await service.action(p.id, { action: 'read' })).threads, [])
+})
+
+test('omitted lead settings resolve once, explicit client settings and resumed choices survive', async (t) => {
+  const sent = []
+  const { store, p, input, options, cleanup } = await setup(t, async (x) => {
+    sent.push([x.model, x.effort])
+    x.onText('Answered')
+  })
+  let sol = 'gpt-6.2-sol'
+  const service = chatService(store, {
+    ...options,
+    listModels: async () => [
+      { id: 'gpt-6-astra', default: true, efforts: ['high'] },
+      { id: sol, efforts: ['low'] }
+    ]
+  })
+  cleanup.push(() => service.close())
+  const call = (overrides = {}) => service.action(p.id, { ...input, ...overrides })
+  const automatic = await call()
+  assert.equal(automatic.turns[0].model, sol)
+  const manual = await call({ model: 'gpt-6-astra', effort: 'high' })
+  const client = await call({ model: '' })
+  await call({ effort: 'high' })
+  sol = 'gpt-6.3-sol'
+  await service.action(p.id, { action: 'catalog', provider: 'codex', refresh: true })
+  for (const chat of [automatic, manual, client])
+    await call({ id: chat.current, last: chat.turns[0].id })
+  await call()
+  assert.deepEqual(sent, [
+    ['gpt-6.2-sol', ''],
+    ['gpt-6-astra', 'high'],
+    ['', ''],
+    ['', 'high'],
+    ['gpt-6.2-sol', ''],
+    ['gpt-6-astra', 'high'],
+    ['', ''],
+    [sol, '']
+  ])
+})
+
 test('history survives restart, pages, resumes with new choices, and can be deleted independently of the project', async (t) => {
   const { store, p, other, call, chat, input, options, cleanup } = await setup(t)
   let id, last

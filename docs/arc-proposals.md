@@ -1,6 +1,6 @@
 # Choose a story before making a cut
 
-A proposal round uses one research worker. The default order is Sonnet, then Sol. The coordinator can be a different model. Choose one under **Agent → Model settings** and adjust the worker order under **Connect agents → Delegation**. A cheaper coordinator such as Sol or Sonnet can still hand design and output review to Astra or Fable.
+A proposal round uses one research worker. The default order is Sonnet, then Sol. [New chats prefer Sol or Sonnet](agents.md#models-and-client-updates) for coordination. They can still hand design and output review to Astra or Fable. Change your chat model under **Agent → Model settings** and adjust the worker order under **Connect agents → Delegation**.
 
 ## Try it with a recording
 

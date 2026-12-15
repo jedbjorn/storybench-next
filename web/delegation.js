@@ -259,7 +259,7 @@ function delegationEditor(el, { api, toast, promptForm }) {
       ${editing ? `<button class="btn" data-dg="role" ${roles.length >= 24 ? 'disabled' : ''}>${icon('plus', 16)} Add role</button>` : `<button class="btn" data-dg="customize">${icon('pencil', 15)} Customize preset</button>`}
     </div></div>
     <p>${editing ? 'Order your preferred clients and models for each role. Saving keeps these choices with this preset.' : preset === 'iteration' ? 'Review proposed arcs in Storybench before spending on design or rendering. Storybench reuses the brief, skips design for precise fixes and checks each new output.' : 'Storybench tries each role’s choices in order. If none are available, the lead handles the work.'}</p>
-    ${preset === 'iteration' && !editing ? '<p class="dg-help">Opus, Sol or Sonnet are suggested lead models. Choose your lead in <strong>Agent → Model settings</strong>.</p>' : ''}
+    ${preset === 'iteration' && !editing ? '<p class="dg-help">New chats prefer Sol or Sonnet when available. Change your chat model in <strong>Agent → Model settings</strong>.</p>' : ''}
     ${warnings.length && !editing ? `<details class="dg-warnings"><summary>${warnings.length} availability note${warnings.length === 1 ? '' : 's'}</summary><ul>${warnings.map((w) => '<li>' + esc(w) + '</li>').join('')}</ul></details>` : ''}
     <div class="dg-table ${editing ? '' : 'dg-summary'}">${editing ? routeTable(state, clientNames(catalogs, roles)) || '<p>Add a role to choose its preferred clients.</p>' : modelSummary(state)}</div>
     ${

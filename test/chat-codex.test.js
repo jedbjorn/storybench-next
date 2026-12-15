@@ -309,6 +309,9 @@ createInterface({input:process.stdin}).on('line',line=>{
  switch(m.method){
    case 'initialize': return reply({})
    case 'initialized': return
+   case 'account/read':
+     if (scenario==='legacy') return send({id:m.id,error:{code:-32601,message:'unsupported'}})
+     return reply({requiresOpenaiAuth:scenario!=='local', account:scenario==='active'?{email:'private'}:null})
    case 'config/read':
      if(scenario==='private') return send({id:m.id,error:{code:-1,message:'secret-value'}})
      return reply({config:{
@@ -483,6 +486,28 @@ nativeFixtureTest(
     await assert.rejects(codexModels({ ...options, signal: AbortSignal.abort() }), {
       name: 'AbortError'
     })
+  }
+)
+
+nativeFixtureTest(
+  'Codex reports only an explicit sign-in requirement, preserving private providers and older clients',
+  async (t) => {
+    for (const scenario of ['signed-out', 'active', 'local', 'legacy']) {
+      const options = fixture(t, scenario)
+      let signedOut = false
+      const models = await codexModels({
+        ...options,
+        onSignInRequired() {
+          signedOut = true
+        }
+      })
+      assert.equal(signedOut, scenario === 'signed-out')
+      assert.deepEqual(options.log().find((m) => m.method === 'account/read').params, {
+        refreshToken: false
+      })
+      assert.equal(models[0].id, 'new-model')
+      assert.doesNotMatch(JSON.stringify(models), /private|email/)
+    }
   }
 )
 

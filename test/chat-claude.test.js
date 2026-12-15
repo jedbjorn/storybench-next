@@ -112,6 +112,35 @@ nativeFixtureTest(
   }
 )
 
+nativeFixtureTest(
+  'Claude flags a signed-out first-party account even when it lists Sonnet',
+  async (t) => {
+    const { executable, cwd } = await fixture(
+      t,
+      `
+    send({type:'control_response',response:{request_id:frame.request_id,subtype:'success',response:{
+      account:{apiProvider:'firstParty',tokenSource:'none'},models:[{value:'sonnet'}]
+    }}})`
+    )
+    for (const proxy of [false, true]) {
+      let signedOut = false
+      const models = await claudeModels({
+        executable,
+        cwd,
+        env: {
+          PATH: dirname(process.execPath),
+          ...(proxy && { ANTHROPIC_BASE_URL: 'http://localhost' })
+        },
+        onSignInRequired() {
+          signedOut = true
+        }
+      })
+      assert.equal(signedOut, !proxy)
+      assert.deepEqual(models, [{ id: 'sonnet', name: 'sonnet', efforts: [] }])
+    }
+  }
+)
+
 nativeFixtureTest('Claude applies model and effort per resumed turn, including reset', async (t) => {
   const { run, wire } = await fixture(t, `done('ok')`)
   await run({ model: 'one', effort: 'low' })

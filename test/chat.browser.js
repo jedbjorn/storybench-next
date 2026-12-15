@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
 import { clientName, fixtureClient } from './test-platform.js'
+import { checkChatLeads } from './chat-leads.js'
 
 // Exercise the entire UI and real project-bound stdio MCP. No subscription or external traffic.
 const home = await realpath(await mkdtemp(path.join(tmpdir(), 'Storybench sidebar ')))
@@ -208,6 +209,7 @@ try {
   console.log(
     'PASS default tool access, saved library permissions, beat and asset selection, deny, stop, history, agent switching, production isolation and mobile'
   )
+  await checkChatLeads(browser, home, out)
 } catch (error) {
   if (page) {
     await page.screenshot({ path: path.join(out, 'chat-failure.png') })

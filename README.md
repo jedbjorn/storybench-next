@@ -1,4 +1,4 @@
-# Storybench 2.4
+# Storybench 2.4.1
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -7,7 +7,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 **[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/latest)
 
-**Updating from 2.3.0, 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
+**Updating from 2.4.0, 2.3.0, 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
 
 ## First five minutes
 
@@ -52,7 +52,9 @@ Sonnet or Sol proposes options by default. After your decision, a designer plans
 
 ## Talk to your agent beside the draft
 
-Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. New profiles start on **Iteration**. Existing preset choices are preserved. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
+Open **Agent** in a production. New chats prefer **Sol** with Codex or **Sonnet** with Claude Code when available. You can also use OpenCode. Check the client and model beside your message or change them in **Model settings**. Storybench remembers your choices for this library. [How new chats pick a model](docs/agents.md#models-and-client-updates).
+
+Storybench starts the client in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. New profiles start on **Iteration**. Existing preset choices are preserved. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
 
 Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 

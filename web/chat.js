@@ -52,6 +52,7 @@ export function createChat({ api, toast, refresh }) {
     epoch = 0,
     expanded = false,
     providers = [],
+    providerChanged = false,
     thread,
     live,
     threads = [],
@@ -117,6 +118,7 @@ export function createChat({ api, toast, refresh }) {
     select,
     pref,
     report: showError,
+    onProvider: controls,
     savePermissions: (value) => mutate('set-permissions', { toolPermissions: value })
   })
   const draftKey = () => project?.id + '/' + (thread?.id || 'new')
@@ -187,6 +189,7 @@ export function createChat({ api, toast, refresh }) {
   function controls() {
     const client = providers.find((x) => x.id === select.value)
     const available = !!client?.executable
+    const choosing = !!select.selectedOptions[0]?.hasAttribute('data-detecting')
     const stack = stacking()
     const full = stack && queued.length >= 12
     select.disabled = !!thread || !!live || submitting
@@ -197,25 +200,31 @@ export function createChat({ api, toast, refresh }) {
       submitButton.setAttribute('aria-label', action)
       submitButton.innerHTML = icon(stack ? 'list-plus' : 'arrow-up')
     }
-    submitButton.title = full ? 'Queue full · 12 messages' : action
+    submitButton.title = choosing ? 'Choosing an agent…' : full ? 'Queue full · 12 messages' : action
     submitButton.hidden = thread?.provider === 'external'
     stopButton.title = queued.length ? 'Stop agent and pause queue' : 'Stop agent'
     $('[data-chat=new]').disabled = !!live || submitting
+    $('[data-chat=history]').disabled = submitting
+    if (submitting) history.hidden = true
     $('[data-chat=resume-queue]').disabled = submitting || !available
     for (const remove of items.querySelectorAll('button')) remove.disabled = submitting
-    field.placeholder = !available
-      ? 'Copy context for your external agent'
-      : full
-        ? 'Queue full · Remove a message to add another'
-        : answering
-          ? 'Answer before the queued messages…'
-          : stack
-            ? 'Queue a follow-up with this context…'
-            : 'Message ' + client.name + '…'
+    field.placeholder = choosing
+      ? 'Choosing an agent…'
+      : !available
+        ? 'Copy context for your external agent'
+        : full
+          ? 'Queue full · Remove a message to add another'
+          : answering
+            ? 'Answer before the queued messages…'
+            : stack
+              ? 'Queue a follow-up with this context…'
+              : 'Message ' + client.name + '…'
     if (thread?.provider === 'external')
       field.placeholder = 'External request · Start a new chat to send a message'
-    field.disabled = !available
-    select.title = client?.executable || 'Client unavailable'
+    field.disabled = !available && !choosing
+    select.title = choosing
+      ? 'Choose an agent or wait for a recommendation'
+      : client?.executable || 'Client unavailable'
   }
   function activityBar() {
     progress.hidden = !live
@@ -278,12 +287,12 @@ export function createChat({ api, toast, refresh }) {
                 `<option value="${x.id}" ${x.executable ? '' : 'disabled'}>${esc(x.name)}${x.executable ? '' : ' · Missing'}</option>`
             )
             .join('')
-    select.value =
-      thread?.provider ||
-      providers.find((x) => x.id === localStorage.getItem(pref('provider')) && x.executable)?.id ||
-      providers.find((x) => x.executable)?.id ||
-      ''
-    settings.reset(thread)
+    const preferred = providers.find(
+      (x) => x.id === localStorage.getItem(pref('provider')) && x.executable
+    )
+    select.value = thread?.provider || preferred?.id || providers.find((x) => x.executable)?.id || ''
+    providerChanged = false
+    settings.reset(thread, !thread && !preferred)
     field.value = drafts.get(draftKey()) || ''
     controls()
   }
@@ -609,6 +618,12 @@ export function createChat({ api, toast, refresh }) {
     showError()
     controls()
     try {
+      if (action === 'send') {
+        // A fast first send must use the same choice the picker will show.
+        if (!body.id) await settings.ready()
+        if (token !== epoch) return
+        Object.assign(body, { provider: select.value, ...settings.get() })
+      }
       const result = await send(action, body)
       if (token !== epoch) return
       if (action === 'set-permissions') {
@@ -637,16 +652,13 @@ export function createChat({ api, toast, refresh }) {
     await sendMessage(field.value, snapshot())
   }
   async function sendMessage(text, surface) {
-    const selection = settings.get()
-    const provider = select.value
     const stack = stacking() || (surface.publishing && queued.length)
     const body = { id: thread?.id, text, surface }
-    if (!stack)
-      Object.assign(body, { provider, ...selection, last: feed.lastElementChild?.dataset.turn })
+    if (!stack) body.last = feed.lastElementChild?.dataset.turn
     await mutate(stack ? 'queue' : 'send', body, () => {
       if (!stack) {
-        localStorage.setItem(pref('provider'), provider)
-        settings.save(selection)
+        if (settings.save(body) || providerChanged) localStorage.setItem(pref('provider'), body.provider)
+        providerChanged = false
         settings.close()
       }
       if (!surface.publishing) {
@@ -657,6 +669,7 @@ export function createChat({ api, toast, refresh }) {
   }
   $('.agent-composer').onsubmit = submit
   select.onchange = () => {
+    providerChanged = true
     settings.reset()
     controls()
   }

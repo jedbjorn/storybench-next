@@ -288,6 +288,7 @@ async function fakeServer() {
         connected: ['fixture'],
         default: { fixture: 'nested/model' }
       })
+    if (path === '/config' && env.TEST_DIFFERENT_PROVIDER) return reply({ model: 'other/sonnet' })
     if (path === '/config')
       return reply({
         model: 'fixture/nested/model',
@@ -434,6 +435,21 @@ async function fake(t) {
   const read = (file) => readFile(join(input.cwd, file), 'utf8')
   return { input, output, read }
 }
+
+nativeFixtureTest(
+  'a different project provider stops an automatic OpenCode lead before session creation',
+  async (t) => {
+    const { input, read, output } = await fake(t)
+    input.env.TEST_DIFFERENT_PROVIDER = '1'
+    await assert.rejects(runOpenCode({ ...input, automatic: true }), /different models or providers/)
+    assert.doesNotMatch(await read('requests'), /\/session|Review it/)
+    assert.deepEqual(output.sessions, [])
+    delete input.env.TEST_DIFFERENT_PROVIDER
+    input.env.TEST_ACTIVITY = '1'
+    await runOpenCode({ ...input, automatic: true })
+    assert.deepEqual(output.text, ['Review complete'])
+  }
+)
 
 nativeFixtureTest('OpenCode reports advancing hidden work and ignores repeat snapshots', async (t) => {
   const { input, output } = await fake(t)

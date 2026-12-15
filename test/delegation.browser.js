@@ -134,7 +134,7 @@ try {
   await shot('delegation')
   await $('[data-preset=iteration]').click()
   await $('[data-preset=iteration][aria-pressed=true]').waitFor()
-  await page.getByText('Opus, Sol or Sonnet are suggested lead models.', { exact: false }).waitFor()
+  await page.getByText('New chats prefer Sol or Sonnet when available.', { exact: false }).waitFor()
   assert.match(
     await $('.dg-route').filter({ hasText: 'Output QA' }).innerText(),
     /Astra[\s\S]+Fable[\s\S]+Opus/

@@ -3,11 +3,58 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { delegationService } from '../lib/delegation.js'
+import { delegationService, leadModel } from '../lib/delegation.js'
 import { directoryLink, windows } from './test-platform.js'
 
 const alpha = { provider: 'alpha', model: 'a-v4', effort: 'focus' }
 const beta = { provider: 'beta', model: 'vendor/b-v3', effort: 'fast' }
+
+test('new chats prefer the newest standard Sol or Sonnet at the client’s effort', () => {
+  const pick = (id, models) =>
+    leadModel({ id, models: models.map((m) => (typeof m === 'string' ? { id: m, name: m } : m)) })
+  const codex = [
+    { id: 'gpt-6.3-astra', name: 'GPT-6.3-Astra', default: true },
+    'gpt-6.20-sol-pro',
+    'gpt-6.21-sol-mini',
+    'gpt-6.22-sol-preview',
+    'gpt-6.30-solar',
+    'gpt-6.32-sol-fast',
+    'gpt-6.31-sol-healthcare',
+    'sonnet'
+  ]
+  assert.equal(pick('codex', codex), '')
+  assert.equal(pick('codex', [...codex, 'gpt-6.2-sol', 'gpt-6.10-sol']), 'gpt-6.10-sol')
+  assert.equal(
+    pick('claude', [
+      { id: 'default', name: 'Default (recommended) · claude-sonnet-5-6', default: true },
+      { id: 'sonnet', name: 'Sonnet 5.5 · claude-sonnet-5-5' },
+      'claude-sonnet-5',
+      'claude-sonnet-5-5',
+      'claude-opus-5-5'
+    ]),
+    'sonnet'
+  )
+  assert.equal(pick('claude', ['opus', 'sonnet-preview', 'sol']), '')
+  assert.equal(
+    pick('opencode', [
+      { id: 'chosen/opus', name: 'Opus', default: true },
+      'chosen/claude-sonnet-5-5',
+      'other/gpt-6.2-sol'
+    ]),
+    'chosen/claude-sonnet-5-5'
+  )
+  assert.equal(
+    pick('opencode', [{ id: 'local/llm', name: 'Personal', default: true }, 'other/gpt-6.2-sol']),
+    ''
+  )
+  assert.equal(pick('opencode', ['local/llm', 'personal/sonnet']), '')
+  assert.equal(
+    pick('opencode', ['gateway/openai/gpt-6.2-sol', 'gateway/anthropic/claude-sonnet-5-5']),
+    'gateway/openai/gpt-6.2-sol'
+  )
+  assert.equal(pick('codex', []), '')
+  assert.equal(leadModel(), '')
+})
 const roles = [
   { id: 'design', label: 'Story direction', choices: [alpha, beta] },
   { id: 'new-role', label: 'Production notes', choices: [beta] }

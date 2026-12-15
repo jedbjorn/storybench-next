@@ -34,7 +34,7 @@ export const settingsHTML = `
    <small class="agent-hint"></small>
  </div>`
 
-export function clientSettings({ panel, send, select, pref, report, savePermissions }) {
+export function clientSettings({ panel, send, select, pref, report, savePermissions, onProvider }) {
   const area = panel.querySelector('.agent-model')
   const $ = (q) => area.querySelector(q)
   const picker = $('select'),
@@ -53,6 +53,9 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
     serial = 0,
     locked = false,
     checking = false,
+    automatic = false,
+    edited = false,
+    lookup,
     remembered = ''
   const get = () => ({
     model: custom.hidden ? picker.value : custom.value.trim(),
@@ -61,8 +64,13 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
   function summary() {
     const settings = get()
     const current = catalog?.models.find((x) => (settings.model ? x.id === settings.model : x.default))
-    const shown = settings.model || current?.id || 'Client setting'
-    label.textContent = [shown, settings.effort || current?.defaultEffort].filter(Boolean).join(' · ')
+    const shown =
+      automatic && checking && !catalog
+        ? 'Choosing model…'
+        : settings.model || current?.id || 'Client setting'
+    label.textContent = catalog?.signInRequired
+      ? 'Sign in to ' + select.selectedOptions[0].textContent
+      : [shown, settings.effort || current?.defaultEffort].filter(Boolean).join(' · ')
     toggle.title = 'Model settings · ' + label.textContent
     toggle.setAttribute('aria-expanded', String(!area.hidden))
   }
@@ -106,11 +114,12 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
       models
         .map(
           (m) =>
-            `<option value="${esc(m.id)}">${esc(m.name)}${select.value === 'opencode' ? ' · ' + esc(m.id.split('/')[0]) : ''}${m.default ? ' · Default' : ''}</option>`
+            `<option value="${esc(m.id)}">${esc(m.name)}${select.value === 'opencode' ? ' · ' + esc(m.id.split('/')[0]) : ''}${m.id === catalog.recommendedModel ? ' · Recommended' : m.default ? ' · CLI default' : ''}</option>`
         )
         .join('') +
       '<option value="*">Enter model ID…</option>'
-    const manual = !!settings.model && !models.some((m) => m.id === settings.model)
+    const manual =
+      (edited && !custom.hidden) || (!!settings.model && !models.some((m) => m.id === settings.model))
     picker.value = manual ? '*' : settings.model
     custom.hidden = !manual
     custom.value = manual ? settings.model : ''
@@ -128,38 +137,69 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
     busy(checking)
     toggle.disabled = value || !select.value
   }
-  function reset(thread) {
+  function preferences(thread) {
+    const model = thread?.model ?? localStorage.getItem(pref('model.' + select.value)) ?? ''
+    remembered = thread?.effort ?? localStorage.getItem(pref('effort.' + select.value)) ?? ''
+    // Older versions saved two empty strings even if nobody opened the picker.
+    automatic =
+      !thread && !model && !remembered && !localStorage.getItem(pref('client-setting.' + select.value))
+    return { model, effort: remembered }
+  }
+  function reset(thread, discoverLead = false) {
     serial++
+    select.querySelector('[data-detecting]')?.remove()
     catalog = null
+    edited = false
+    lookup = undefined
     area.hidden = true
     busy(false)
-    remembered = thread?.effort ?? localStorage.getItem(pref('effort.' + select.value)) ?? ''
-    fill({
-      model: thread?.model ?? localStorage.getItem(pref('model.' + select.value)) ?? '',
-      effort: remembered
-    })
-    if (select.value && !select.selectedOptions[0]?.disabled) load()
+    fill(preferences(thread))
+    if (select.value && !select.selectedOptions[0]?.disabled)
+      load(false, discoverLead && automatic && [...select.options].filter((o) => !o.disabled).length > 1)
   }
-  async function load(force = false) {
+  function load(force = false, discoverLead = false) {
+    lookup = readCatalog(force, discoverLead)
+    return lookup
+  }
+  async function readCatalog(force, discoverLead) {
     const provider = select.value,
       token = ++serial
+    // Until the CLI is known, allow typing or choosing a specific client,
+    // but never show one client's name on a send intended for another.
+    if (discoverLead) {
+      const option = new Option('Choosing…', '')
+      option.hidden = option.disabled = true
+      option.dataset.detecting = ''
+      select.add(option)
+      select.value = ''
+    }
     busy(true)
+    summary()
     status.textContent = 'Reading installed client…'
     status.title = ''
     update.hidden = true
     try {
-      const data = await send('catalog', { provider, refresh: force })
+      const data = await send('catalog', { provider, refresh: force, discoverLead })
       if (token !== serial) return
-      const prior = installed.get(provider)
-      installed.set(provider, data.version)
-      const current = get()
+      if (
+        data.id !== provider &&
+        (!discoverLead || ![...select.options].some((o) => o.value === data.id && !o.disabled))
+      )
+        throw Error('Client changed. Reopen chat to refresh the list.')
+      if (discoverLead) select.value = data.id
+      const current = data.id !== provider ? preferences() : get()
+      const prior = installed.get(data.id)
+      installed.set(data.id, data.version)
       catalog = data
+      if (automatic) current.model = data.recommendedModel || ''
       fill(current)
       const name = select.options[select.selectedIndex]?.textContent
       status.textContent = name + ' ' + (data.version || '· version unavailable')
       status.title = data.executable
       update.hidden = !data.update
-      if (prior && prior !== data.version)
+      if (data.signInRequired)
+        hint.textContent = 'Sign in to ' + name + ' and refresh, or choose another client.'
+      else if (prior && prior !== data.version)
         hint.textContent = 'CLI version changed. Model and effort options refreshed.'
     } catch (error) {
       if (token === serial) {
@@ -167,7 +207,15 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
         report(error.message)
       }
     } finally {
-      if (token === serial) busy(false)
+      if (token === serial) {
+        if (discoverLead) {
+          if (!select.value) select.value = provider
+          select.querySelector('[data-detecting]')?.remove()
+          onProvider()
+        }
+        busy(false)
+        summary()
+      }
     }
   }
   function close() {
@@ -219,20 +267,42 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
       if (token === serial) busy(false)
     }
   }
+  function choose() {
+    edited = true
+    automatic = false
+  }
   picker.onchange = () => {
+    choose()
     remembered = ''
     custom.hidden = picker.value !== '*'
     if (!custom.hidden) custom.focus()
     effortOptions('')
   }
   custom.oninput = () => {
+    choose()
     remembered = ''
     effortOptions('')
   }
-  effort.onchange = summary
+  effort.onchange = () => {
+    choose()
+    summary()
+  }
   permissions.onchange = () => savePermissions(permissions.value)
   return {
-    get,
+    get() {
+      const current = get()
+      // Recheck the account on retries until a native session exists or
+      // the creator has explicitly chosen this model.
+      if (
+        select.value === 'opencode' &&
+        current.model &&
+        !edited &&
+        current.model !== localStorage.getItem(pref('model.opencode'))
+      )
+        current.automatic = true
+      return current
+    },
+    ready: () => (automatic ? lookup : undefined),
     reset,
     lock,
     close,
@@ -243,8 +313,17 @@ export function clientSettings({ panel, send, select, pref, report, savePermissi
       if (hint.textContent !== text) hint.textContent = text
     },
     save(settings) {
+      // Pin the first turn in this thread. Following a recommendation or
+      // resuming an old chat must never replace a new-chat preference.
+      automatic = false
+      if (!edited) return false
+      edited = false
       localStorage.setItem(pref('model.' + select.value), settings.model)
       localStorage.setItem(pref('effort.' + select.value), settings.effort)
+      const key = pref('client-setting.' + select.value)
+      if (settings.model) localStorage.removeItem(key)
+      else localStorage.setItem(key, '1')
+      return true
     }
   }
 }

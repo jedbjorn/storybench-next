@@ -1,6 +1,6 @@
 # Revising a video with delegated workers
 
-**Iteration** is the default for new profiles. Check **Connect agents → Delegation** to switch or edit presets. Select the lead separately in **Agent → Model settings**. Opus, Sol and Sonnet are good candidates for coordination. The selected preset applies across libraries on this desktop. Other presets keep their own routing. The automated sequence is available to the in-app video lead.
+**Iteration** is the default for new profiles. Check **Connect agents → Delegation** to switch or edit presets. [New chats prefer Sol or Sonnet](agents.md#models-and-client-updates) when available. Change the coordinator separately in **Agent → Model settings**. The selected preset applies across libraries on this desktop. Other presets keep their own routing. The automated sequence is available to the in-app video lead.
 
 ## Decide on the story in chat
 

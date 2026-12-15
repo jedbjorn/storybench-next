@@ -52,7 +52,7 @@ New profiles start with **Iteration**. Upgrading preserves your saved preset and
 | Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High | Sonnet, Sol · High |
 | Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High | Astra, Fable, Opus · High |
 
-Use **Iteration** to discuss [story options](arc-proposals.md) before making a cut or to revise an existing draft. Its **Creative design** (`design`) and **Output QA** (`review`) roles use Astra or Fable, with Opus next. **Transcript summaries** (`research`) and **Edit assembly and technical checks** (`bulk`) use Sonnet or Sol. Opus, Sol and Sonnet are suggested lead models, selected separately in **Agent → Model settings**. Availability and your saved choices determine the models Storybench can actually launch.
+Use **Iteration** to discuss [story options](arc-proposals.md) before making a cut or to revise an existing draft. Its **Creative design** (`design`) and **Output QA** (`review`) roles use Astra or Fable, with Opus next. **Transcript summaries** (`research`) and **Edit assembly and technical checks** (`bulk`) use Sonnet or Sol. [New chats prefer Sol or Sonnet](#models-and-client-updates). To use another model for chat, choose it under **Agent → Model settings**. Availability and your saved choices determine the models Storybench can actually launch.
 
 The [video iteration workflow](iteration.md) checks all required routes before spending tokens. It queues stages in order and stops if a required role is unavailable. Use ordinary delegation for separate tasks.
 
@@ -111,13 +111,19 @@ Codex requests workspace write access for ordinary production work when the clie
 
 ### Models and client updates
 
+**New chats prefer Sol or Sonnet.** With no saved client, Storybench looks for Sol in Codex, then Sonnet in Claude Code, then Sol or Sonnet in OpenCode. It reads the installed clients’ model lists without sending a prompt. It skips clients that report being signed out when a configured option is available. If you have chosen a client, it looks only there. OpenCode stays with the configured provider or the only provider listed. With several providers and no clear default, it keeps **Client setting**. If the production’s OpenCode configuration conflicts with the automatic choice, Storybench asks you to choose before sending the prompt.
+
+Storybench selects the newest standard version it can identify and leaves effort to the client. If the preferred model is unavailable, the client chooses. The chat bar shows the selection before you send. Storybench never retries a failed message with a different provider.
+
+A model or effort you choose and send with takes precedence for future chats with that client in this browser and library. Resuming a conversation keeps its own settings. Versions through 2.4.0 recorded empty settings on every send. After upgrading, those empty settings allow automatic selection for new chats. To keep using your CLI default, choose **Client setting** and send a message. Your CLI configuration and delegation preset stay intact.
+
 Use the sliders beside the CLI name to switch model or effort for your next message. This keeps the same native session. Storybench reads the available models and effort levels from the installed client. OpenCode uses model variants from connected providers. The effort control disappears when no choices are reported. **Client setting** leaves the choice to the CLI. Some clients retain previous settings on resume. Select a specific model for a definite switch. Custom model IDs are available if the client doesn't list a private model.
 
 Use **Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. To update Storybench itself, use [Updates](desktop.md#in-app-updates).
 
 ### Sessions and permissions
 
-* Select **New chat** for a fresh context or a different CLI. **Chat history** lists the conversations you started here for this production. Switch between them and load older messages on demand. The browser remembers your last agent and model preferences for the library.
+* Select **New chat** for a fresh context or a different CLI. **Chat history** lists the conversations you started here for this production. Switch between them and load older messages on demand. The browser remembers your explicit agent and model choices for the library.
 * One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
 * The CLI uses its own credentials, plans, configuration and permissions. To review requests, select [Ask each time](#tool-permissions). Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
 * The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.

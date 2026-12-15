@@ -110,6 +110,8 @@ stream_max_retries=0
     .locator('option')
     .evaluateAll((options) => options.map((x) => x.value).filter((x) => x && x !== '*'))
   assert.ok(ids.length >= 2)
+  const recommended = await model.inputValue()
+  if (ids.some((id) => /^gpt-[\d.]+-sol$/.test(id))) assert.match(recommended, /^gpt-[\d.]+-sol$/)
   const selections = []
   for (const id of ids) {
     await model.selectOption(id)
@@ -147,6 +149,27 @@ stream_max_retries=0
   assert.equal(selections.length, 2)
   assert.ok(JSON.stringify(requests[2].input).includes('Turn 1.'))
   assert.ok(JSON.stringify(requests[0].input).includes('Fern Pass'))
+  if (recommended) {
+    // Both previous turns set manual preferences. Restore the initial state
+    // of this temporary profile and inspect the actual first Responses call.
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith('storybench.agent.')) localStorage.removeItem(key)
+    })
+    await click('New chat')
+    await page.locator('.agent-intro').waitFor()
+    await page.getByLabel('Message agent').fill('Review again in a fresh conversation.')
+    await click('Send message')
+    await page.getByText('Checked the production. Turn 3.', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Stop agent' }).waitFor({ state: 'hidden' })
+    assert.equal(requests[4].model, recommended)
+    console.log(
+      'PASS untouched new chat sent to',
+      recommended,
+      'with effort',
+      requests[4].reasoning?.effort
+    )
+  }
   console.log(
     'PASS native Codex sidebar, ' +
       ids.length +
