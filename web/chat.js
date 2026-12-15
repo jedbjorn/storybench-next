@@ -318,18 +318,61 @@ export function createChat({ api, toast, refresh }) {
     reply(section, t)
     return section
   }
-  function workerCards(section, workers) {
+  function quietWorker(card, job, quietState, active) {
+    const quiet = card.querySelector('.agent-worker-quiet')
+    const wasQuiet = !quiet.hidden
+    const minutes = quietState?.minutes
+    const visible = active && !job.finished && Number.isInteger(minutes) && minutes > 0
+    const stop = card.querySelector('.agent-worker-details [data-chat="cancel-worker"]')
+    if (stop && stop.hidden !== visible) stop.hidden = visible
+    const detail = card.querySelector('.agent-worker-detail')
+    if (detail && detail.hidden !== visible) detail.hidden = visible
+    if (!visible && !wasQuiet) return
+    const announcement = card.querySelector('.agent-worker-announcement')
+    if (visible) {
+      const age = 'No progress reported for about ' + minutes + (minutes === 1 ? ' minute' : ' minutes')
+      const ageLabel = quiet.querySelector('strong')
+      if (ageLabel.textContent !== age) ageLabel.textContent = age
+      const last = quiet.querySelector('small')
+      const activity = typeof job.detail === 'string' ? job.detail.trim() : ''
+      const label = activity && activity !== job.status ? 'Last reported activity · ' + activity : ''
+      if (last.textContent !== label) last.textContent = label
+      if (last.hidden !== !label) last.hidden = !label
+      if (!wasQuiet) announcement.textContent = age + '. Storybench is still waiting for this worker.'
+    } else {
+      if (quiet.contains(document.activeElement))
+        card.querySelector('summary').focus({ preventScroll: true })
+      announcement.textContent = ''
+    }
+    if (wasQuiet !== visible) quiet.hidden = !visible
+  }
+  function workerCards(section, workers, active) {
     const target = section.querySelector('.agent-workers')
-    for (const [index, job] of workers.entries()) {
+    for (const [index, { quiet, ...job }] of workers.entries()) {
       let card = target.children[index]
       if (!card) {
-        card = document.createElement('details')
+        card = document.createElement('div')
         card.className = 'agent-worker'
+        card.innerHTML = `<details class="agent-worker-details"></details>
+          <div class="agent-worker-quiet" hidden>
+            <header>${icon('clock-3', 15)}<strong></strong></header>
+            <p>Storybench is still waiting for this worker.</p>
+            <small hidden></small>
+            <div class="agent-worker-quiet-actions">
+              <button type="button" class="btn" data-chat="keep-waiting">Keep waiting</button>
+              <button type="button" class="btn" data-chat="cancel-worker">Stop worker</button>
+            </div>
+          </div>
+          <span class="agent-worker-announcement" role="status"></span>`
         target.append(card)
       }
       const signature = JSON.stringify(job)
-      if (card.signature === signature) continue
+      if (card.signature === signature) {
+        quietWorker(card, job, quiet, active)
+        continue
+      }
       card.signature = signature
+      card.dataset.worker = job.workerId ?? ''
       card.dataset.status = job.status
       const provider = providers.find((p) => p.id === job.provider)?.name || job.provider
       const model = job.usage?.models?.join(', ') || job.usage?.model || job.model || provider
@@ -350,21 +393,23 @@ export function createChat({ api, toast, refresh }) {
       const arcLink = url
         ? `<a class="agent-worker-arcs" href="${url}">${icon('git-branch', 14)} Open story arcs ${icon('arrow-up-right', 13)}</a>`
         : ''
-      card.innerHTML = `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(summary)}</small>
+      card.querySelector('.agent-worker-details').innerHTML =
+        `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(summary)}</small>
       ${job.usage || job.finished ? `<small class="agent-worker-usage">${usageCaption(job.usage)}</small>` : ''}${arcLink}</summary><div>
       <strong>${esc(provider)} · ${esc(job.role)}</strong>
       ${job.reuse ? '<small>' + esc(String(job.reuse.reused)) + ' of ' + esc(String(job.reuse.total)) + ' segments reused · ' + esc(String(job.reuse.encoded)) + ' encoded</small>' : ''}
       ${job.reviewFrames ? '<small>' + job.reviewFrames.length + ' output frames sampled</small>' : ''}
       <div>${esc(job.task)}</div>
-      ${job.detail ? '<small>' + esc(job.detail) + '</small>' : ''}
+      ${job.detail ? '<small class="agent-worker-detail">' + esc(job.detail) + '</small>' : ''}
       ${job.report ? '<pre>' + esc(job.report) + '</pre>' : ''}
       ${job.usage ? usageMetrics(job.usage) : job.finished ? '<small>Usage unavailable</small>' : ''}
-      ${job.finished ? '' : '<button type="button" class="textlink" data-chat="cancel-worker" data-worker="' + esc(job.workerId) + '">Stop worker</button>'}
+      ${job.finished ? '' : '<button type="button" class="textlink" data-chat="cancel-worker">Stop worker</button>'}
       </div>`
+      quietWorker(card, job, quiet, active)
     }
   }
   function reply(section, t) {
-    if (t.workers) workerCards(section, t.workers)
+    if (t.workers) workerCards(section, t.workers, t.id === live?.id)
     const round = t.arcRound ?? (live?.id === t.id ? live.arcRound : undefined)
     const url = arcUrl(project.id, round)
     if (url && section.dataset.arcRound !== round) {
@@ -383,7 +428,7 @@ export function createChat({ api, toast, refresh }) {
     }
     const text = section.querySelector('.agent-answer')
     if (text.textContent !== t.reply) text.textContent = t.reply
-    const failure = section.querySelector('p')
+    const failure = section.querySelector(':scope > p')
     failure.hidden = !t.error
     failure.textContent = t.error || ''
     renderUsage(section.querySelector('.agent-usage'), t.usageTotals, {
@@ -705,9 +750,24 @@ export function createChat({ api, toast, refresh }) {
         ])
         toast('Project context copied')
       }
-      if (action === 'cancel-worker') {
+      if (action === 'keep-waiting' || action === 'cancel-worker') {
+        const workerId = el.closest('.agent-worker')?.dataset.worker
+        if (!live || !workerId) return
+        if (action === 'keep-waiting') {
+          if (el.getAttribute('aria-disabled') === 'true') return
+          el.setAttribute('aria-disabled', 'true')
+          try {
+            await send(action, { turn: live.id, workerId })
+          } catch (error) {
+            // A worker can finish while this acknowledgment is in flight.
+            if (![404, 409].includes(error.status)) throw error
+          } finally {
+            el.removeAttribute('aria-disabled')
+          }
+          return
+        }
         el.disabled = true
-        await send(action, { turn: live.id, workerId: el.dataset.worker })
+        await send(action, { turn: live.id, workerId })
       }
       if (['stop', 'allow', 'deny'].includes(action)) {
         el.disabled = true

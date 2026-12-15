@@ -20,6 +20,10 @@ The local adapter tests use disposable CLI homes and loopback model servers to v
 
 OpenCode receives the same project and role filter on Storybench MCP. Its existing native tools, connectors and permissions still apply. The per-launch filters in Codex and Claude Code reduce the catalogue and constrain the usual routes to evidence. Keep using trusted projects and clients. The sidebar is not an operating system sandbox.
 
+## Activity during a wait
+
+The sidebar listens for [worker progress](agents.md#what-happens-while-a-worker-runs). Advancing FFmpeg and offline speech timestamps signal activity over the local connection. A signal contains no frames, transcript, or model output. It adds no tool to the model’s catalogue.
+
 ## Local measurements
 
 The fixture compared the same project-bound Storybench server with and without the sidebar’s tool filter. It counted each returned tool definition and measured the UTF-8 bytes of the `tools/list` response’s serialized `tools` array. The fixture used a new production without a marked draft frame.

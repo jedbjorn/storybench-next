@@ -272,6 +272,38 @@ nativeFixtureTest(
   }
 )
 
+nativeFixtureTest('Claude only signals genuine hidden work and distinct tool returns', async (t) => {
+  const { run, events } = await fixture(
+    t,
+    `
+    send({type:'system',subtype:'init',model:'fixture',session_id:'sid'})
+    const delta=delta=>send({type:'stream_event',event:{type:'content_block_delta',delta}})
+    delta({type:'thinking_delta',thinking:'private reasoning'})
+    delta({type:'thinking_delta',thinking:''})
+    delta({type:'signature_delta',signature:'private signature'})
+    delta({type:'input_json_delta',partial_json:'private tool input'})
+    send({type:'tool_progress',tool_use_id:'tool',elapsed_time_seconds:1})
+    send({type:'tool_progress',tool_use_id:'tool',elapsed_time_seconds:2})
+    send({type:'stream_event',parent_tool_use_id:'sub',event:{
+      type:'content_block_delta',delta:{type:'thinking_delta',thinking:'unrelated reasoning'}
+    }})
+    const result={type:'user',message:{content:[{type:'tool_result',tool_use_id:'tool',content:'private output'}]}}
+    send(result)
+    send(result)
+    send({type:'assistant',message:{content:[{type:'thinking',thinking:'replayed reasoning'}]}})
+    delta({type:'text_delta',text:'Done'})
+    done('Done')
+  `
+  )
+  const activity = []
+  await run({ onActivity: (...args) => activity.push(args) })
+  assert.deepEqual(activity, [[], [], []])
+  assert.deepEqual(
+    events.filter(([type]) => type === 'text'),
+    [['text', 'Done']]
+  )
+})
+
 nativeFixtureTest(
   'Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions',
   async (t) => {

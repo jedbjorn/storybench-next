@@ -353,6 +353,22 @@ createInterface({input:process.stdin}).on('line',line=>{
        return finish()
      }
      reply({turn:{id:'turn'}})
+     if(scenario==='activity'){
+       note('item/reasoning/textDelta',{itemId:'think',delta:'private reasoning'})
+       note('item/reasoning/summaryTextDelta',{itemId:'think',delta:'private summary'})
+       note('item/reasoning/textDelta',{itemId:'think',delta:''})
+       note('item/reasoning/textDelta',{itemId:'think',delta:'old reasoning',turnId:'previous'})
+       note('item/reasoning/textDelta',{itemId:'think',delta:'other reasoning',threadId:'other'})
+       note('item/commandExecution/outputDelta',{itemId:'command',delta:'private tool output'})
+       const tool={item:{id:'tool',type:'mcpToolCall',status:'completed'}}
+       note('item/completed',tool)
+       note('item/completed',tool)
+       note('item/completed',{item:{id:'think',type:'reasoning'}})
+       note('error',{willRetry:true})
+       note('error',{willRetry:true})
+       note('item/mcpToolCall/progress',{itemId:'wait',message:'still waiting'})
+       return finish()
+     }
      if(scenario==='error')return finish('failed')
      if(scenario==='stop')return note(command,{itemId:'cmd',command:'date'},80)
      if(scenario==='exit')return process.exit(1)
@@ -398,6 +414,21 @@ createInterface({input:process.stdin}).on('line',line=>{
         .map((line) => JSON.parse(line))
   }
 }
+
+nativeFixtureTest(
+  'Codex signals unseen progress for only the current turn without exposing content',
+  async (t) => {
+    const activity = [],
+      text = []
+    await runCodex({
+      ...fixture(t, 'activity'),
+      onActivity: (...args) => activity.push(args),
+      onText: (delta) => text.push(delta)
+    })
+    assert.deepEqual(activity, [[], [], [], [], []])
+    assert.deepEqual(text, ['Hello'])
+  }
+)
 
 nativeFixtureTest(
   'Codex scopes cumulative token snapshots to the current turn and ignores repeats',

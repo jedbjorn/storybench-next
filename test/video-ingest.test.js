@@ -175,13 +175,21 @@ test('rejects unsafe inputs and preserves existing folders', async (t) => {
 
 nativeFixtureTest('publishes the canonical result once and isolates offline uv', async (t) => {
   const { root, folder } = await fixture(t, 'sine=d=2:sample_rate=16000')
-  const { env, invocations } = await stubWhisper(root)
+  const { env, invocations } = await stubWhisper(
+    root,
+    String.raw`
+fs.writeSync(2, 'Local setup message\n\r00:00.2 / ')
+fs.writeSync(2, '00:02.0\r00:00.2 / 00:02.0\r00:00.1 / 00:02.0\r00:00.8 / 00:02.0')
+`
+  )
   const glossary = '--literal glossary $()'
   const args = { ...request, glossary }
+  const activity = [0, 0]
   const results = await Promise.all([
-    ingestVideo(folder, args, { env }),
-    ingestVideo(folder, args, { env })
+    ingestVideo(folder, args, { env, onActivity: () => activity[0]++ }),
+    ingestVideo(folder, args, { env, onActivity: () => activity[1]++ })
   ])
+  assert.deepEqual(activity, [2, 2], 'Only advancing elapsed timestamps count as speech progress.')
   const fresh = results.find((result) => !result.reused)
   assert.deepEqual(fresh, {
     ...playback,

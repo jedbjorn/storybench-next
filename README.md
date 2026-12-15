@@ -58,6 +58,8 @@ Pause a video and draw a box, select an existing comment or step to a specific s
 
 ![A box around Fern Pass on slide 2 and a request in the Codex sidebar to pause before revealing the coast](docs/chat.png)
 
+Storybench [delivers worker results and errors](docs/agents.md#what-happens-while-a-worker-runs) to sidebar chat. If a worker goes quiet for five minutes, you can keep waiting or stop it.
+
 Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. A request such as “Get Opus to review this title” can override the usual choice for that task. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
 
 ![An in-app question beside the selected slide](docs/question.png)

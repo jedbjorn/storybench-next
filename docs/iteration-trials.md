@@ -35,6 +35,17 @@ The 90-second synthetic source contains 18 timed takes, a late factual correctio
 
 All nine exports passed the automated checks for intact inputs, registration, picture samples, selected takes, complete tones, pacing and format. The final hashes matched within each pair. The reviewer sampled actual output and checked omissions, joins and timing. This small, constrained test leaves natural speech, graphics, narrative quality and long-form performance for human review. The [longer render test](revision-benchmark.md) reproduces the structure of a real production plan with synthetic media. Neither test recreates the actual production.
 
+## A silent footage check
+
+In a separate run, Sonnet sampled three synthetic silent clips and proposed two stories for $0.0702. A scripted lead chose one for this test. Fable handled design and output review. Sonnet assembled a nine-second first cut for a combined $0.5088 in worker estimates. The target change was a 0.4-second trim.
+
+| 8.6-second target | Fresh input incl. cache writes | Cache reads | Output | Output frames reviewed | CLI estimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Design, assemble and review again | 39,220 | 46,273 | 3,745 | 8 | $0.5726 |
+| Revise and review | 24,651 | 41,722 | 1,437 | 6 | $0.2668 |
+
+The revision cost 53.4% less in this pair. Both paths had warm media caches, reused three segments and produced identical MP4 files. We checked all 215 frames for order and decoded the audio to confirm silence. These figures compare the final successful worker runs only. They exclude the scripted lead, earlier development attempts and retries. This small, controlled test measures the cost of following a precise instruction. It cannot predict how much work a different creative direction will require.
+
 ## Repeat the trials
 
 Use Linux with Node 24 or later, dependencies installed, FFmpeg and ffprobe, and a signed-in Claude CLI with the two model families available. Each command makes metered requests on generated data. The commands run one, ten and eleven workers respectively. The harness requests a $2 budget and 12 turns per worker from the CLI. It prints a temporary directory containing the local reports and drafts. The trim command uses the current implementation.

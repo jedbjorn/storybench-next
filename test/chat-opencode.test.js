@@ -306,6 +306,42 @@ async function fakeServer() {
       send('message.updated', { info: { ...info, role: 'user', id: 'msg_user' } })
       send('message.part.updated', { part: { ...part, messageID: 'msg_user', text: 'User prompt' } })
       send('message.updated', { info })
+      if (env.TEST_ACTIVITY) {
+        const hidden = { ...part, id: 'hidden', type: 'reasoning' }
+        const tool = { ...part, id: 'tool', type: 'tool', tool: 'bash' }
+        const update = (part, properties = {}) => send('message.part.updated', { ...properties, part })
+        const toolState = (state) => update({ ...tool, state })
+        update({ ...hidden, text: '' })
+        send('message.part.delta', {
+          messageID: info.id,
+          partID: hidden.id,
+          field: 'text',
+          delta: 'private'
+        })
+        update({ ...hidden, text: 'private' })
+        update({ ...hidden, text: 'private reasoning' })
+        update({ ...hidden, text: 'unrelated reasoning snapshot' }, { sessionID: 'other' })
+        toolState({ status: 'pending', raw: 'private tool arguments' })
+        toolState({ status: 'running' })
+        toolState({ status: 'running' })
+        toolState({ status: 'running', metadata: { output: 'private tool output' } })
+        toolState({ status: 'running', metadata: { output: 'private tool output' } })
+        const completed = { status: 'completed', output: 'private result' }
+        toolState(completed)
+        toolState(completed)
+        send('server.heartbeat', {})
+        send('session.status', { status: { type: 'retry' } })
+        send('session.status', { status: { type: 'retry' } })
+        send('session.idle', {})
+        return reply({
+          info,
+          parts: [
+            { ...hidden, text: 'much longer private reasoning snapshot' },
+            { ...tool, state: completed },
+            { ...part, text: 'Review complete' }
+          ]
+        })
+      }
       send('message.part.updated', {
         part: { ...part, id: 'hidden', type: 'reasoning', text: 'Private reasoning' }
       })
@@ -398,6 +434,17 @@ async function fake(t) {
   const read = (file) => readFile(join(input.cwd, file), 'utf8')
   return { input, output, read }
 }
+
+nativeFixtureTest('OpenCode reports advancing hidden work and ignores repeat snapshots', async (t) => {
+  const { input, output } = await fake(t)
+  input.env.TEST_ACTIVITY = '1'
+  const activity = []
+  await runOpenCode({ ...input, onActivity: (...args) => activity.push(args) })
+  assert.deepEqual(activity, [[], [], [], [], []])
+  assert.deepEqual(output.text, ['Review complete'])
+  assert.equal(output.statuses.filter((status) => status === 'Using bash').length, 1)
+  assert.equal(output.statuses.filter((status) => status === 'OpenCode is retrying').length, 1)
+})
 
 nativeFixtureTest(
   'OpenCode counts each finished step once across SSE and the final reply',

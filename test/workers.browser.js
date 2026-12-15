@@ -32,7 +32,7 @@ async function connect(config) {
   }
 }
 async function runAgent(input) {
-  const { mcp, signal, model, effort, prompt, approve, onText, executable, onUsage } = input
+  const { mcp, signal, model, effort, prompt, approve, onText, executable, onUsage, onStatus } = input
   if (mcp.env.STORYBENCH_WORKER === '1') {
     calls.push({ model, effort, cli: clientName(executable) })
     assert.equal(input.cwd, path.join(store.root, 'The Tideglass Line'))
@@ -43,6 +43,7 @@ async function runAgent(input) {
     assert.ok(tools.includes('project_context'))
     if (prompt.includes('Slow job')) {
       onUsage({ input: 3, output: 1, total: 4, complete: false })
+      onStatus('Checking the staged clips')
       await delay(60000, null, { signal })
     }
     if (prompt.includes('Read scenes')) {
@@ -91,6 +92,7 @@ const { server, url, store } = await start(path.join(home, 'Library'), 0, {
   home,
   env: { PATH: home, HOME: home },
   runAgent,
+  workerQuietMs: 1800,
   listModels: async ({ executable }) => [
     {
       id: { codex: 'test-astra', claude: 'opus', opencode: 'local/sol' }[clientName(executable)],
@@ -139,10 +141,47 @@ try {
   await button('Allow once').waitFor()
   await page.locator('.agent-permission').filter({ hasText: 'opus · high · Read scenes?' }).waitFor()
   const slow = card('Slow job')
-  await slow.locator('summary').click()
+  const advisory = slow.locator('.agent-worker-quiet')
+  const keepWaiting = advisory.getByRole('button', { name: 'Keep waiting', exact: true })
+  await advisory.getByText('No progress reported for about 1 minute', { exact: true }).waitFor()
+  await advisory.getByText('Storybench is still waiting for this worker.', { exact: true }).waitFor()
+  await advisory
+    .getByText('Last reported activity · Checking the staged clips', { exact: true })
+    .waitFor()
+  assert.equal(await slow.locator('details').evaluate((node) => node.open), false)
+  assert.equal(await slow.getAttribute('data-status'), 'Running')
+  const banner = await advisory.elementHandle()
+  await page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/chat/' + projectId) &&
+      response.request().postDataJSON()?.action === 'read'
+  )
+  assert.ok(await banner.evaluate((node) => node.isConnected))
+  assert.equal(
+    await advisory.locator('p').evaluate((node) => getComputedStyle(node).backgroundColor),
+    'rgba(0, 0, 0, 0)'
+  )
+  const reset = page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/api/chat/' + projectId) &&
+      request.postDataJSON()?.action === 'keep-waiting'
+  )
+  await keepWaiting.press('Enter')
+  const request = (await reset).postDataJSON()
+  assert.equal(request.workerId, await slow.getAttribute('data-worker'))
+  assert.ok(request.turn)
+  await advisory.waitFor({ state: 'hidden' })
+  assert.equal(await slow.getAttribute('data-status'), 'Running')
+  await advisory.waitFor({ state: 'visible' })
+  assert.equal(await slow.locator('.agent-worker-quiet').count(), 1)
   await page.screenshot({ path: path.join(out, 'worker-approval.png') })
-  await click('Stop worker')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.ok(await page.locator('#agent-pane').evaluate((node) => node.scrollWidth <= node.clientWidth))
+  await advisory.getByRole('button', { name: 'Stop worker', exact: true }).click()
   await slow.getByText('Stopped', { exact: true }).waitFor()
+  await advisory.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1450, height: 940 })
   await click('Allow once')
   await done()
   assert.deepEqual(errors, [])
@@ -153,6 +192,7 @@ try {
   ])
   await page.reload()
   await click('Agent')
+  await card('Slow job').locator('.agent-worker-quiet').waitFor({ state: 'hidden' })
   const chatUsage = page.locator('.agent-chat-usage')
   await chatUsage.getByText('214 tokens reported', { exact: true }).waitFor()
   await chatUsage.locator('summary').click()
@@ -169,7 +209,7 @@ try {
   await page.screenshot({ path: path.join(out, 'worker-history.png') })
   await assert.rejects(lead.call('delegate_task', { role: 'design', task: 'Late' }), /ended/)
   console.log(
-    'PASS three CLI adapters, explicit model, fallback, limit, one-time permission, cancel one, scoped tools, durable reports'
+    'PASS three CLI adapters, permission, quiet worker, keep waiting, mobile cancellation, scoped tools, durable reports'
   )
   await post('chat/' + projectId, { action: 'set-permissions', toolPermissions: 'allow' })
   const config = mcpConfig(store.root)

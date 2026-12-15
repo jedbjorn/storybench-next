@@ -111,7 +111,19 @@ test('reorders actual trims, contains portrait, masks and crops explicitly, and 
       { segment: 'earlier', crop: { x: 0, y: 0, width: 160, height: 180 }, mute: true }
     ]
   })
-  const output = await renderVideo(folder, settings)
+  const activePhases = new Set()
+  let phase
+  const output = await renderVideo(folder, settings, {
+    onProgress({ message }) {
+      phase = message
+    },
+    onActivity() {
+      activePhases.add(phase)
+    }
+  })
+  assert.ok([...activePhases].some((value) => value.startsWith('Rendering segment ')))
+  assert.ok(activePhases.has('Assembling the MP4'))
+  assert.ok(activePhases.has('Verifying video and audio timing'))
   assert.equal(output.path, 'Drafts/Video/portrait-v1.mp4')
   assert.deepEqual(output.media, {
     width: 180,

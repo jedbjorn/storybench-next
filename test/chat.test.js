@@ -15,7 +15,8 @@ async function setup(
   runAgent = async (x) => {
     x.onSession('session')
     x.onText('Answered')
-  }
+  },
+  workerQuietMs
 ) {
   const home = await realpath(await mkdtemp(join(tmpdir(), "Storybench client's test ")))
   const root = join(home, 'Library')
@@ -40,6 +41,7 @@ esac`,
     home,
     env: { HOME: home, PATH: home },
     runAgent,
+    workerQuietMs,
     listModels: async () => [
       {
         id: 'custom[1m]',
@@ -454,4 +456,208 @@ test('Stop during a local wait cancels the worker without another lead request',
   assert.equal(turn.error, 'Stopped')
   assert.equal(turn.workers[0].status, 'Stopped')
   assert.equal(leads, 1)
+})
+
+async function notificationFixture(t, work, start, quietMs) {
+  const calls = []
+  const session = randomUUID()
+  const send = (token, name, args = {}, waitMs) =>
+    chat.dispatch(
+      { root: store.root, session, token, name, args: { projectId: p.id, ...args } },
+      { waitMs }
+    )
+  const { chat, store, p, call, input } = await setup(
+    t,
+    async (x) => {
+      if (x.env.STORYBENCH_WORKER) return work(x, send.bind(null, x.mcp.env.STORYBENCH_ASK))
+      calls.push(x)
+      x.onUsage({ input: 20, output: 4, complete: true })
+      if (calls.length === 1) {
+        x.onSession('test-thread')
+        const dispatch = send.bind(null, x.mcp.env.STORYBENCH_TURN)
+        const job = await dispatch('delegate_task', { role: 'design', task: 'Review the rough cut' })
+        await start(x, dispatch, job)
+      } else {
+        x.onText(x.prompt.includes('Possible stall') ? 'The worker is quiet.' : 'Report received.')
+      }
+    },
+    quietMs
+  )
+  chat.connect(4716)
+  await chat.setup('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'design',
+        label: 'Design',
+        choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
+      }
+    ]
+  })
+  const read = () => call({ action: 'read' })
+  const until = async (condition) => {
+    for (let i = 0; i < 500; i++) {
+      const state = await read()
+      if (condition(state)) return state
+      assert.ok(state.live, state.turns[0]?.error || 'Turn ended early')
+      await delay(8)
+    }
+    assert.fail('No expected change in worker activity')
+  }
+  const { live } = await call(input)
+  return { calls, until, read, call, send, turn: live.id }
+}
+
+test('a sidebar lead that yields without waiting still receives completion and errors once', async (t) => {
+  for (const fails of [false, true]) {
+    const { calls, until } = await notificationFixture(
+      t,
+      async (x) => {
+        if (fails) throw Error('Review failed on shot 3')
+        x.onText('Reviewed shot 3')
+      },
+      async (x, dispatch, job) => {
+        assert.match(job.instruction, /will deliver completion, errors and possible stalls/)
+        assert.match(job.instruction, /Do not poll/)
+        // No wait tool call and no intermediate chat text.
+      }
+    )
+    const state = await until((s) => !s.live)
+    assert.equal(state.turns[0].error, null)
+    assert.equal(calls.length, 2)
+    assert.equal(calls[1].sessionId, 'test-thread')
+    assert.match(calls[1].prompt, fails ? /Review failed on shot 3/ : /Reviewed shot 3/)
+    assert.equal(state.turns[0].reply, 'Report received.')
+    assert.equal(state.turns[0].usage.input, 40)
+    assert.equal(state.turns[0].workers[0].status, fails ? 'Failed' : 'Completed')
+  }
+})
+
+test('one quiet notice after a tool pause, activity clears it, and completion still arrives', async (t) => {
+  const finish = Promise.withResolvers()
+  let worker, workerId, signal
+  const { calls, until, call, read, send, turn } = await notificationFixture(
+    t,
+    async (x, dispatch) => {
+      worker = x
+      signal = dispatch
+      x.onStatus('Encoding')
+      await finish.promise
+      x.onText('Finished encoding')
+    },
+    async (x, dispatch, job) => {
+      workerId = job.workerId
+      const status = await dispatch('agent_status', { workerId })
+      assert.match(status.instruction, /Do not poll/)
+      const response = await dispatch('wait_for_workers', {}, 1)
+      assert.equal(response.paused, true)
+      assert.match(response.instruction, /will resume/)
+      x.onText('Working.')
+    },
+    90
+  )
+  const quiet = (s) => s.turns[0].workers[0]?.quiet
+  const first = await until((s) => quiet(s) && calls.length === 2)
+  assert.equal(first.turns[0].workers[0].status, 'Running')
+  assert.match(calls[1].prompt, /Possible stall/)
+  assert.match(calls[1].prompt, /Encoding/)
+  assert.equal(calls[1].sessionId, 'test-thread')
+  await assert.rejects(call({ action: 'keep-waiting', workerId, turn: randomUUID() }), /turn has ended/)
+  await assert.rejects(call({ action: 'keep-waiting', workerId: randomUUID(), turn }), /unavailable/)
+  await assert.rejects(send(undefined, 'worker_progress'), /progress channel/)
+  await assert.rejects(send(calls[0].mcp.env.STORYBENCH_TURN, 'worker_progress'), /progress channel/)
+  await assert.rejects(signal('worker_progress', { output: 'private' }), /output/)
+  worker.onStatus('Encoding')
+  worker.onStatus('Retrying connection')
+  assert.ok(quiet(await read()))
+  await call({ action: 'keep-waiting', workerId, turn })
+  assert.equal(quiet(await read()), undefined)
+  await until(quiet)
+  worker.onActivity()
+  assert.equal(quiet(await read()), undefined)
+  await until(quiet)
+  assert.deepEqual(await signal('worker_progress'), { received: true })
+  assert.equal(quiet(await read()), undefined)
+  await until(quiet)
+  assert.equal(calls.length, 2)
+  assert.equal(worker.signal.aborted, false)
+  finish.resolve()
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(state.turns[0].workers[0].quiet, undefined)
+  assert.equal(calls.length, 3)
+  assert.match(calls[2].prompt, /Finished encoding/)
+  assert.equal(calls[2].sessionId, 'test-thread')
+  await assert.rejects(signal('worker_progress'), /progress channel/)
+})
+
+test('a quiet notice returned inside the tool call is never sent as another model request', async (t) => {
+  const { calls, until, call, turn } = await notificationFixture(
+    t,
+    async (x) => delay(60000, null, { signal: x.signal }),
+    async (x, dispatch) => {
+      const status = await dispatch('wait_for_workers')
+      assert.equal(status.paused, true)
+      assert.match(status.instruction, /Possible stall/)
+      assert.equal(status.workers[0].status, 'Running')
+      x.onText('I will keep waiting.')
+    },
+    60
+  )
+  const paused = await until((s) => s.turns[0].reply?.includes('keep waiting'))
+  await delay(140)
+  assert.equal(calls.length, 1)
+  await call({ action: 'cancel-worker', workerId: paused.turns[0].workers[0].workerId, turn })
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(state.turns[0].workers[0].quiet, undefined)
+  assert.equal(calls.length, 2)
+  assert.match(calls[1].prompt, /Stopped/)
+})
+
+test('native and Storybench questions suspend quiet detection until the user responds', async (t) => {
+  const { calls, until, call, read, turn } = await notificationFixture(
+    t,
+    async (x, dispatch) => {
+      await x.ask({ prompt: 'Choose a font?' })
+      await dispatch('ask_creator', { prompt: 'Is this readable?' })
+      x.onText('Decisions received')
+    },
+    async (x) => x.onText('Waiting for answers.'),
+    50
+  )
+  for (const expected of ['Choose a font?', 'Is this readable?']) {
+    const state = await until((s) => s.live?.question?.prompt === expected)
+    await delay(105)
+    assert.equal((await read()).turns[0].workers[0].quiet, undefined)
+    assert.equal(calls.length, 1)
+    await call({ action: 'answer', turn, request: state.live.question.id, answers: ['Yes'] })
+  }
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(calls.length, 2)
+  assert.match(calls[1].prompt, /Decisions received/)
+})
+
+test('a report collected after a tool pause does not trigger a redundant continuation', async (t) => {
+  const finish = Promise.withResolvers()
+  const { calls, until } = await notificationFixture(
+    t,
+    async (x) => {
+      await finish.promise
+      x.onText('Reviewed')
+    },
+    async (x, dispatch, { workerId }) => {
+      const pause = await dispatch('wait_for_workers', {}, 1)
+      assert.equal(pause.paused, true)
+      finish.resolve()
+      const done = await dispatch('agent_status', { workerId, waitSeconds: 2 })
+      assert.equal(done.report, 'Reviewed')
+      x.onText('Already collected.')
+    }
+  )
+  const state = await until((s) => !s.live)
+  assert.equal(state.turns[0].error, null)
+  assert.equal(calls.length, 1)
 })

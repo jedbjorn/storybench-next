@@ -32,7 +32,7 @@ A fully specified move such as “Move the fourth shot to the front, keep every 
 
 The [delegation settings](agents.md) control which available models run each role. A workflow checks every required route before starting. If an assigned worker stops, fails, reports a blocker or omits required evidence, downstream stages stop. A fresh request can recover a saved brief or timeline. Failed jobs do not trigger automatic substitutions or retries. Use ordinary delegation for one-off model overrides or a custom production pipeline.
 
-The in-app lead starts the sequence with `delegate_iteration` and calls `wait_for_workers` without IDs. The stages run in order, within the same sidebar turn. The lead can collect a full report with `agent_status`. The stage-specific Storybench tool lists keep the full transcript tool out of design and review. This narrows the ordinary handoff. A provider's own file tools, plugins and permissions still apply. The selected providers may receive production data, including actual review frames.
+The in-app lead starts the sequence with `delegate_iteration` and calls `wait_for_workers` without IDs. The stages run in order, within the same sidebar turn. Storybench [delivers results and flags quiet workers](agents.md#what-happens-while-a-worker-runs) so the lead can yield between requests. The lead can collect a full report with `agent_status`. The stage-specific Storybench tool lists keep the full transcript tool out of design and review. This narrows the ordinary handoff. A provider's own file tools, plugins and permissions still apply. The selected providers may receive production data, including actual review frames.
 
 ## Edit and review tools
 
