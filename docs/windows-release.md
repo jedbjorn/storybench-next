@@ -1,6 +1,6 @@
 # Windows release checks
 
-The x64 build uses Windows PowerShell 5.1, the .NET Framework 4 compiler, Windows tar, Inno Setup 6.4.3, Node 24.24.0 and the dependency lockfile. Allow 4 GB of free disk space and network access to GitHub, nodejs.org and npm. The Windows pipeline sources come from [ai-plugins at the tested commit](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows). The build checks the SHA-256 of each download. The user can opt out of the separate FFmpeg and Poppler downloads during setup.
+The x64 build uses Windows PowerShell 5.1, the .NET Framework 4 compiler, Windows tar, Inno Setup 6.4.3, Node 24.24.0 and the dependency lockfile. Allow 4 GB of free disk space and network access to GitHub, nodejs.org and npm. The build stages both native plugins, including their licenses, from the same commit as the app. The build checks the SHA-256 of each download. The user can opt out of the separate FFmpeg and Poppler downloads during setup.
 
 ## Unsigned build
 

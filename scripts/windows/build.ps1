@@ -20,7 +20,6 @@ if ($Matches[2]) {
 }
 $numeric = "$($Matches[1]).$revision"
 $node = 'node-v24.24.0-win-x64'
-$plugins = '0ca6dd6a9638a651dd613057dc8dea4a265e60bb'
 
 function Fetch($name, $url, $digest) {
     $file = Join-Path $Cache $name
@@ -41,7 +40,6 @@ if ($Phase -ne 'Pack') {
     New-Item -ItemType Directory "$stage\app\scripts\windows","$stage\runtime","$work\parts" | Out-Null
     $inno = Fetch 'innosetup-6.4.3.exe' 'https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe' 'f3c42116542c4cc57263c5ba6c4feabfc49fe771f2f98a79d2f7628b8762723b'
     $runtime = Fetch "$node.zip" "https://nodejs.org/dist/v24.24.0/$node.zip" '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
-    $tools = Fetch "plugins-$plugins.zip" "https://codeload.github.com/jedbjorn/ai-plugins/zip/$plugins" '8e31b2098bd45f2f773110e3706f2240351f0e506b3b7c9af3b013135862506c'
     if ((Get-AuthenticodeSignature $inno).Status -ne 'Valid') { throw 'Inno signature invalid' }
     if ($Compiler) {
         Copy-Item $Compiler "$work\inno" -Recurse
@@ -52,9 +50,6 @@ if ($Phase -ne 'Pack') {
     tar.exe -xf $runtime -C $work
     if ($LASTEXITCODE) { throw 'Node extraction failed' }
     Copy-Item "$work\$node\node.exe","$work\$node\LICENSE" "$stage\runtime"
-    tar.exe -xf $tools -C $work "ai-plugins-$plugins/plugins/windows"
-    if ($LASTEXITCODE) { throw 'Pipeline extraction failed' }
-    Move-Item "$work\ai-plugins-$plugins" "$stage\ai-plugins"
     foreach ($item in 'package.json','package-lock.json','bin','lib','plugins','web','examples') {
         Copy-Item "$root\$item" "$stage\app" -Recurse
     }

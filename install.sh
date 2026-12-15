@@ -5,7 +5,7 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 usage='Usage: ./install.sh [--deps] [--plugins] [--no-open] | --verify | --uninstall
   Default: install the app and open your library.
   --deps     Install dependencies with Homebrew or Arch pacman.
-  --plugins  Prepare both pipelines and local Whisper (about 1.6 GB for the model).
+  --plugins  Check the bundled plugins and local Whisper (about 1.6 GB for the model).
   --no-open  Install without launching the desktop app.'
 cd "$(dirname "$0")"
 deps=no
@@ -35,7 +35,7 @@ case "$(uname -s)" in
   Linux)
     installer=./scripts/install-arch.sh
     packages=(nodejs npm ffmpeg poppler xdg-utils python-gobject libnotify chromium)
-    if [[ $plugins == yes ]]; then packages+=(git python-pillow librsvg imagemagick fontconfig tesseract tesseract-data-eng uv ttf-dejavu); fi
+    if [[ $plugins == yes ]]; then packages+=(python-pillow librsvg imagemagick fontconfig tesseract tesseract-data-eng uv ttf-dejavu); fi
     ;;
   *) die 'Supported systems are macOS and Arch Linux.' ;;
 esac
@@ -52,21 +52,7 @@ if [[ $deps == yes ]]; then
   fi
 fi
 if [[ $plugins == yes ]]; then
-  checkout="$HOME/Repos/ai-plugins"
-  if [[ ! -e "$checkout" && ! -L "$checkout" ]]; then
-    mkdir -p "$HOME/Repos"
-    git clone --no-checkout https://github.com/jedbjorn/ai-plugins.git "$checkout"
-    git -C "$checkout" checkout --detach 6231acae566ab782a92ac4f11677bcece53772ca
-  fi
-  tools="$checkout/plugins/arch-linux"
-  for tool in video-pipeline/tools/channel.py presentation-pipeline/tools/deck.py; do
-    [[ -f "$tools/$tool" ]] || die "Expected trusted ai-plugins checkout at $checkout"
-  done
-  if [[ $installer == *macos* ]]; then
-    node scripts/prepare-macos-plugins.js "$checkout"
-    tools="$HOME/.local/share/storybench-next/ai-plugins/plugins/macos"
-  fi
-  node lib/production-tools.js "$tools"
+  node lib/production-tools.js
 fi
 if [[ $launch == yes ]]; then exec /bin/bash "$installer" --open; fi
 exec /bin/bash "$installer"

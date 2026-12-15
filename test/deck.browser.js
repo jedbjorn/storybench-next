@@ -10,14 +10,12 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
-import { pluginCheckout, pluginDirectory, pluginName } from '../lib/agents.js'
+import { nativePlugin } from '../lib/agents.js'
 import { python } from './test-platform.js'
 
-const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(pluginDirectory(checkout), pluginName('presentation-pipeline'))
-if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
-  console.log('SKIP live deck browser test. Set STORYBENCH_TEST_PLUGINS to an ai-plugins checkout.')
-  process.exit(0)
+const plugin = nativePlugin('storybench-slides')
+if (!existsSync(join(plugin, 'tools/build.py'))) {
+  throw Error('Missing bundled deck builder.')
 }
 
 const exec = promisify(execFile)

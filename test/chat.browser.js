@@ -122,10 +122,11 @@ try {
   try {
     await client.connect(new StdioClientTransport(t.mcp))
     const listed = JSON.parse(
-      (await client.callTool({ name: 'workspace_overview', arguments: {} })).content[0].text
+      (await client.callTool({ name: 'project_context', arguments: { projectId: sample.id } }))
+        .content[0].text
     )
-    assert.equal(listed.total, 1)
-    assert.equal(listed.items[0].id, sample.id)
+    assert.equal(listed.id, sample.id)
+    assert.ok(!(await client.listTools()).tools.some((tool) => tool.name === 'workspace_overview'))
     const otherAccess = await client.callTool({
       name: 'project_context',
       arguments: { projectId: other.id }

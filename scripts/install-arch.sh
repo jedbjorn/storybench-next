@@ -95,7 +95,7 @@ trap 'rm -rf -- "$release"' EXIT
   cp -R bin lib web plugins examples package.json package-lock.json "$release/"
   mkdir "$release/scripts" "$release/docs"
   cp -R scripts/install-arch.sh scripts/linux "$release/scripts/"
-  cp docs/agents.md docs/desktop.md "$release/docs/"
+  cp docs/*.md "$release/docs/"
   cd "$release"
   npm ci --prefer-offline --omit=dev --ignore-scripts --no-audit --no-fund
   chmod +x bin/storybench.js scripts/install-arch.sh

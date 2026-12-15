@@ -1,0 +1,8 @@
+Storybench Video
+Adapted from jedbjorn/ai-plugins video-pipeline, Apache License 2.0
+https://github.com/jedbjorn/ai-plugins
+
+Tools, templates and engine based on 0ca6dd6a9638a651dd613057dc8dea4a265e60bb
+Step references and additional tools based on 6231acae566ab782a92ac4f11677bcece53772ca
+Storybench maintains this cross-platform edition, its native step guides,
+browser discovery, setup, artifact handling, and delegation.

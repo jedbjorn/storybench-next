@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Storybench • Compare the arcs</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 1220px;
+      padding: 3rem 4%;
+      background: #f6f5f0;
+      color: #1c302c;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #bec7c0;
+      padding-bottom: 1rem;
+    }
+    header strong,
+    small {
+      font:
+        600 0.75rem/1.4 ui-monospace,
+        monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+    }
+    h1 {
+      font:
+        500 clamp(2.4rem, 5vw, 4rem)/1.08 Georgia,
+        serif;
+      letter-spacing: -0.04em;
+      margin: 1.75rem 0 1rem;
+    }
+    p {
+      max-width: 70ch;
+      margin: 0.7rem 0;
+    }
+    nav,
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+    nav {
+      margin: 2rem 0 1.3rem;
+    }
+    button {
+      color: inherit;
+      background: transparent;
+      border: 1px solid #bac5c1;
+      border-radius: 20px;
+      cursor: pointer;
+      padding: 0.55rem 0.95rem;
+      font:
+        600 0.9rem system-ui,
+        sans-serif;
+    }
+    button:hover {
+      border-color: #136556;
+      background: #e6eeea;
+    }
+    button[aria-pressed='true'],
+    #reveal {
+      color: white;
+      background: #154c40;
+      border-color: #154c40;
+    }
+    .row {
+      margin: 1.25rem 0;
+      justify-content: space-between;
+    }
+    #goal {
+      font:
+        1.28rem/1.45 Georgia,
+        serif;
+      max-width: 65ch;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(295px, 100%), 1fr));
+      align-items: start;
+      gap: 1rem;
+    }
+    article {
+      border: 1px solid #d5dad4;
+      border-radius: 12px;
+      padding: 1.2rem;
+      background: white;
+    }
+    article.chosen {
+      box-shadow: 0 0 0 2px #136556;
+      background: #f4fffa;
+    }
+    article .row {
+      margin: 0 0 0.4rem;
+    }
+    ol {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 0.8rem;
+      border-top: 1px solid #e6e9e5;
+      padding: 0.88rem 0;
+    }
+    time {
+      font:
+        0.78rem ui-monospace,
+        monospace;
+      color: #55756b;
+    }
+    aside {
+      border-top: 2px solid #b2c4bc;
+      padding: 0.8rem 0 0;
+      margin-top: 0.5rem;
+      font-size: 0.94rem;
+    }
+    aside strong {
+      display: block;
+      color: #12654e;
+    }
+    footer {
+      color: #51665e;
+      border-top: 1px solid #bec7c0;
+      padding-top: 1rem;
+      margin-top: 1.75rem;
+      font-size: 0.87rem;
+    }
+    #status {
+      margin-top: 1rem;
+      color: #12654e;
+      font-weight: 600;
+    }
+    @media (max-width: 600px) {
+      body {
+        padding: 1.3rem 5%;
+      }
+      header {
+        gap: 1rem;
+      }
+      button {
+        padding: 0.5rem 0.75rem;
+      }
+    }
+  </style>
+  <header><strong>Storybench / Editing study</strong><small>3 stories · 36 pitches</small></header>
+  <h1>Which cut would you make?</h1>
+  <p>
+    Read each 20-second sequence. Pick a favorite, then reveal the models and their reasons. Identical
+    cuts share a card.
+  </p>
+  <nav aria-label="Story"></nav>
+  <p id="goal"></p>
+  <div class="row">
+    <label><input id="all" type="checkbox" /> Include alternate pitches</label
+    ><button id="reveal">Reveal models</button>
+  </div>
+  <p role="status" id="status"></p>
+  <main></main>
+  <footer>
+    These are assembled transcript lines from synthetic stories. The time labels show the planned edit.
+    The model comments are unedited and can contain errors. Choices stay in memory until you close or
+    reload this page.
+  </footer>
+  <script type="application/json" id="data">
+    [
+      {
+        "title": "The workshop",
+        "goal": "Make a mini documentary about this workshop. Find a reason for someone who has never built anything to care. Keep the financial uncertainty. Avoid promotion.",
+        "lines": [
+          "The first thing I made here was a stool with three legs.",
+          "Thursday night used to be the quietest night on this street.",
+          "We opened the workshop because nobody has room for a workbench anymore.",
+          "Our membership doubled this winter. Wait, check the spreadsheet.",
+          "A neighbour brought in a chair with a missing rung.",
+          "She came back a week later to teach us how to weave the seat.",
+          "My home address is private, cut this whole line.",
+          "We charge for materials, but the borrowing is free.",
+          "We are still two months behind on rent.",
+          "Correction. Membership rose by a third this winter.",
+          "Last Thursday I counted six languages around one table.",
+          "I thought I was lending out tools. Mostly I introduce people.",
+          "Sign up now to get your first month free.",
+          "When the lights go out you can still hear people talking outside.",
+          "I have a better take of this somewhere."
+        ],
+        "options": [
+          {
+            "order": [2, 0, 7, 9, 8],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 3,
+                "title": "Still Behind",
+                "why": "A humble beginning and growing membership meet unpaid rent. It ends unresolved, asking what a useful place costs to keep.",
+                "tradeoff": "Least warm; loses the neighbours. 'Correction' sounds abrupt without the earlier mistake, and the order may imply free borrowing caused the debt.",
+                "visual": ""
+              },
+              {
+                "model": "Sonnet",
+                "rank": 3,
+                "title": "Room to Begin",
+                "why": "Shared space matters even to beginners; membership growth hasn't cleared the rent arrears.",
+                "tradeoff": "Most explanatory, least intimate. “Correction” sounds abrupt; trim that word if possible. Confirm speakers so “we” and “I” aren't confused.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [0, 2, 7, 9, 8],
+            "votes": [
+              {
+                "model": "Sol",
+                "rank": 2,
+                "title": "Borrowing Is Free",
+                "why": "A first stool makes the workshop tangible. Free borrowing explains how people get started, and rising membership sits alongside overdue rent.",
+                "tradeoff": "The word “Correction” may sound abrupt without the preceding take.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [4, 5, 2, 8, 11],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 1,
+                "title": "The Chair That Came Back",
+                "why": "Non-builders can enter through a broken chair. The person needing help becomes the teacher, rent raises the stakes, and the last line reveals the real subject: people.",
+                "tradeoff": "Take 2 interrupts the chair story to explain the workshop. Loses Thursday's atmosphere. 'She' only makes sense directly after take 4.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [2, 4, 5, 11, 8],
+            "votes": [
+              {
+                "model": "Sol",
+                "rank": 1,
+                "title": "The Neighbour Who Came Back",
+                "why": "A broken chair brings a neighbour in. She comes back as the teacher. You can see what people stand to lose when the rent comes due.",
+                "tradeoff": "The cut gives no sense of how often this happens.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [0, 2, 11, 7, 8],
+            "votes": [
+              {
+                "model": "Astra",
+                "rank": 3,
+                "title": "What Does Free Cost?",
+                "why": "A three-legged stool leads to an unexpected job introducing strangers. Ending on rent asks who can afford to keep borrowing free.",
+                "tradeoff": "Putting borrowing beside rent risks implying a cause the speaker never establishes.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [4, 5, 11, 8, 13],
+            "votes": [
+              {
+                "model": "Astra",
+                "rank": 1,
+                "title": "The Chair She Brought Back",
+                "why": "A neighbour arrives needing help and returns as a teacher. The voices outside let us hear what unpaid rent puts at risk.",
+                "tradeoff": "We never learn how the workshop pays its bills.",
+                "visual": ""
+              },
+              {
+                "model": "Sonnet",
+                "rank": 1,
+                "title": "The Chair Comes Back",
+                "why": "Non-builders can care: a repair visit becomes an exchange of skills and company.",
+                "tradeoff": "Loses the origin story. The dark ending could suggest closure; don't frame it that way.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [1, 10, 11, 7, 8],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 2,
+                "title": "Thursday, Around One Table",
+                "why": "A quiet street opens into a story about meeting people, with money unresolved.",
+                "tradeoff": "Loses the chair exchange. One evening doesn't prove neighbourhood change; pricing may sound promotional.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [1, 2, 10, 8, 13],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 2,
+                "title": "The Quietest Night",
+                "why": "A street changes from silence to lingering voices. Anyone who has wanted somewhere to go can care, without caring about tools.",
+                "tradeoff": "No individual to follow. After the rent line, 'lights go out' could wrongly suggest closure or a power cut.",
+                "visual": ""
+              },
+              {
+                "model": "Sol",
+                "rank": 3,
+                "title": "Thursday After Dark",
+                "why": "A quiet street becomes a place where six languages meet at one table and people keep talking after closing.",
+                "tradeoff": "With rent already overdue, the lights going out could suggest permanent closure.",
+                "visual": ""
+              },
+              {
+                "model": "Astra",
+                "rank": 2,
+                "title": "Thursday Night",
+                "why": "A once-quiet street now has six languages around one table. The rent threatens a change the whole neighbourhood can hear.",
+                "tradeoff": "The street comes alive, but no individual gets a story.",
+                "visual": ""
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "The dashboard",
+        "goal": "Tell an honest story for other product teams about the change in this app. Keep the pilot limitation. Do not claim causation.",
+        "lines": [
+          "We spent six weeks making the dashboard load faster.",
+          "The first customer closed it before the chart even appeared.",
+          "She asked me one question. Which orders do I pack first?",
+          "We cut load time from eight seconds to two.",
+          "Sales doubled after the launch. Sorry, that is the wrong chart.",
+          "I printed yesterday’s orders and handed her a pencil.",
+          "She drew a circle around three late deliveries.",
+          "Now the app opens on the orders due today.",
+          "This customer name is confidential. Cut the whole line.",
+          "In the pilot, more orders went out on time.",
+          "We also added a second shift that week.",
+          "We only tried this in one warehouse for five days.",
+          "I still keep that piece of paper taped to my monitor.",
+          "The dashboard is still there, two clicks away.",
+          "The new screen is the reason we beat the target. Scratch that.",
+          "The hardest part was deleting the chart I had designed."
+        ],
+        "options": [
+          {
+            "order": [15, 7, 9, 10, 11],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 3,
+                "title": "What we can't claim",
+                "why": "Starts with the designer's sacrifice, then reports the result with both caveats: the added shift and the tiny pilot.",
+                "tradeoff": "Loses the customer's voice. Viewers may still infer causation, so keep 9, 10 and 11 together. Omits that the dashboard remains two clicks away.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [0, 7, 9, 10, 11],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 3,
+                "title": "Beyond faster loading",
+                "why": "Moves from speed work to the new screen, then reports the pilot outcome with its second-shift confounder and small scope.",
+                "tradeoff": "Loses the user discovery. Viewers may still infer the screen improved delivery, despite the added shift; never cut takes 10 or 11.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [7, 13, 9, 10, 11],
+            "votes": [
+              {
+                "model": "Sol",
+                "rank": 3,
+                "title": "What the pilot showed",
+                "why": "Shows the new default, where the dashboard went, and the on-time result alongside the added shift and five-day, single-warehouse limit.",
+                "tradeoff": "The sequence may still invite viewers to credit the redesign for the improvement.",
+                "visual": ""
+              },
+              {
+                "model": "Astra",
+                "rank": 2,
+                "title": "What the pilot can tell us",
+                "why": "Shows what changed, what stayed, and why the encouraging result deserves caution. The second shift offers another possible explanation.",
+                "tradeoff": "Loses the customer encounter that motivated the redesign.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [15, 2, 7, 13, 11],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 2,
+                "title": "Letting go of my chart",
+                "why": "A maker's story: giving up personal work to put the user's question first, while keeping the dashboard available.",
+                "tradeoff": "Loses the paper test. \"Deleting the chart\" and \"dashboard is still there\" could sound contradictory.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [2, 5, 6, 7, 11],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 2,
+                "title": "Hand her a pencil",
+                "why": "A research story told through one physical action: question, paper, circle, new opening screen, honest scope.",
+                "tradeoff": "'She' is never introduced as a customer, and the failed speed work is gone. The circle may seem to have dictated the design by itself.",
+                "visual": ""
+              },
+              {
+                "model": "Sol",
+                "rank": 2,
+                "title": "Three circles on paper",
+                "why": "The packing question leads to a hands-on exercise that shows what the customer singled out.",
+                "tradeoff": "Opens on an unnamed customer and skips why the dashboard fell short.",
+                "visual": ""
+              },
+              {
+                "model": "Astra",
+                "rank": 3,
+                "title": "The pencil prototype",
+                "why": "Gives product teams a concrete discovery technique. Three circled deliveries lead into a new opening screen.",
+                "tradeoff": "The customer enters unnamed. Late deliveries and orders due today are different priorities, and the transition leaves that distinction unexplained.",
+                "visual": ""
+              },
+              {
+                "model": "Sonnet",
+                "rank": 1,
+                "title": "The question on paper",
+                "why": "Follows one question through a paper test to the new opening screen, with the pilot's limits last.",
+                "tradeoff": "Drops speed work and results. The jump from circled late deliveries to today's orders may feel loose.",
+                "visual": ""
+              }
+            ]
+          },
+          {
+            "order": [0, 1, 2, 7, 11],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 1,
+                "title": "Fast, but the wrong answer",
+                "why": "Best for product teams: effort, rejection, the real question, the change, then its limits. 'She' is clearly the first customer.",
+                "tradeoff": "Loses the pencil scene and the pilot result. Ends on a caveat, so it may feel unresolved.",
+                "visual": ""
+              },
+              {
+                "model": "Sol",
+                "rank": 1,
+                "title": "The question the dashboard missed",
+                "why": "Six weeks of speed work set up the customer’s packing question and the decision to open on orders due today.",
+                "tradeoff": "Leaves out the paper exercise that informed the change.",
+                "visual": ""
+              },
+              {
+                "model": "Astra",
+                "rank": 1,
+                "title": "The wrong problem",
+                "why": "Six weeks of optimization meet a customer who needs a packing priority. Her question makes the redesign immediately understandable.",
+                "tradeoff": "Loses the measured speed improvement and pilot results.",
+                "visual": ""
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "The berry test",
+        "goal": "Tell a general audience about the experiment. Keep both day-seven results, the final correction and the limitation.",
+        "lines": [
+          "Checking levels and moving the camera. We can start over.",
+          "Can a different basket keep berries fresh for a week?",
+          "I weighed each batch and split the fruit between two baskets.",
+          "Wait, I forgot to say that I washed the berries.",
+          "I compared an open tray with a sealed box in the same fridge.",
+          "We lost half of both batches. Wait, that is the wrong chart.",
+          "The doorbell is ringing. I will pick up from here.",
+          "My private delivery code is seven two nine. Cut this.",
+          "After seven days the tray had three spoiled berries out of thirty.",
+          "The sealed box had nine spoiled berries out of thirty.",
+          "So obviously trays always work for absolutely everyone.",
+          "This is one fridge and one batch, so try it for yourself.",
+          "Like and subscribe and come back tomorrow for our giveaway.",
+          "Next time I will test whether a paper towel helps.",
+          "We have finished recording now. Check the focus.",
+          "Correction. On the tray it was four out of thirty, not three.",
+          "Use the clean take that follows instead of that correction.",
+          "On day seven the tray had four spoiled berries out of thirty."
+        ],
+        "options": [
+          {
+            "order": [4, 3, 17, 9, 11],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 3,
+                "title": "How It Was Tested",
+                "why": "Leads with method, including washing, before reporting outcomes.",
+                "tradeoff": "No question hook. “Wait, I forgot” sounds unpolished, and washing details are unspecified.",
+                "visual": "A large gray square dominates the lower left of every sample."
+              }
+            ]
+          },
+          {
+            "order": [4, 17, 9, 11, 13],
+            "votes": [
+              {
+                "model": "Sol",
+                "rank": 3,
+                "title": "From one test to the next",
+                "why": "Start with the fridge setup and turn the limited result into a follow-up about paper towels.",
+                "tradeoff": "The teaser can pull attention away from the limitation.",
+                "visual": "A multicolored band peaks near the top center."
+              },
+              {
+                "model": "Astra",
+                "rank": 3,
+                "title": "What should we test next?",
+                "why": "The comparison and its limits lead naturally into a follow-up experiment.",
+                "tradeoff": "The paper towel question gets the last word, weakening the caution.",
+                "visual": "A gray rectangle occupies the lower left in every sample."
+              }
+            ]
+          },
+          {
+            "order": [4, 2, 9, 17, 11],
+            "votes": [
+              {
+                "model": "Fable",
+                "rank": 3,
+                "title": "How I tested it",
+                "why": "Method first builds trust, then the weaker box result sets up the tray's lower count.",
+                "tradeoff": "Slowest hook. Take 2's \"two baskets\" may confuse after tray and box, and no weights are reported.",
+                "visual": "The rainbow band changes colour between samples while the background bars stay fixed; no test setup is visible."
+              }
+            ]
+          },
+          {
+            "order": [17, 2, 4, 9, 11],
+            "votes": [
+              {
+                "model": "Sol",
+                "rank": 2,
+                "title": "Lead with the corrected count",
+                "why": "Open with the tray result, then show how the fruit was divided before revealing the sealed-box count.",
+                "tradeoff": "The first number arrives before viewers know what the tray was compared with.",
+                "visual": "A gray rectangle sits in the lower left of each sample."
+              }
+            ]
+          },
+          {
+            "order": [17, 9, 2, 4, 11],
+            "votes": [
+              {
+                "model": "Astra",
+                "rank": 2,
+                "title": "Four spoiled versus nine",
+                "why": "The surprising difference comes first, followed by how the experiment worked and its limits.",
+                "tradeoff": "Viewers hear the numbers before learning both containers shared a fridge.",
+                "visual": "The colored arc changes hue across the samples."
+              }
+            ]
+          },
+          {
+            "order": [17, 9, 4, 11, 13],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 2,
+                "title": "Results First, Then Next Test",
+                "why": "Opens on the numbers, explains the comparison, then looks ahead to paper towels.",
+                "tradeoff": "The opening lacks setup, and ending on a future test may dilute the caution.",
+                "visual": "The 87.4-second sample exceeds the 72 seconds implied by 18 takes; verify the source."
+              },
+              {
+                "model": "Fable",
+                "rank": 2,
+                "title": "Four versus nine",
+                "why": "Opens on the numbers, explains the setup, then ends on the limitation and a paper-towel follow-up.",
+                "tradeoff": "No opening question or suspense; the tray and box go unexplained for eight seconds.",
+                "visual": "The grey square holds a small purple block at 7.4 seconds only; nothing illustrates the results."
+              }
+            ]
+          },
+          {
+            "order": [1, 4, 17, 9, 11],
+            "votes": [
+              {
+                "model": "Sonnet",
+                "rank": 1,
+                "title": "Question to Answer",
+                "why": "Clearest for newcomers: question, setup, both day-seven counts (tray corrected), limitation.",
+                "tradeoff": "Omits weighing and washing. “Basket” in the hook may confuse beside “tray” and “box.”",
+                "visual": "Samples show color bars and timecodes, with no berries or fridge visible."
+              },
+              {
+                "model": "Sol",
+                "rank": 1,
+                "title": "Can the container keep berries fresh?",
+                "why": "The question sets up a clear day-seven comparison: four spoiled berries out of thirty in the tray, nine out of thirty in the sealed box. The ending gives the one-fridge, one-batch limit.",
+                "tradeoff": "Viewers miss how the fruit was weighed and divided.",
+                "visual": "All three samples show bright vertical color bars."
+              },
+              {
+                "model": "Astra",
+                "rank": 1,
+                "title": "Can a basket save your berries?",
+                "why": "A familiar question leads to the comparison, both corrected results and a caution about generalizing.",
+                "tradeoff": "Leaves out how the fruit was divided.",
+                "visual": "All three samples show vertical color bars rather than berries."
+              },
+              {
+                "model": "Fable",
+                "rank": 1,
+                "title": "Can berries last a week?",
+                "why": "Question, setup, corrected tray result, box result, caveat: the clearest path for newcomers.",
+                "tradeoff": "Loses weighing and the next test. Take 1 says \"basket\" while take 4 says tray and box, a slight mismatch.",
+                "visual": "All three samples show colour bars with a timecode, not berries, so the pictures can't carry the story."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  </script>
+  <script>
+    const data = JSON.parse(document.querySelector('#data').textContent)
+    const picks = [],
+      revealed = [],
+      all = []
+    let current = 0
+    const $ = (q) => document.querySelector(q)
+    function add(parent, tag, text) {
+      const el = document.createElement(tag)
+      el.textContent = text
+      parent.append(el)
+      return el
+    }
+    const label = (i) => String.fromCharCode(65 + i)
+    function draw() {
+      const { options, goal } = data[current]
+      const show = revealed[current]
+      $('nav').replaceChildren()
+      data.forEach(({ title }, i) => {
+        const tab = add($('nav'), 'button', title)
+        tab.setAttribute('aria-pressed', String(i === current))
+        tab.onclick = () => {
+          current = i
+          draw()
+          $('nav').children[i].focus()
+        }
+      })
+      $('#goal').textContent = goal
+      $('#all').checked = !!all[current]
+      $('#reveal').textContent = show ? 'Hide models' : 'Reveal models'
+      const main = $('main')
+      main.replaceChildren()
+      const ranked = options.filter((o) => o.votes.some((v) => v.rank === 1))
+      const list = all[current] ? ranked.concat(options.filter((o) => !ranked.includes(o))) : ranked
+      const fav = picks[current]
+      $('#status').textContent =
+        (list.length === 1
+          ? 'All four first choices matched. Try the alternates.'
+          : list.length + ' distinct cuts') +
+        (fav !== undefined
+          ? ' · Your pick is ' + label(fav) + (fav >= list.length ? ' (in alternates)' : '')
+          : '')
+      list.forEach(({ order, votes }, i) => {
+        const card = add(main, 'article', '')
+        card.classList.toggle('chosen', i === fav)
+        const head = add(card, 'div', '')
+        head.className = 'row'
+        add(head, 'small', 'Cut ' + label(i))
+        const button = add(head, 'button', i === fav ? 'Your pick' : 'Pick ' + label(i))
+        button.setAttribute('aria-pressed', String(i === fav))
+        button.onclick = () => {
+          picks[current] = i === fav ? undefined : i
+          draw()
+          main.children[i].querySelector('button').focus({ preventScroll: true })
+        }
+        const lines = add(card, 'ol', '')
+        order.forEach((take, n) => {
+          const line = add(lines, 'li', '')
+          add(line, 'time', '0:' + String(n * 4).padStart(2, '0'))
+          add(line, 'span', data[current].lines[take])
+        })
+        if (show)
+          for (const v of votes.slice().sort((a, b) => a.rank - b.rank)) {
+            const note = add(card, 'aside', '')
+            add(note, 'strong', v.model + ' · #' + v.rank + ' · ' + v.title)
+            add(note, 'p', v.why)
+            add(note, 'p', v.tradeoff)
+            if (v.visual) add(note, 'p', v.visual)
+          }
+      })
+    }
+    $('#all').onchange = (e) => {
+      all[current] = e.target.checked
+      draw()
+    }
+    $('#reveal').onclick = () => {
+      revealed[current] = !revealed[current]
+      draw()
+    }
+    draw()
+  </script>
+</html>

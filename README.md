@@ -1,13 +1,13 @@
-# Storybench 2.3
+# Storybench 2.4
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
 
 Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/tag/v2.3.0)
+**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/latest)
 
-**Updating from 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
+**Updating from 2.3.0, 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
 
 ## First five minutes
 
@@ -24,7 +24,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the release archive](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-source.tar.gz), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+Use a regular desktop account. With Git installed, run the commands below. You can also [download the release archive](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-source.tar.gz), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -32,9 +32,9 @@ cd storybench-next
 ./install.sh --deps --plugins
 ```
 
-This installs dependencies with Homebrew or pacman, checks the video and slide tools, prepares [local Whisper](docs/agents.md#local-transcription) with a 1.6 GB model download and opens Storybench. It uses a trusted existing `~/Repos/ai-plugins` checkout or clones the tested version. Omit `--plugins` to skip plugin setup. Omit `--deps` if you already have the tools.
+This installs dependencies with Homebrew or pacman, checks the video and slide tools, prepares [local Whisper](docs/agents.md#local-transcription) with a 1.6 GB model download and opens Storybench. The video and slide plugins ship with the app. Omit `--plugins` to skip production checks and the model download. Omit `--deps` if you already have the tools.
 
-Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac app is built and signed locally. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 2 replaces the retired original app and uses a separate library.
+Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac installer places a real app in `/Applications` when writable or in `~/Applications`. It uses a local ad hoc signature and has no Apple notarization. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 2 replaces the retired original app and uses a separate library.
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
@@ -42,9 +42,17 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Report a bug or suggest an improvement](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md). A short description of what you tried and what got in the way is enough. Issues are public. Use the sample production to reproduce a problem if your own project contains confidential material.
 
+## Choose the story before making a cut
+
+Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” Open **Arcs** to compare the summary, opening, beats, close and rationale. Ask the coordinator to combine ideas or try another hook. Choose one in the app, then ask for a cut. [Try the full workflow](docs/arc-proposals.md).
+
+![Three story proposals made from one synthetic recording](docs/story-arcs.png)
+
+Sonnet or Sol proposes options by default. After your decision, a designer plans the cut, an assembly worker builds it and a reviewer checks the actual output. Precise fixes reuse the timeline and unchanged shots. For [silent footage](docs/video-scout.md), Storybench can sample scenes or make numbered grids locally and ask before sharing frames for proposals.
+
 ## Talk to your agent beside the draft
 
-Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. Use **Connect agents → Plugins** to install both production pipelines for selected clients. Delegation starts automatically with **Balanced**. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
+Open **Agent** in a production and choose an installed Codex, Claude Code or OpenCode CLI. Storybench starts it in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. New profiles start on **Iteration**. Existing preset choices are preserved. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
 
 Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 
@@ -67,13 +75,13 @@ Select **New production → Try sample deck → Create sample**. The Tideglass L
 * **Rehearse** opens the plugin’s [audience view](docs/sample-present.png). Press **N** in that window to open the synchronized [presenter view](docs/sample-notes.png) with notes, timer and controls. Share only the audience window. Use Up and Down for slides and Left and Right for reveals in the sample.
 * **ZIP** includes all visible files in the draft folder, including speaker notes. For an audience copy, ask your agent to run the plugin's `package --without-notes` export and verify it before sharing.
 
-The live player accepts decks from the [supported presentation engine](https://github.com/jedbjorn/ai-plugins/tree/6231acae566ab782a92ac4f11677bcece53772ca/plugins/arch-linux/presentation-pipeline), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
+The live player accepts decks from the [bundled presentation engine](plugins/storybench-slides/engine), with its two runtime scripts unmodified. Keep the whole built folder together at `Drafts/Slides/<version>/index.html`. Review other formats as PDFs or slide images. Editing the story changes the brief for the next build. It leaves reviewed drafts intact.
 
 ## Try a walkthrough
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
 2. Set **Global style** for the library and override individual fields in **Style**. The project wins over library defaults, then the template fills any gaps. Privacy instructions accumulate. Clear an override to inherit again.
-3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for installing the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout, pipeline dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
+3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
 6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
@@ -84,7 +92,7 @@ The live player accepts decks from the [supported presentation engine](https://g
 
 ## Learn a style from references
 
-The [plugins](https://github.com/jedbjorn/ai-plugins) work on their own. Add Storybench when you want a shared library, review tools and reusable direction. Your agent can use its own readers, local plugin tools or other integrations you choose. Storybench needs no provider account.
+Storybench includes its own [video and slide plugins](docs/native-plugins.md). Your agent can use its own readers, local plugin tools or other integrations you choose. Storybench needs no provider account.
 
 1. Open **Global style → References** for your library or **Style → References** within a production. Drop a brand guide, screenshot or video, paste a web address, or select an existing production file with **Use asset**.
 2. Mark each source as **Requirement**, **Example** or **Inspiration**. A useful note for a walkthrough might be “Follow our PDF for colours. Borrow only the pacing of this video. Skip the intro.”
@@ -130,21 +138,24 @@ To uninstall on Windows, quit from the tray and use Windows Settings. On macOS o
 ```sh
 npm ci
 npm start -- --open --root "$HOME/Storybench"
-export STORYBENCH_TEST_SOURCE="$HOME/Repos/ai-plugins"
-export STORYBENCH_TEST_PLUGINS="$STORYBENCH_TEST_SOURCE"
 if [ "$(uname -s)" = Darwin ]; then
-  export STORYBENCH_TEST_PLUGINS="$HOME/.local/share/storybench-next/ai-plugins"
   export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"
 fi
 npm test
 npm run test:browser
 ```
 
-The optional plugin path enables real video, thumbnail and deck builds, plus local PDF, SVG and video reference readers. Without it, the video test uses small fixtures and the real presentation, thumbnail and reference reader tests skip. The browser tests use Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. The sample runs independently. Live build and embedded clip checks also run when a compatible plugin checkout is available. Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+Tests use the bundled plugins, Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. Media and slide checks need the tools described in [desktop setup](docs/desktop.md). Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
 
 For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
 
 The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. See [building and verifying the Windows installer](docs/windows-release.md) and the [in-app updates](docs/desktop.md#in-app-updates).
+
+### Measuring editing and agent usage
+
+The **Iteration** preset supports [video revisions with delegated workers](docs/iteration.md). Explore [story arcs](docs/arc-trials.md) in chat before rendering, reuse the transcript brief and existing cuts, and see [measured worker costs](docs/iteration-trials.md) and [render reuse](docs/revision-benchmark.md).
+
+Storybench includes [local video editing and audio analysis](docs/video-editing.md), [rendering and verification](docs/video-render.md), [per-turn token counts and production exports](docs/usage.md), and [repeatable editing and worker trials](docs/efficiency.md). The live trials use a model subscription and run only when requested explicitly.
 
 ### CLI integration checks
 
@@ -157,6 +168,5 @@ export STORYBENCH_TEST_OPENCODE="$(command -v opencode)"
 node --test test/chat*.test.js
 node test/chat.native.js
 node test/workers.native.js
-# Set STORYBENCH_TEST_PLUGINS to the local checkout (prepared copy on Mac).
 node test/plugins.native.js
 ```

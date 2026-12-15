@@ -1,4 +1,5 @@
 import { questionPanel } from './chat-questions.js'
+import { renderUsage, usageCaption, usageMetrics } from './chat-usage.js'
 import { settingsHTML, clientSettings, toolAccess } from './chat-settings.js'
 import { draftName } from './deck.js'
 import { esc, icon, when } from './ui.js'
@@ -6,8 +7,13 @@ import { esc, icon, when } from './ui.js'
 const button = (id, label, symbol) =>
   `<button class="icon-btn" type="button" data-chat="${id}" title="${label}" aria-label="${label}">${icon(symbol, 17)}</button>`
 const clock = (sec) => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0')
+const arcUrl = (projectId, round) =>
+  /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(round ?? '')
+    ? '#p/' + encodeURIComponent(projectId) + '/arcs/' + round
+    : ''
 const names = {
   story: 'Story',
+  arcs: 'Arcs',
   direction: 'Style',
   options: 'Compare',
   review: 'Review',
@@ -62,6 +68,7 @@ export function createChat({ api, toast, refresh }) {
     <div class="agent-top"><span class="agent-emblem">${icon('messages-square', 17)}</span><strong>Agent</strong>
     ${button('history', 'Chat history', 'history')}${button('new', 'New chat', 'square-pen')}${button('hide', 'Close chat', 'panel-right-close')}</div>
     <div class="agent-history" hidden></div>
+    <details class="agent-usage agent-chat-usage" hidden></details>
     <button class="textlink agent-older" data-chat="older" hidden>Earlier messages</button>
     <div class="agent-feed" tabindex="0" aria-label="Messages"></div>
     <div class="agent-progress" hidden>
@@ -126,7 +133,8 @@ export function createChat({ api, toast, refresh }) {
       page,
       ...(page === 'story' && beat ? { beatId: beat.id } : {}),
       ...(['assets', 'release'].includes(page) && picked.size ? { files: [...picked] } : {}),
-      ...(page === 'review' ? review?.() : {})
+      ...(page === 'review' ? review?.() : {}),
+      ...(page === 'arcs' ? review?.() : {})
     }
   }
   function context() {
@@ -145,6 +153,7 @@ export function createChat({ api, toast, refresh }) {
     const s = snapshot(),
       r = s.review
     const info = [s.mode === 'slides' ? 'Slides' : 'Video', names[page]]
+    if (s.arc) info.push('Arc ' + ['A', 'B', 'C'][s.arc.index])
     if (beat) info.push(beat.title)
     if (s.files) {
       const file =
@@ -290,7 +299,9 @@ export function createChat({ api, toast, refresh }) {
             ? 'Work with these files'
             : page === 'direction'
               ? 'Refine the style'
-              : 'Shape the story'
+              : page === 'arcs'
+                ? 'Explore story arcs'
+                : 'Shape the story'
     return `<div class="agent-intro"><span>${icon('messages-square', 25)}</span>
       <h2>${ready ? esc(prompt) : 'Bring your agent'}</h2>
       <p>${ready ? 'Your message includes the current view of <strong>' + esc(project.name) + '</strong>. The agent can request a marked still when you’re reviewing a draft.' : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
@@ -301,7 +312,8 @@ export function createChat({ api, toast, refresh }) {
   function message(t, agent) {
     const section = document.createElement('section')
     section.dataset.turn = t.id
-    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${esc(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><p></p>`
+    section.dataset.model = t.model || ''
+    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${esc(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><div class="agent-arc-result" hidden></div><p></p><details class="agent-usage"></details>`
 
     reply(section, t)
     return section
@@ -320,18 +332,47 @@ export function createChat({ api, toast, refresh }) {
       card.signature = signature
       card.dataset.status = job.status
       const provider = providers.find((p) => p.id === job.provider)?.name || job.provider
-      const name = [job.model || provider, job.effort].filter(Boolean).join(' · ')
-      card.innerHTML = `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(job.task)}</small></summary><div>
+      const model = job.usage?.models?.join(', ') || job.usage?.model || job.model || provider
+      const stage =
+        job.iterationId &&
+        {
+          research: job.scope === 'arcs' ? 'Story options' : 'Transcript',
+          design: 'Design',
+          bulk: 'Assembly',
+          review: 'Output QA'
+        }[job.role]
+      const name = [stage, model, job.effort].filter(Boolean).join(' · ')
+      const summary = job.iterationId
+        ? [job.render, job.scope, job.briefReused && 'brief reused'].filter(Boolean).join(' · ')
+        : job.task
+      const round = job.arcRound ?? job.info?.arcRound
+      const url = arcUrl(project.id, round)
+      const arcLink = url
+        ? `<a class="agent-worker-arcs" href="${url}">${icon('git-branch', 14)} Open story arcs ${icon('arrow-up-right', 13)}</a>`
+        : ''
+      card.innerHTML = `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(summary)}</small>
+      ${job.usage || job.finished ? `<small class="agent-worker-usage">${usageCaption(job.usage)}</small>` : ''}${arcLink}</summary><div>
       <strong>${esc(provider)} · ${esc(job.role)}</strong>
+      ${job.reuse ? '<small>' + esc(String(job.reuse.reused)) + ' of ' + esc(String(job.reuse.total)) + ' segments reused · ' + esc(String(job.reuse.encoded)) + ' encoded</small>' : ''}
+      ${job.reviewFrames ? '<small>' + job.reviewFrames.length + ' output frames sampled</small>' : ''}
       <div>${esc(job.task)}</div>
       ${job.detail ? '<small>' + esc(job.detail) + '</small>' : ''}
       ${job.report ? '<pre>' + esc(job.report) + '</pre>' : ''}
+      ${job.usage ? usageMetrics(job.usage) : job.finished ? '<small>Usage unavailable</small>' : ''}
       ${job.finished ? '' : '<button type="button" class="textlink" data-chat="cancel-worker" data-worker="' + esc(job.workerId) + '">Stop worker</button>'}
       </div>`
     }
   }
   function reply(section, t) {
     if (t.workers) workerCards(section, t.workers)
+    const round = t.arcRound ?? (live?.id === t.id ? live.arcRound : undefined)
+    const url = arcUrl(project.id, round)
+    if (url && section.dataset.arcRound !== round) {
+      section.dataset.arcRound = round
+      const result = section.querySelector('.agent-arc-result')
+      result.hidden = false
+      result.innerHTML = `<a href="${url}">${icon('git-branch', 15)} Open revised story arcs ${icon('arrow-up-right', 13)}</a>`
+    }
     if (t.questions?.length) {
       const exchanges = section.querySelector('.agent-exchanges')
       for (const q of t.questions.slice(exchanges.childElementCount)) {
@@ -345,6 +386,11 @@ export function createChat({ api, toast, refresh }) {
     const failure = section.querySelector('p')
     failure.hidden = !t.error
     failure.textContent = t.error || ''
+    renderUsage(section.querySelector('.agent-usage'), t.usageTotals, {
+      label: 'Turn usage',
+      external: thread?.provider === 'external',
+      model: t.usage?.models?.join(', ') || t.usage?.model || section.dataset.model
+    })
   }
   function renderTurns(turns, reset) {
     if (!turns.length) feed.innerHTML = intro()
@@ -380,6 +426,15 @@ export function createChat({ api, toast, refresh }) {
       started = live?.started || Date.now()
     }
     thread = threads.find((t) => t.id === result.current)
+    const usage = $('.agent-chat-usage')
+    usage.hidden = !thread
+    if (reset) usage.open = false
+    if (result.usageTotals)
+      renderUsage(usage, result.usageTotals, {
+        label: 'Chat usage',
+        external: thread?.provider === 'external',
+        chat: true
+      })
     cursor = result.key
     if (reset) configure()
     if (result.delta && feed.lastElementChild?.dataset.turn === result.delta.id) {
@@ -469,6 +524,7 @@ export function createChat({ api, toast, refresh }) {
       items.replaceChildren()
       submitting = false
       feed.replaceChildren()
+      $('.agent-chat-usage').hidden = true
       $('.agent-older').hidden = true
       field.value = ''
       history.hidden = permission.hidden = progress.hidden = true
@@ -572,6 +628,17 @@ export function createChat({ api, toast, refresh }) {
     if (!el) return
     const action = el.dataset.chat
     try {
+      if (action === 'usage-report') {
+        const report = await send(action)
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+        )
+        link.download = 'storybench-usage-' + report.project + '.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+        return
+      }
       if (action === 'older') {
         el.disabled = true
         const first = feed.firstElementChild
@@ -673,6 +740,22 @@ export function createChat({ api, toast, refresh }) {
   return {
     bind,
     context,
+    async compose(text) {
+      const current = project?.id
+      if (!current) return
+      if (!expanded) await open()
+      if (project?.id !== current || page !== 'arcs') return
+      const draft = field.value
+      if (!draft.endsWith(text)) {
+        const next = draft ? draft + '\n\n' + text : text
+        if (next.length > field.maxLength) return toast('The message draft is full.')
+        field.value = next
+      }
+      remember()
+      controls()
+      field.focus()
+      field.setSelectionRange(field.value.length, field.value.length)
+    },
     async publish(files) {
       const current = project.id
       if (submitting) return toast('Wait for your last message to send, then launch the agent again.')

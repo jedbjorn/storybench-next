@@ -1,0 +1,28 @@
+---
+name: storybench-video-draft
+description: Plan and cut footage in Storybench.
+---
+
+# Plan and cut footage
+
+Read the request, relevant story beats, privacy rules and open feedback first.
+Use the working copy from the redact step for sensitive footage. For speech,
+reuse word times or follow `pipeline_skill`'s local speech instructions.
+Do not pass voice recordings to an external service.
+
+When the story is open, start with `delegate_iteration` scope `arcs`.
+For recordings without useful speech use `sources` and `glance` only with
+permission to show sampled frames. For transcripts keep `glance` off by
+default. Let the creator refine or choose in Arcs. A new pitch is a new round.
+
+For an agreed direction use a fresh name, the chosen round and first-cut or
+edit. Exact fixes reuse the existing timeline and direction. In a manual
+session, inspect only needed passages with `video_transcript`, preserve
+exclusions and use `video_rough_cut` or `video_revision`. For custom assembly
+use `video_timeline`, validate and render. Keep stable IDs. Inspect actual
+joins and frames with `video_review`. State any unverified details.
+
+For bespoke graphics inspect the relevant tool's usage before rendering.
+Use `title_card.py`, `lower_third.py`, `callout.py` or `overlay.py` sparingly.
+[Custom paper edits](cut.md) describe the separate Python cutlist format.
+Keep source files, privacy masks and decisions for the next revision.

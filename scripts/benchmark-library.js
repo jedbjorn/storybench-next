@@ -125,7 +125,6 @@ async function measure(url, project, file) {
 let server
 try {
   process.env.HOME = process.env.USERPROFILE = home
-  process.env.STORYBENCH_PLUGINS = join(home, 'no-plugins')
   const { start } = await import('../lib/server.js')
   console.log('Node ' + process.version + ' on ' + process.platform + ' ' + process.arch)
   console.log(count + ' productions × ' + files + ' files, ' + samples + ' warm samples per route')

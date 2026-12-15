@@ -56,6 +56,7 @@ export function story(p, media, poster) {
  <article class="panel context"><a href="${review}" class="cover">${latest && coverable(latest) ? thumb(latest, media, poster) : art(p.template)}</a>
  <div><h3>${latest ? 'Latest draft' : t.name}</h3><p>${latest ? esc(draftName(latest)) : 'One story, shared across video and slides.'}</p>
  <a href="${review}" class="btn">${icon(latest ? 'play' : 'upload', 15)} ${latest ? 'Review draft' : 'Go to review'}</a>
+ ${p.mode === 'video' ? '<a href="#p/' + esc(p.id) + '/arcs" class="btn">' + icon('git-branch', 15) + ' Story arcs</a>' : ''}
  <button class="btn" data-do="agent-brief">${icon('clipboard', 15)} Agent brief</button></div></article>
  <article class="panel"><div class="bar"><h3>Resources</h3><a href="#p/${p.id}/assets" title="All assets">${icon('arrow-up-right')}</a></div>
  <p>${p.files.length} file${p.files.length === 1 ? '' : 's'} · ${size(p.files.reduce((a, f) => a + f.size, 0))}</p><button class="btn" data-do="upload">${icon('upload', 16)} Add files</button></article>

@@ -1,0 +1,62 @@
+{
+ "name": "Your Name",
+ "site": "",
+ "taken_from": "",
+ "colors": {
+  "paper": "#F2EDE3",
+  "ink": "#2A251D",
+  "gold": "#8F6F27",
+  "blue": "#3F6FBE",
+  "card": "#FBF8F1"
+ },
+ "roles": {
+  "background": "paper",
+  "text": "ink",
+  "accent": "gold",
+  "highlight": "gold",
+  "secondary": "blue",
+  "surface": "card"
+ },
+ "fonts": {
+  "display": "sans-serif",
+  "body": "sans-serif",
+  "label": "sans-serif"
+ },
+ "mark": null,
+ "type": {
+  "label_case": "upper",
+  "separator": "/",
+  "emphasis": "plain",
+  "heading_weight": 500,
+  "heading_tracking": -0.05,
+  "heading_case": "as-written",
+  "heading_scale": 1
+ },
+ "deck": {
+  "chrome": "rail",
+  "backdrop": "soft",
+  "radius": 0,
+  "keys": "updown",
+  "transition": "rise",
+  "motion": {
+   "delay_ms": 1000,
+   "draw_ms": 1000,
+   "gap_ms": 1000,
+   "slide_ms": 1000,
+   "video_delay_ms": 1000
+  }
+ },
+ "graphics": {
+  "diagrams": "",
+  "imagery": ""
+ },
+ "voice": {
+  "tone": [],
+  "say": [],
+  "avoid": []
+ },
+ "style": [
+  "Replace these lines with a few sentences on how the brand looks and sounds. The brand skill writes them."
+ ],
+ "notes": {}
+}

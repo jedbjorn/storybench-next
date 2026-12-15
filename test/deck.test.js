@@ -12,13 +12,11 @@ import { pdfPages } from '../lib/review-pdf.js'
 import { runtimeEnv } from '../lib/platform.js'
 import { captureFromCommand, python } from './test-platform.js'
 
-const checkout = process.env.STORYBENCH_TEST_PLUGINS
 const bin = fileURLToPath(new URL('../bin/storybench.js', import.meta.url))
 
 test(
   'Presentation pipeline builds, reviews and packages a shared production',
   {
-    skip: checkout ? false : 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout',
     timeout: 90000
   },
   async (t) => {
@@ -30,8 +28,7 @@ test(
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
-        args: [bin, 'mcp', '--root', root],
-        env: { STORYBENCH_PLUGINS: resolve(checkout) }
+        args: [bin, 'mcp', '--root', root]
       })
     )
     t.after(() => client.close())

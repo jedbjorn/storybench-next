@@ -32,7 +32,7 @@ async function connect(config) {
   }
 }
 async function runAgent(input) {
-  const { mcp, signal, model, effort, prompt, approve, onText, executable } = input
+  const { mcp, signal, model, effort, prompt, approve, onText, executable, onUsage } = input
   if (mcp.env.STORYBENCH_WORKER === '1') {
     calls.push({ model, effort, cli: clientName(executable) })
     assert.equal(input.cwd, path.join(store.root, 'The Tideglass Line'))
@@ -41,11 +41,15 @@ async function runAgent(input) {
     const tools = (await client.listTools()).tools.map((x) => x.name)
     assert.ok(!tools.includes('delegate_task'))
     assert.ok(tools.includes('project_context'))
-    if (prompt.includes('Slow job')) await delay(60000, null, { signal })
+    if (prompt.includes('Slow job')) {
+      onUsage({ input: 3, output: 1, total: 4, complete: false })
+      await delay(60000, null, { signal })
+    }
     if (prompt.includes('Read scenes')) {
       if (!(await approve({ title: 'Read scenes?', detail: 'scenes.txt' }))) throw Error('Read denied')
       onText('Scene 2 · Keep the last reveal.')
     } else onText('Verified all three stages.')
+    onUsage({ input: 40, output: 5, cachedInput: 30, uncachedInput: 10, total: 45, complete: true })
     return
   }
   lead = await connect(mcp)
@@ -54,7 +58,7 @@ async function runAgent(input) {
     assert.match(prompt, /delegate_task/)
     assert.match(prompt, /"id":"design"/)
     const plan = await call('delegation_plan')
-    assert.equal(plan.preset, 'balanced')
+    assert.equal(plan.preset, 'iteration')
     assert.equal(plan.externalApproval, false)
     await assert.rejects(
       call('delegate_task', { projectId: other, role: 'design', task: 'Hidden' }),
@@ -77,6 +81,7 @@ async function runAgent(input) {
     const report = await call('agent_status', { workerId: c.workerId, waitSeconds: 15 })
     assert.match(report.report, /Verified/)
     onText('Reviewed the draft and checked each reveal.')
+    onUsage({ input: 100, output: 20, total: 120, complete: true })
   } catch (error) {
     errors.push(error)
     onText(error.message)
@@ -148,6 +153,17 @@ try {
   ])
   await page.reload()
   await click('Agent')
+  const chatUsage = page.locator('.agent-chat-usage')
+  await chatUsage.getByText('214 tokens reported', { exact: true }).waitFor()
+  await chatUsage.locator('summary').click()
+  await chatUsage.getByText('Workers · 94 tokens reported', { exact: true }).waitFor()
+  const download = page.waitForEvent('download')
+  await chatUsage.getByText('Download production usage').click()
+  assert.equal((await download).suggestedFilename(), 'storybench-usage-' + projectId + '.json')
+  await chatUsage.getByText(/Partial coverage/).waitFor()
+  await chatUsage.locator('summary').click()
+  const turnUsage = page.locator('.agent-feed .agent-usage')
+  await turnUsage.getByText('214 tokens reported', { exact: true }).waitFor()
   await card('Read scenes').locator('summary').click()
   await page.getByText('Scene 2 · Keep the last reveal.', { exact: true }).waitFor()
   await page.screenshot({ path: path.join(out, 'worker-history.png') })

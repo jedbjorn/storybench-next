@@ -318,6 +318,28 @@ async function fakeServer() {
         delta: 'Unrelated',
         sessionID: 'other'
       })
+      if (env.TEST_USAGE) {
+        const assistant = { ...info, providerID: 'fixture', modelID: 'actual' }
+        const previous = {
+          ...assistant,
+          id: 'old',
+          time: { created: 1 },
+          tokens: { input: 10000, output: 4, cache: { read: 0, write: 0 } }
+        }
+        send('message.updated', { info: previous })
+        send('message.updated', { info: assistant })
+        const steps = [
+          { input: 10, output: 5, reasoning: 3, total: 30, cache: { read: 10, write: 2 } },
+          { input: 20, output: 7, reasoning: 2, total: 42, cache: { read: 15, write: 0 } }
+        ].map((tokens, i) => ({ ...part, id: 'step_' + i, type: 'step-finish', tokens }))
+        for (const step of steps) send('message.part.updated', { part: step })
+        send('message.part.updated', { part: steps[1] })
+        send('session.idle', {})
+        return reply({
+          info: { ...assistant, tokens: steps[1].tokens },
+          parts: [part, ...steps, { ...part, text: 'Review complete' }]
+        })
+      }
       if (env.TEST_ERROR)
         return send('session.error', {
           error: { name: 'ProviderAuthError', data: { message: 'confidential' } }
@@ -377,130 +399,174 @@ async function fake(t) {
   return { input, output, read }
 }
 
-nativeFixtureTest('OpenCode streams only visible assistant text and offers one-time decisions without changing defaults', async (t) => {
-  const { input, output, read } = await fake(t)
-  await runOpenCode({
-    ...input,
-    approve: async (request) => {
-      output.asks.push(request)
-      return output.asks.length === 1
-    }
-  })
-  const config = JSON.parse(await read('config'))
-  assert.deepEqual(config.permission, { bash: 'ask', question: 'deny' })
-  assert.deepEqual(config.mcp.other, { enabled: false })
-  assert.deepEqual(config.mcp.storybench, {
-    type: 'local',
-    enabled: true,
-    command: [input.mcp.command, ...input.mcp.args],
-    cwd: input.cwd,
-    environment: input.mcp.env
-  })
-  assert.deepEqual(output.text, ['Review', ' complete'])
-  assert.deepEqual(output.sessions, ['ses_fixture'])
-  assert.equal(output.asks.length, 2)
-  assert.match(output.asks[0].detail, /List drafts/)
-  assert.match(output.asks[1].detail, /demo/)
-  const requests = await read('requests')
-  assert.match(requests, /permission\/one\/reply {"reply":"once"}/)
-  assert.match(requests, /api\/session\/ses_fixture\/permission\/two\/reply {"reply":"reject"}/)
-  assert.match(requests, /permission\/large\/reply {"reply":"reject"}/)
-  assert.match(requests, /permission\/questionTool\/reply {"reply":"reject"}/)
-  assert.match(requests, /permission\/questionSkill\/reply {"reply":"reject"}/)
-  assert.match(requests, /api\/session\/ses_fixture\/question\/second\/reject/)
-  assert.match(requests, /question\/question\/reject/)
-  assert.doesNotMatch(requests, /always/)
-})
+nativeFixtureTest(
+  'OpenCode counts each finished step once across SSE and the final reply',
+  async (t) => {
+    const { input, output } = await fake(t)
+    input.env.TEST_USAGE = '1'
+    const usage = []
+    await runOpenCode({ ...input, onUsage: (snapshot) => usage.push(snapshot) })
+    assert.equal(output.text.join(''), 'Review complete')
+    assert.equal(usage[0].total, 30)
+    assert.ok(usage.every((snapshot) => snapshot.total <= 72))
+    assert.deepEqual(usage.at(-1), {
+      model: 'fixture/actual',
+      input: 57,
+      directInput: 30,
+      uncachedInput: 32,
+      cachedInput: 25,
+      cacheWrite: 2,
+      output: 15,
+      reasoning: 5,
+      total: 72,
+      complete: true
+    })
+  }
+)
 
-nativeFixtureTest('OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions', async (t) => {
-  const { input, read } = await fake(t)
-  input.env.TEST_QUESTIONS = '1'
-  const questions = []
-  await runOpenCode({
-    ...input,
-    ask: async (q) => {
-      questions.push(q)
-      return questions.length === 1 ? ['Video'] : null
-    }
-  })
-  assert.equal(questions.length, 2)
-  assert.deepEqual(questions[0], {
-    title: 'Media',
-    prompt: 'Export?',
-    choices: [{ label: 'Video', description: 'MP4' }],
-    multiple: false,
-    custom: false
-  })
-  const requests = await read('requests')
-  assert.match(
-    requests,
-    /api\/session\/ses_fixture\/question\/choose\/reply {"answers":\[\["Video"\]\]}/
-  )
-  assert.match(requests, /question\/invalid\/reject/)
-  assert.match(requests, /question\/question\/reject/)
-})
-nativeFixtureTest('OpenCode denies noninteractive requests and stops a turn awaiting approval', async (t) => {
-  const { input, read } = await fake(t)
-  await runOpenCode({ ...input, approve: undefined })
-  assert.doesNotMatch(await read('requests'), /once|always/)
-  const controller = new AbortController()
-  await assert.rejects(
-    runOpenCode({
+nativeFixtureTest(
+  'OpenCode streams only visible assistant text and offers one-time decisions without changing defaults',
+  async (t) => {
+    const { input, output, read } = await fake(t)
+    await runOpenCode({
       ...input,
-      signal: controller.signal,
-      approve: () => {
-        controller.abort()
-        return true
+      approve: async (request) => {
+        output.asks.push(request)
+        return output.asks.length === 1
       }
-    }),
-    { name: 'AbortError' }
-  )
-  assert.match(await read('requests'), /ses_fixture\/abort/)
-  assert.doesNotMatch(await read('requests'), /once|always/)
-})
+    })
+    const config = JSON.parse(await read('config'))
+    assert.deepEqual(config.permission, { bash: 'ask', question: 'deny' })
+    assert.deepEqual(config.mcp.other, { enabled: false })
+    assert.deepEqual(config.mcp.storybench, {
+      type: 'local',
+      enabled: true,
+      timeout: 3600000,
+      command: [input.mcp.command, ...input.mcp.args],
+      cwd: input.cwd,
+      environment: input.mcp.env
+    })
+    assert.deepEqual(output.text, ['Review', ' complete'])
+    assert.deepEqual(output.sessions, ['ses_fixture'])
+    assert.equal(output.asks.length, 2)
+    assert.match(output.asks[0].detail, /List drafts/)
+    assert.match(output.asks[1].detail, /demo/)
+    const requests = await read('requests')
+    assert.match(requests, /permission\/one\/reply {"reply":"once"}/)
+    assert.match(requests, /api\/session\/ses_fixture\/permission\/two\/reply {"reply":"reject"}/)
+    assert.match(requests, /permission\/large\/reply {"reply":"reject"}/)
+    assert.match(requests, /permission\/questionTool\/reply {"reply":"reject"}/)
+    assert.match(requests, /permission\/questionSkill\/reply {"reply":"reject"}/)
+    assert.match(requests, /api\/session\/ses_fixture\/question\/second\/reject/)
+    assert.match(requests, /question\/question\/reject/)
+    assert.doesNotMatch(requests, /always/)
+  }
+)
 
-nativeFixtureTest('OpenCode stops on provider errors without copying private provider responses into chat', async (t) => {
-  const { input } = await fake(t)
-  input.env.TEST_ERROR = 'true'
-  await assert.rejects(
-    runOpenCode(input),
-    (error) => error.message.includes('ProviderAuthError') && !error.message.includes('confidential')
-  )
-  await assert.rejects(runOpenCode({ ...input, model: 'noprovider' }), /provider\/model/)
-})
+nativeFixtureTest(
+  'OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions',
+  async (t) => {
+    const { input, read } = await fake(t)
+    input.env.TEST_QUESTIONS = '1'
+    const questions = []
+    await runOpenCode({
+      ...input,
+      ask: async (q) => {
+        questions.push(q)
+        return questions.length === 1 ? ['Video'] : null
+      }
+    })
+    assert.equal(questions.length, 2)
+    assert.deepEqual(questions[0], {
+      title: 'Media',
+      prompt: 'Export?',
+      choices: [{ label: 'Video', description: 'MP4' }],
+      multiple: false,
+      custom: false
+    })
+    const requests = await read('requests')
+    assert.match(
+      requests,
+      /api\/session\/ses_fixture\/question\/choose\/reply {"answers":\[\["Video"\]\]}/
+    )
+    assert.match(requests, /question\/invalid\/reject/)
+    assert.match(requests, /question\/question\/reject/)
+  }
+)
+nativeFixtureTest(
+  'OpenCode denies noninteractive requests and stops a turn awaiting approval',
+  async (t) => {
+    const { input, read } = await fake(t)
+    await runOpenCode({ ...input, approve: undefined })
+    assert.doesNotMatch(await read('requests'), /once|always/)
+    const controller = new AbortController()
+    await assert.rejects(
+      runOpenCode({
+        ...input,
+        signal: controller.signal,
+        approve: () => {
+          controller.abort()
+          return true
+        }
+      }),
+      { name: 'AbortError' }
+    )
+    assert.match(await read('requests'), /ses_fixture\/abort/)
+    assert.doesNotMatch(await read('requests'), /once|always/)
+  }
+)
 
-nativeFixtureTest('OpenCode projects only public selector fields for connected models and preserves native variant keys', async (t) => {
-  const { input, read } = await fake(t)
-  assert.deepEqual(await openCodeModels(input), [
-    {
-      id: 'fixture/test',
-      name: 'Local',
-      efforts: ['low', 'custom'],
-      default: true,
-      defaultEffort: 'custom'
-    },
-    { id: 'fixture/nested/model', name: 'Custom model', efforts: [] }
-  ])
-  assert.equal(JSON.parse(await read('config')).mcp.storybench.enabled, false)
-  assert.doesNotMatch(await read('requests'), /session/)
-})
+nativeFixtureTest(
+  'OpenCode stops on provider errors without copying private provider responses into chat',
+  async (t) => {
+    const { input } = await fake(t)
+    input.env.TEST_ERROR = 'true'
+    await assert.rejects(
+      runOpenCode(input),
+      (error) => error.message.includes('ProviderAuthError') && !error.message.includes('confidential')
+    )
+    await assert.rejects(runOpenCode({ ...input, model: 'noprovider' }), /provider\/model/)
+  }
+)
 
-nativeFixtureTest('OpenCode sends per-turn model and variant, and omits the variant to restore native defaults', async (t) => {
-  const { input, read } = await fake(t)
-  const sessionId = 'ses_fixture'
-  await runOpenCode({ ...input, effort: 'custom' })
-  await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model', effort: 'low' })
-  await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model' })
-  const rows = (await read('requests'))
-    .split('\n')
-    .filter((line) => line.startsWith('/session/ses_fixture/message '))
-    .map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)))
-  assert.deepEqual(
-    rows.map((m) => [m.model.modelID, m.variant]),
-    [
-      ['test', 'custom'],
-      ['nested/model', 'low'],
-      ['nested/model', undefined]
-    ]
-  )
-})
+nativeFixtureTest(
+  'OpenCode projects only public selector fields for connected models and preserves native variant keys',
+  async (t) => {
+    const { input, read } = await fake(t)
+    assert.deepEqual(await openCodeModels(input), [
+      {
+        id: 'fixture/test',
+        name: 'Local',
+        efforts: ['low', 'custom'],
+        default: true,
+        defaultEffort: 'custom'
+      },
+      { id: 'fixture/nested/model', name: 'Custom model', efforts: [] }
+    ])
+    assert.equal(JSON.parse(await read('config')).mcp.storybench.enabled, false)
+    assert.doesNotMatch(await read('requests'), /session/)
+  }
+)
+
+nativeFixtureTest(
+  'OpenCode sends per-turn model and variant, and omits the variant to restore native defaults',
+  async (t) => {
+    const { input, read } = await fake(t)
+    const sessionId = 'ses_fixture'
+    await runOpenCode({ ...input, effort: 'custom' })
+    await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model', effort: 'low' })
+    await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model' })
+    const rows = (await read('requests'))
+      .split('\n')
+      .filter((line) => line.startsWith('/session/ses_fixture/message '))
+      .map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)))
+    assert.deepEqual(
+      rows.map((m) => [m.model.modelID, m.variant]),
+      [
+        ['test', 'custom'],
+        ['nested/model', 'low'],
+        ['nested/model', undefined]
+      ]
+    )
+  }
+)

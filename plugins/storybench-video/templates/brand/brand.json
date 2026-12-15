@@ -1,0 +1,52 @@
+{
+ "name": "Your Channel",
+ "site": "",
+ "colors": {
+  "cream": "#FAF6EE",
+  "charcoal": "#1C1B1F",
+  "rust": "#C2410C",
+  "ember": "#9A3412",
+  "sand": "#EDE6D8",
+  "apricot": "#FDBA74",
+  "white": "#FFFFFF",
+  "black": "#101014"
+ },
+ "roles": {
+  "background": "cream",
+  "text": "charcoal",
+  "accent": "rust",
+  "highlight": "ember",
+  "surface": "sand",
+  "thumbnail_headline": "charcoal",
+  "caption": "white",
+  "caption_highlight": "apricot",
+  "caption_edge": "black"
+ },
+ "fonts": {
+  "display": "sans-serif",
+  "body": "sans-serif",
+  "label": "monospace"
+ },
+ "fontconfig": "fonts.conf",
+ "mark": null,
+ "type": {
+  "label_case": "as-written",
+  "label_lead": "none",
+  "separator": "·",
+  "emphasis": "plain"
+ },
+ "cards": {
+  "title_seconds": 3.0,
+  "chapter_seconds": 3.5,
+  "sound": "none"
+ },
+ "thumbnail": {
+  "layout": "hero",
+  "tilt": 0,
+  "headline_font": "display",
+  "headline_weight": 800
+ },
+ "style": [
+  "Replace these lines with a few sentences on how the brand looks and sounds. The setup skill writes them."
+ ]
+}

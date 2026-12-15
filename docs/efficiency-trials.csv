@@ -1,0 +1,15 @@
+task,group,sample,turns,direct_input,cache_write,cache_read,output,cli_list_usd,passed,tool_sequence
+edit,original,1,12,20,23401,168256,3638,0.2936992,True,workspace_overview shell shell shell shell register_artifact register_artifact project_context update_review project_context update_review
+edit,original,2,9,16,13247,120671,2986,0.1898942,True,workspace_overview shell shell shell shell shell register_artifact register_artifact
+edit,original,3,10,16,11943,109844,3843,0.1944368,True,workspace_overview shell shell shell shell shell shell register_artifact register_artifact
+edit,pilot,1,11,18,23489,157029,2346,0.2663098,True,workspace_overview shell shell shell video_timeline video_validate_timeline render_video verify_video_render shell register_artifact
+edit,unguided,1,13,18,26219,170803,3053,0.3050446,True,shell project_context shell shell video_audio_analysis video_timeline video_validate_timeline render_video verify_video_render shell shell register_artifact
+edit,unguided,2,13,20,14859,220591,2987,0.2228102,True,shell project_context shell shell video_audio_analysis video_timeline video_validate_timeline render_video verify_video_render shell shell register_artifact
+edit,unguided,3,12,18,12996,180279,2878,0.1976558,True,shell project_context shell video_audio_analysis shell video_timeline video_validate_timeline render_video verify_video_render shell register_artifact
+edit,guided,1,9,14,21404,111974,1916,0.2320028,True,shell project_context shell shell video_rough_cut verify_video_render shell shell
+edit,guided,2,7,12,9512,108167,1976,0.1372974,True,shell project_context shell shell video_rough_cut shell
+edit,guided,3,7,12,8105,103765,1775,0.121141,True,shell project_context shell shell video_rough_cut verify_video_render
+wait-65s,original,1,7,14,13376,69322,1470,0.1503284,True,project_context project_context delegate_task agent_status agent_status agent_status
+wait-65s,development,1,7,14,18551,104881,1400,0.1974402,True,project_context project_context delegate_task wait_for_workers project_context
+wait-150s,development,1,4,8,17697,51664,638,0.1647008,True,delegate_task wait_for_workers
+wait-150s,original,1,13,26,6889,161913,2310,0.1337986,True,project_context project_context delegate_task agent_status agent_status agent_status agent_status agent_status agent_status agent_status agent_status agent_status

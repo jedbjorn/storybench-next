@@ -777,6 +777,27 @@ body {
 .agent-worker summary small {
   grid-column: 2/-1;
 }
+.agent-worker-arcs,
+.agent-arc-result a {
+  color: #983d26;
+  grid-column: 2/-1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  font-weight: 650;
+  margin-top: 3px;
+}
+.agent-worker-arcs:hover,
+.agent-arc-result a:hover {
+  text-decoration: underline;
+}
+.agent-arc-result a {
+  border: 1px solid #edcbbb;
+  background: #fff7f2;
+  border-radius: 8px;
+  padding: 6px 9px;
+}
 .agent-worker[open] summary small {
   display: none;
 }
@@ -804,6 +825,59 @@ body {
   overflow-wrap: anywhere;
   margin: 0;
   font: inherit;
+}
+.agent-usage {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 10px;
+}
+.agent-chat-usage {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.agent-usage summary {
+  cursor: pointer;
+  line-height: 1.5;
+}
+.agent-usage summary b {
+  margin-right: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.agent-usage summary span,
+.agent-token-counts dd {
+  font-variant-numeric: tabular-nums;
+}
+.agent-usage > div {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0 2px 12px;
+}
+.agent-usage small {
+  font-size: inherit;
+}
+.agent-token-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  margin: 0;
+  font-size: 11px;
+}
+.agent-token-counts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 5px;
+}
+.agent-token-counts dd {
+  color: var(--ink);
+  margin: 0;
+}
+.agent-worker summary .agent-worker-usage {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 /* A question and the follow-up tray can coexist, even on a short screen. */
 #agent-pane:has(.agent-queue:not([hidden])) :is(.agent-question, .agent-permission) {

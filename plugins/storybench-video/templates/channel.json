@@ -1,0 +1,122 @@
+{
+ "version": 1,
+ "channel": {
+  "name": "Your Channel",
+  "presenter": "",
+  "site": "",
+  "language": "en",
+  "about": ""
+ },
+ "brand": "brand/brand.json",
+ "projects": {
+  "layout": "One folder per subject beside this file; footage moves through it: source/ (raw footage, never edited) -> content/YYYY-MM-<slug>/ (the draft: review page and rough cuts at the top, edit/ for the JSON specs and scripts, work/ for intermediates) -> published/YYYY-MM-<slug>/ (what goes online). Also assets/ (graphics and clips for reuse) and README.md (layout, build commands, what is blurred, transcript spellings). Made by channel.py project and channel.py video.",
+  "reports": "html"
+ },
+ "recording": {
+  "size": [
+   1920,
+   1080
+  ],
+  "fps": 30,
+  "audio_track": 0,
+  "facecam": null,
+  "glossary": "",
+  "mishearings": {},
+  "arrives": "",
+  "transcribe": {
+   "model": "large-v3-turbo"
+  },
+  "screen_language": "eng"
+ },
+ "privacy": {
+  "hide": [],
+  "ask": [],
+  "fine_to_show": [],
+  "outside_services": "Never send the owner's name, projects or addresses to an outside service. Links in upload text are addresses seen in the recording or given by the owner, and are not opened to check them."
+ },
+ "edit": {
+  "review_page": true,
+  "title_card": true,
+  "chapter_cards": true,
+  "corrections": "A slip that changes the meaning of a main point gets an on-screen callout at the moment it is said; smaller ones go in the description's Corrections block.",
+  "clips": {
+   "use": "when asked",
+   "montage": {
+    "seconds": [
+     25,
+     40
+    ],
+    "labels": true,
+    "ending_card": true
+   },
+   "broll": {
+    "labels": true
+   },
+   "credits": "in the upload text",
+   "note": "Other people's clips and page screenshots, through the clips skill: a montage that opens the video and b-roll over the sections. use: 'when asked' (only on a video where the owner asks for it) or 'never'. montage.seconds: how long a montage runs; labels: a small source label on its slower clips; ending_card: a silent question card between the montage and the owner's first line. broll.labels: each clip and headline names whose it is. credits: where the list of sources goes. Publishing other people's footage is the owner's decision on every video and is put to them on the review page."
+  }
+ },
+ "publish": {
+  "platforms": [
+   "youtube"
+  ],
+  "upload": "by hand",
+  "review": "once, at the end",
+  "thumbnails": {
+   "options": 3,
+   "face": false,
+   "note": "",
+   "headshot": {
+    "fps": 3,
+    "seconds": 15
+   }
+  },
+  "titles": {
+   "alternatives": 3
+  },
+  "description": {
+   "voice": "",
+   "model": "the newest youtube.txt under any project's published/ folder",
+   "blocks": [
+    "FILE",
+    "TITLE",
+    "ALTERNATIVES",
+    "THUMBNAIL",
+    "DESCRIPTION",
+    "TAGS",
+    "BEFORE POSTING"
+   ],
+   "tags": 20
+  },
+  "links": [],
+  "short": {
+   "make": true,
+   "seconds": [
+    40,
+    50
+   ],
+   "captions": true,
+   "closing_card": "points to the long video"
+  }
+ },
+ "working": {
+  "agents": {
+   "delegate": true,
+   "design": [
+    "fable",
+    "astra",
+    "opus",
+    "sol"
+   ],
+   "bulk": [
+    "sonnet",
+    "sol"
+   ],
+   "effort": "high",
+   "note": "Model families in order of preference, across providers; a session uses the first one available, so later entries are fallbacks or the cheaper choice. design: what is kept and in what order, the outline, every word a viewer reads, judgement calls. bulk: running the tools until the checks pass. Rules: delegation.md in the package."
+  }
+ },
+ "housekeeping": {
+  "rule": "Options that are not accepted are deleted after the decision; intermediates are cleared once a release is accepted (tidy.py)."
+ }
+}

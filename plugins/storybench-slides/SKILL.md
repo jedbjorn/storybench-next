@@ -3,15 +3,18 @@ name: storybench-slides
 description: Use Storybench and the presentation pipeline on Arch Linux, macOS or Windows to outline, build, review or export a deck. Use also for turning an existing Storybench video into slides.
 ---
 
-Call Storybench's workspace_overview, then project_context on the selected project.
-On macOS, use the prepared tools and Homebrew PATH from pipeline_skill for
+When a project is already selected, start with project_context. Otherwise use
+workspace_overview to find it. Request only the scopes you need. Storybench
+ships the production tools. The sidebar loads steps on demand and restricts
+other connectors. Use an external client only when the creator requests it.
+On macOS, use the bundled tools and Homebrew PATH from pipeline_skill for
 every command and worker. Verify deck.py check --deep before rendering.
 On Windows, use the Windows tools from pipeline_skill and run `python` in
 PowerShell.
 Use its shared story and assets. Read style and unresolved feedback for slide work.
 When converting a video, reuse the transcript for speaker notes and preserve footage.
-If needed, call pipeline_skill with mode video and step draft. Follow its speech
-commands for local Whisper transcription. Keep audio local.
+Use video_ingest with transcribe:true for offline speech when needed. Keep audio local.
+Use the selected delegation preset. New profiles start on Iteration.
 
 Read visualIdea and speakerNotes for each beat. If a custom diagram would
 explain the idea, sketch an original SVG around that relationship. Use the
@@ -33,7 +36,8 @@ Call pipeline_skill with the project ID, mode slides, and only the step you need
 handoff guidance. Resolve CLAUDE_SKILL_DIR as the directory of the returned file.
 Use the active Storybench preset. Consult
 delegation_plan for roles, delegate substantial independent work through
-delegate_task and collect agent_status. Skip profile delegation questions and
+delegate_task. When blocked, use wait_for_workers if available and finish this
+response when it requests a pause. Otherwise collect agent_status. Skip profile delegation questions and
 ignore plugin worker settings. Workers and offline sessions stay in their own
 session. Never start native workers.
 Keep design decisions distinct from bulk build and check loops. Respect privacy

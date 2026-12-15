@@ -1,0 +1,12 @@
+{
+ "name": "Bold signal",
+ "about": "Bright and direct: white background, black type at heavy weight, one strong warm colour, squared frames, no index beside the slides. Suits launches, sales and anything read from the back of a room.",
+ "colors": {"white": "#FFFFFF", "black": "#111114", "signal": "#D9370B", "steel": "#2D5BD1", "fog": "#F1F1EE", "grey": "#55555C"},
+ "roles": {"background": "white", "text": "black", "accent": "signal", "highlight": "signal", "secondary": "steel", "surface": "fog", "muted": "grey"},
+ "fonts": {"display": "Manrope", "body": "Instrument Sans", "label": "DM Mono"},
+ "use_fonts": ["Manrope-Variable.ttf", "Manrope-OFL.txt", "InstrumentSans-Variable.ttf", "InstrumentSans-OFL.txt", "DMMono-Regular.ttf", "DMMono-OFL.txt"],
+ "mark": null,
+ "type": {"label_case": "upper", "separator": "·", "emphasis": "plain", "heading_weight": 800, "heading_tracking": -0.045, "heading_case": "as-written"},
+ "deck": {"chrome": "minimal", "backdrop": "flat", "radius": 0, "keys": "linear", "transition": "fade", "motion": {"delay_ms": 400, "draw_ms": 600, "gap_ms": 300, "slide_ms": 400, "video_delay_ms": 800}},
+ "style": ["White background, black type, one strong warm colour used sparingly and at full strength.", "Headlines heavy and tight; everything is sized to be read from the back of a room; motion is quick."]
+}

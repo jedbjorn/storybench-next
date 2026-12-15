@@ -1,0 +1,12 @@
+{
+ "name": "Quiet paper",
+ "about": "Light and calm: warm paper, dark ink, one muted gold for rules and emphasis, a cool blue for diagrams. One humanist sans throughout, tightly tracked headings. Suits considered, people-first subjects.",
+ "colors": {"paper": "#F2EDE3", "ink": "#2A251D", "gold": "#8F6F27", "blue": "#3F6FBE", "card": "#FBF8F1"},
+ "roles": {"background": "paper", "text": "ink", "accent": "gold", "highlight": "gold", "secondary": "blue", "surface": "card"},
+ "fonts": {"display": "Manrope", "body": "Manrope", "label": "Manrope"},
+ "use_fonts": ["Manrope-Variable.ttf", "Manrope-OFL.txt"],
+ "mark": null,
+ "type": {"label_case": "upper", "separator": "/", "emphasis": "plain", "heading_weight": 500, "heading_tracking": -0.06, "heading_case": "as-written"},
+ "deck": {"chrome": "rail", "backdrop": "soft", "radius": 0, "keys": "updown", "transition": "rise"},
+ "style": ["Light first: paper background, ink type, gold only for rules, labels and the emphasised words of a heading.", "One sans family; headings medium weight and tightly tracked; small labels in capitals, widely tracked."]
+}

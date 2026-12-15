@@ -1,0 +1,33 @@
+trial,arm,role,model,turns,uncached_including_writes,cache_reads,output,cli_estimate_usd,status,review_receipt_frames,tool_calls
+trim1,initial,research,claude-sonnet-5-5,3,11262,15811,3195,0.0785671,Completed,0,video_transcript video_brief
+trim1,initial,design,claude-fable-5-2,5,8988,23052,1593,0.2120744,Completed,0,video_brief project_context video_brief video_brief
+trim1,initial,bulk,claude-sonnet-5-5,4,16099,27883,1296,0.0801323,Completed,0,video_rough_cut video_audio_analysis video_transcript
+trim1,initial,review,claude-fable-5-2,14,19473,35775,2616,0.4232990,Completed,16,video_review video_review video_revision video_brief video_brief project_context project_context video_review video_review video_review video_review video_audio_analysis video_brief
+trim1,revised,bulk,claude-sonnet-5-5,5,4067,51668,1378,0.0351988,Completed,0,video_revision video_transcript video_audio_analysis video_revision
+trim1,revised,review,claude-fable-5-2,13,12187,37626,2386,0.2978932,Completed,11,video_review video_revision video_revision video_brief video_brief video_review video_review video_review video_audio_analysis project_context video_brief video_audio_analysis
+trim1,regenerated,research,claude-sonnet-5-5,4,7553,32787,5173,0.0852047,Completed,0,video_transcript video_brief video_brief
+trim1,regenerated,design,claude-fable-5-2,4,3855,19425,1562,0.1279970,Completed,0,video_brief project_context video_brief
+trim1,regenerated,bulk,claude-sonnet-5-5,5,5959,38993,1999,0.0477133,Completed,0,video_rough_cut video_audio_analysis video_brief video_transcript
+trim1,regenerated,review,claude-fable-5-2,12,12238,40193,2272,0.2946626,Completed,15,video_review video_review video_revision video_brief video_brief project_context video_review video_review video_review video_review video_audio_analysis
+trim2,initial,research,claude-sonnet-5-5,4,6879,32468,4415,0.0748968,Completed,0,video_transcript video_brief video_brief
+trim2,initial,design,claude-fable-5-2,4,8434,14413,1523,0.1986986,Completed,0,video_brief project_context video_brief
+trim2,initial,bulk,claude-sonnet-5-5,5,6408,54284,1902,0.0500644,Completed,0,video_rough_cut video_audio_analysis video_transcript video_brief
+trim2,initial,review,claude-fable-5-2,20,19212,76197,4517,0.5031994,Completed,9,video_review video_review video_review video_brief project_context project_context video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis video_revision video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis video_audio_analysis
+trim2,revised,bulk,claude-sonnet-5-5,4,3587,51302,1110,0.0305622,Completed,0,video_revision video_transcript video_revision
+trim2,revised,review,claude-fable-5-2,4,4928,20162,1023,0.1237524,Completed,5,video_review video_review video_audio_analysis
+trim2,regenerated,research,claude-sonnet-5-5,3,5739,21310,3187,0.0569450,Completed,0,video_transcript video_brief
+trim2,regenerated,design,claude-fable-5-2,4,3708,19243,1459,0.1214886,Completed,0,video_brief project_context video_brief
+trim2,regenerated,bulk,claude-sonnet-5-5,5,5445,54566,1517,0.0423906,Completed,0,video_rough_cut video_audio_analysis video_revision video_transcript
+trim2,regenerated,review,claude-fable-5-2,5,7877,21613,1447,0.1881866,Completed,6,video_review video_review video_brief project_context
+reorder,initial,research,claude-sonnet-5-5,5,6299,32586,3170,0.0601386,Completed,0,video_transcript video_brief video_brief video_brief
+reorder,initial,design,claude-fable-5-2,5,8837,14774,1701,0.2123388,Completed,0,video_brief project_context project_context video_brief
+reorder,initial,bulk,claude-sonnet-5-5,6,6719,57296,1929,0.0518796,Completed,0,video_brief video_transcript video_rough_cut video_audio_analysis video_revision
+reorder,initial,review,claude-fable-5-2,8,16730,17449,1995,0.3509218,Completed,12,video_review video_brief video_review video_review video_review video_brief project_context
+reorder,revised,design,claude-fable-5-2,6,6934,21134,2389,0.2106828,Completed,0,video_brief video_revision project_context video_brief video_review
+reorder,revised,bulk,claude-sonnet-5-5,7,7081,71207,2464,0.0600647,Completed,0,video_revision video_transcript video_revision video_audio_analysis video_audio_analysis video_brief
+reorder,revised,review,claude-fable-5-2,8,8362,23032,1790,0.2099504,Completed,6,video_review video_brief video_review video_brief video_revision project_context project_context
+reorder,regenerated,research,claude-sonnet-5-5,3,5237,21385,2725,0.0503245,Completed,0,video_transcript video_brief
+reorder,regenerated,design,claude-fable-5-2,5,4002,19651,2073,0.1508342,Completed,0,video_brief project_context project_context video_brief
+reorder,regenerated,bulk,claude-sonnet-5-5,6,6654,57680,1892,0.0512880,Completed,0,video_brief video_transcript video_rough_cut video_audio_analysis video_audio_analysis
+reorder,regenerated,review,claude-fable-5-2,7,9983,22652,1902,0.2402904,Completed,12,video_review video_brief video_review video_review video_review video_brief
+arcs,ideas,research,claude-sonnet-5-5,5,13197,39801,5391,0.1106581,Completed,0,video_transcript video_brief video_brief video_glance

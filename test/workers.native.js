@@ -52,7 +52,7 @@ function responses(data, res) {
   else {
     workerId ??= result.match(/workerId[^a-z0-9]{1,20}([a-f0-9-]{36})/)?.[1]
     if (workerId && !result.includes(proof) && n <= 4)
-      item = toolCall(data, n, 'agent_status', { projectId, workerId, waitSeconds: 15 })
+      item = toolCall(data, n, 'wait_for_workers', { projectId, workerIds: [workerId] })
     else
       item = {
         id: 'msg' + n,
@@ -194,7 +194,7 @@ stream_max_retries=0
       assert.equal(approval.title, 'Allow one MCP request?')
       assert.match(
         approval.detail,
-        /^storybench\nAllow the storybench MCP server to run tool "(delegate_task|agent_status)"\?$/
+        /^storybench\nAllow the storybench MCP server to run tool "(delegate_task|wait_for_workers)"\?$/
       )
       await chat({ action: 'approve', turn: id, request: approval.id, allow: true })
     }
@@ -213,9 +213,9 @@ stream_max_retries=0
   assert.equal(workers[0].output_config.effort, choice.effort)
   assert(JSON.stringify(workers[0].messages).includes(task))
   assert.equal(lead[0].model, supervisor.id)
-  assert(lead.length >= 3 && JSON.stringify(lead.at(-1).input).includes(proof))
+  assert(lead.length === 3 && JSON.stringify(lead.at(-1).input).includes(proof))
   console.log(
-    'PASS native Codex lead → automatic Claude worker → MCP agent_status → saved worker report'
+    'PASS native Codex lead → automatic Claude worker → MCP wait_for_workers → saved worker report'
   )
 } catch (error) {
   for (const data of lead.slice(-2)) {

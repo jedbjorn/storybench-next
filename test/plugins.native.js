@@ -1,34 +1,29 @@
 // Confirm onboarding actually reaches the installed clients in empty user profiles.
 import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
-import { mkdtemp, mkdir, realpath, rm, symlink, readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { copyFile, mkdtemp, mkdir, realpath, rm, symlink, readFile } from 'node:fs/promises'
+import { delimiter, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { windows } from './test-platform.js'
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench onboarding ')))
 let browser, page, server
 try {
-  const { STORYBENCH_TEST_PLUGINS: source } = process.env
-  assert.ok(source, 'Set STORYBENCH_TEST_PLUGINS to the local pipeline checkout.')
   const bin = join(home, 'bin')
   await mkdir(bin)
+  const clis = {}
   for (const id of ['codex', 'claude', 'opencode']) {
     const client = process.env['STORYBENCH_TEST_' + id.toUpperCase()]
     assert.ok(client, 'Set STORYBENCH_TEST_' + id.toUpperCase() + ' to an installed CLI.')
-    await symlink(resolve(client), join(bin, id))
+    clis[id] = join(bin, id + (windows ? '.exe' : ''))
+    if (windows) await copyFile(resolve(client), clis[id])
+    else await symlink(resolve(client), clis[id])
   }
   const env = {
-    PATH: bin + ':' + process.env.PATH,
+    PATH: bin + delimiter + process.env.PATH,
     HOME: home,
-    UV_CACHE_DIR: process.env.UV_CACHE_DIR || join(process.env.HOME, '.cache/uv'),
-    UV_PYTHON_INSTALL_DIR:
-      process.env.UV_PYTHON_INSTALL_DIR || join(process.env.HOME, '.local/share/uv/python'),
-    UV_OFFLINE: '1',
-    HF_HOME: process.env.HF_HOME || join(process.env.HOME, '.cache/huggingface'),
-    HF_HUB_OFFLINE: '1',
-    STORYBENCH_PLUGINS: resolve(source),
     TMPDIR: home,
     CODEX_HOME: join(home, '.codex'),
     CLAUDE_CONFIG_DIR: join(home, '.claude'),
@@ -39,15 +34,34 @@ try {
     NO_PROXY: '127.0.0.1,localhost',
     HTTPS_PROXY: 'http://127.0.0.1:1',
     HTTP_PROXY: 'http://127.0.0.1:1',
+    ALL_PROXY: 'http://127.0.0.1:1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     DISABLE_AUTOUPDATER: '1',
     OPENCODE_DISABLE_AUTOUPDATE: 'true',
-    OPENCODE_DISABLE_MODELS_FETCH: 'true'
+    OPENCODE_DISABLE_MODELS_FETCH: 'true',
+    ...(windows && {
+      SystemRoot: process.env.SystemRoot,
+      USERPROFILE: home,
+      APPDATA: join(home, 'AppData/Roaming'),
+      LOCALAPPDATA: join(home, 'AppData/Local'),
+      TEMP: home,
+      TMP: home
+    })
   }
   for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, 'test-results'])
     await mkdir(dir, { recursive: true })
   const root = join(home, 'Library')
-  const app = await start(root, 0, { home, env })
+  const app = await start(root, 0, {
+    home,
+    env,
+    runAgent() {
+      throw new Error('The native plugin fixture never runs a model.')
+    },
+    listModels: async () => [
+      { id: 'astra-fixture', name: 'Astra fixture', efforts: ['medium', 'high'], default: true },
+      { id: 'sonnet-fixture', name: 'Sonnet fixture', efforts: ['medium', 'high'] }
+    ]
+  })
   server = app.server
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1366, height: 960 } })
@@ -65,8 +79,7 @@ try {
     await page.locator('#view').innerText()
   )
   await page.screenshot({ path: 'test-results/native-plugins.png' })
-  const opencode = join(bin, 'opencode')
-  const { stdout } = await promisify(execFile)(opencode, ['debug', 'skill'], {
+  const { stdout } = await promisify(execFile)(clis.opencode, ['debug', 'skill'], {
     env,
     cwd: root,
     timeout: 30000
@@ -81,17 +94,17 @@ try {
   }
   await link('Delegation')
   await click('Customize preset')
-  if (!(await page.getByLabel('Design choice 1 Model', { exact: true }).count()))
+  if (!(await page.getByLabel('Creative design choice 1 Model', { exact: true }).count()))
     await page.locator('.dg-role').first().getByRole('button', { name: 'Add choice' }).click()
   const models = await page
-    .getByLabel('Design choice 1 Model', { exact: true })
+    .getByLabel('Creative design choice 1 Model', { exact: true })
     .locator('option')
     .count()
   assert.ok(models > 1)
   await page.evaluate(() => document.querySelector('.dg-table-heading').scrollIntoView())
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'test-results/native-routing.png' })
-  await page.getByLabel('Design choice 1 Model', { exact: true }).selectOption({ index: 1 })
+  await page.getByLabel('Creative design choice 1 Model', { exact: true }).selectOption({ index: 1 })
   await click('Save preset')
   await page.getByText('Customized', { exact: true }).waitFor()
   await link('Plugins')
@@ -103,14 +116,16 @@ try {
   }
   assert.equal(await page.getByText('Installed', { exact: true }).count(), 0)
   console.log(
-    'PASS browser installed and removed both pipelines for all three real CLIs, verified OpenCode skill discovery and saved live delegation defaults'
+    'PASS browser installed and removed both Storybench plugins for all three local CLIs and verified OpenCode skill discovery'
   )
 } catch (e) {
   if (page) console.error((await page.locator('#view').innerText()).slice(0, 1200))
   throw e
 } finally {
   await browser?.close()
-  server?.closeAllConnections()
-  server?.close()
+  if (server) {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  }
   await rm(home, { recursive: true, force: true })
 }

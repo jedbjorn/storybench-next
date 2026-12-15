@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presenter · {{deck}}</title><link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="presenter.css"><script src="presenter.js" defer></script></head>
+<body>
+<header><span class="brand">{{brand}}</span><span>Presenter view{{presenter}}</span><span id="clock" class="clock" title="Time since the first slide change. Click to reset."><button type="button" id="timer">00:00</button></span></header>
+<p class="setup">Keep this window on your notes screen. Move the original presentation to the audience screen and use its fullscreen button.</p>
+<p id="connection" role="status">Connecting to the presentation…</p>
+<main>
+<section class="notes-card" aria-label="Speaker notes"><div class="heading"><span id="counter">— / —</span><h1 id="slide-title">Speaker notes</h1></div><article id="notes"><p>Open this window using Presenter in the original presentation.</p></article></section>
+<aside>
+<section class="control-card"><h2>Slides</h2><div class="buttons"><button id="previous" data-command="previous" disabled>↑ Previous</button><button id="next" data-command="next" disabled>↓ Next</button></div><label for="slide-select">Jump to slide</label><select id="slide-select" disabled></select><p class="up-next">Up next: <strong id="next-title">—</strong></p></section>
+<section id="subnav-card" class="control-card" hidden><h2>Within this slide</h2><p id="subnav-label"></p><div class="buttons"><button id="sub-previous" data-command="sub-previous" disabled>← Previous</button><button id="sub-next" data-command="sub-next" disabled>Next →</button></div></section>
+<section id="video-card" class="control-card" hidden><h2>Video</h2><p id="video-label"></p><div class="buttons"><button id="video-toggle" data-command="video-toggle" disabled>Play</button><button data-command="video-restart" disabled>Restart</button></div></section>
+<p class="keys">↑ ↓ change slides<br>← → move within a slide<br>Space plays or pauses the video</p>
+</aside>
+</main>
+</body>
+</html>

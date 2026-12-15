@@ -60,22 +60,21 @@ try {
   }
   // Exercise consent without touching the actual plugin installations or using the network.
   const calls = []
-  let ready = false
+  const ready = true
   const installed = new Set()
   let availableUpdate = false
   await page.route('**/api/plugins', async (route) => {
     const body = route.request().postDataJSON()
     calls.push(body)
     if (body.action === 'install') {
-      availableUpdate = !ready
-      ready ||= body.download
+      availableUpdate = installed.size === 0
       for (const id of body.providers) installed.add(id)
     }
     if (body.action === 'remove') for (const id of body.providers) installed.delete(id)
     await route.fulfill({
       json: {
         ready,
-        source: ready ? '/example/ai-plugins' : null,
+        source: ready ? '/example/storybench/plugins' : null,
         providers: ['codex', 'claude', 'opencode'].map((id, i) => ({
           id,
           name: ['Codex', 'Claude Code', 'OpenCode'][i],
@@ -107,12 +106,11 @@ try {
   await click('Cancel')
   assert.equal(calls.length, 1)
   await click('Install for all detected clients')
-  await click('Download and install')
+  await click('Install plugins')
   await text('Installed')
   assert.deepEqual(calls.at(-1), {
     action: 'install',
-    providers: ['codex', 'opencode'],
-    download: true
+    providers: ['codex', 'opencode']
   })
   await text('Video 1.0 · Slides 1.0')
   await click('Update')
@@ -129,9 +127,22 @@ try {
   assert.ok((await $('[data-do=copy]').count()) >= 3)
   await link('Delegation')
   await text('Delegation presets')
+  await $('[data-preset=iteration][aria-pressed=true]').waitFor()
+  await $('[data-preset=balanced]').click()
   await $('[data-preset=balanced][aria-pressed=true]').waitFor()
   assert.equal(await $('#view select').count(), 0)
   await shot('delegation')
+  await $('[data-preset=iteration]').click()
+  await $('[data-preset=iteration][aria-pressed=true]').waitFor()
+  await page.getByText('Opus, Sol or Sonnet are suggested lead models.', { exact: false }).waitFor()
+  assert.match(
+    await $('.dg-route').filter({ hasText: 'Output QA' }).innerText(),
+    /Astra[\s\S]+Fable[\s\S]+Opus/
+  )
+  assert.match(
+    await $('.dg-route').filter({ hasText: 'Edit assembly and technical checks' }).innerText(),
+    /Sonnet[\s\S]+Sol/
+  )
   await $('[data-preset=quality]').click()
   await $('[data-preset=quality][aria-pressed=true]').waitFor()
   assert.match(await $('.dg-route').last().innerText(), /Opus[\s\S]+Astra/)

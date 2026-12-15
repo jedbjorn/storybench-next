@@ -8,14 +8,12 @@ import { tmpdir } from 'node:os'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 import { start } from '../lib/server.js'
-import { pluginCheckout, pluginDirectory, pluginName } from '../lib/agents.js'
+import { nativePlugin } from '../lib/agents.js'
 import { python } from './test-platform.js'
 
-const checkout = process.env.STORYBENCH_TEST_PLUGINS || pluginCheckout()
-const plugin = checkout && resolve(pluginDirectory(checkout), pluginName('presentation-pipeline'))
-if (!plugin || !existsSync(join(plugin, 'tools/build.py'))) {
-  console.log('SKIP clip review. Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout.')
-  process.exit(0)
+const plugin = nativePlugin('storybench-slides')
+if (!existsSync(join(plugin, 'tools/build.py'))) {
+  throw Error('Missing bundled deck builder.')
 }
 
 const exec = promisify(execFile)

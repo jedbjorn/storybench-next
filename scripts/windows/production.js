@@ -50,7 +50,7 @@ try {
   // The installer can repair an existing installation in place.
   cpSync(join(downloads, 'msys64/ucrt64'), native, { recursive: true })
   copyFileSync(join(downloads, 'eng.traineddata'), join(data, 'eng.traineddata'))
-  await prepareProduction(join(app, 'ai-plugins/plugins/windows'), runtimeEnv(), progress)
+  await prepareProduction(join(app, 'app/plugins'), runtimeEnv(), progress)
   writeFileSync(log, 'Production checks passed.\n')
 } catch (error) {
   progress(error.message)

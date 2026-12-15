@@ -54,7 +54,7 @@ if ($Production) {
     }
     $env:UV_OFFLINE = '1'
     $env:HF_HUB_OFFLINE = '1'
-    & "$app\runtime\node.exe" "$app\app\lib\production-tools.js" "$app\ai-plugins\plugins\windows"
+    & "$app\runtime\node.exe" "$app\app\lib\production-tools.js"
     if ($LASTEXITCODE) { throw 'Installed production tools failed the offline checks' }
 } else {
     Run-Setup $installer 'repair' '/TASKS="media"'

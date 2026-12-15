@@ -6,23 +6,31 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { pluginDirectory, pluginName } from '../lib/agents.js'
+import { nativePlugin } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 import { python, windows } from './test-platform.js'
 
-const checkout = process.env.STORYBENCH_TEST_PLUGINS
-const tool =
-  checkout && resolve(pluginDirectory(checkout), pluginName('video-pipeline'), 'tools/thumbnail_set.py')
+const tool = resolve(nativePlugin('storybench-video'), 'tools/thumbnail_set.py')
 const run = promisify(execFile)
+
+test('thumbnail layout sets explain the missing optional layout and do not write an output', async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), 'storybench proofs-'))
+  t.after(() => rm(temp, { recursive: true, force: true }))
+  const brand = resolve(nativePlugin('storybench-video'), 'templates/brand/brand.json')
+  const output = join(temp, 'proofs')
+  await assert.rejects(run(python, ['-B', tool, brand, output, '--list']), {
+    stderr: /creator-provided layout file.*layouts\.json.*Use thumbnail\.py/
+  })
+  assert.equal(existsSync(output), false)
+})
 
 test(
   'Thumbnail pipeline produces local proofs, a saved choice and a three-page editable Canva ZIP',
   {
-    skip: !checkout
-      ? 'Set STORYBENCH_TEST_PLUGINS to a trusted ai-plugins checkout'
-      : windows &&
-        !existsSync(tool) &&
-        'The Windows pipeline provides local JPG proofs through thumbnail.py',
+    skip:
+      windows &&
+      !process.env.STORYBENCH_TEST_GRAPHICS &&
+      'Requires the optional production graphics tools',
     timeout: 30000
   },
   async (t) => {
@@ -32,7 +40,14 @@ test(
     const { id } = await store.create({ name: 'Feature tour', template: 'walkthrough' })
     const options = {
       cwd: temp,
-      env: { PATH: process.env.PATH, HOME: temp, TMPDIR: temp },
+      env: {
+        ...process.env,
+        HOME: temp,
+        TMPDIR: temp,
+        LC_ALL: 'C',
+        PYTHONCOERCECLOCALE: '0',
+        PYTHONUTF8: '0'
+      },
       timeout: 15000
     }
     const face = windows || process.platform === 'darwin' ? 'Arial' : 'DejaVu Sans'
@@ -68,7 +83,7 @@ test(
       join(temp, 'thumbnail-templates', 'layouts.json'),
       JSON.stringify({ tutorial: layout })
     )
-    const ideas = ['Enable notifications', 'Choose alerts', 'Your notification settings'].map(
+    const ideas = ['Enable notifications', 'Choisir les alertes été', 'Your notification settings'].map(
       (title, i) => ({
         layout: 'tutorial',
         title,
@@ -96,6 +111,8 @@ test(
       python,
       [
         '-I',
+        '-X',
+        'utf8',
         '-c',
         `import zipfile
 with zipfile.ZipFile("proofs/canva.zip") as z:

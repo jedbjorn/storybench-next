@@ -334,3 +334,124 @@ test('questions expire without approval and accept one reply only from the activ
   assert.equal(read.turns[0].reply, 'A')
   assert.deepEqual(read.turns[0].questions[0].answers, ['A'])
 })
+
+test('waiting on a worker resumes the lead once, in the same turn, with the final evidence', async (t) => {
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let leads = 0
+  let workerId
+  const session = randomUUID()
+  const dispatch = (token, name, args = {}) =>
+    chat.dispatch(
+      { root: store.root, session, token, name, args: { projectId: p.id, ...args } },
+      { waitMs: 5 }
+    )
+  const { chat, store, p, call, input } = await setup(t, async (x) => {
+    if (x.env.STORYBENCH_WORKER) {
+      x.onUsage({ input: 400, output: 9, complete: true })
+      await finish.promise
+      x.onText('Work in progress. '.repeat(400))
+      x.onText('Proof at Work/check.json')
+      return
+    }
+    leads++
+    x.onUsage({ input: 50, output: 1, complete: false })
+    x.onUsage({ input: 99, output: 8, complete: true })
+    const token = x.mcp.env.STORYBENCH_TURN
+    if (leads === 1) {
+      x.onSession('native-thread')
+      const a = await dispatch(token, 'delegate_task', { role: 'design', task: 'Review the timeline' })
+      workerId = a.workerId
+      const status = await dispatch(token, 'agent_status', { workerId })
+      assert.equal(status.task, undefined)
+      assert.equal(status.usage, undefined)
+      await assert.rejects(dispatch(undefined, 'wait_for_workers'), /resumable/)
+      await assert.rejects(dispatch(randomUUID(), 'wait_for_workers'), /ended/)
+      const pause = await dispatch(token, 'wait_for_workers', { workerIds: [workerId] })
+      assert.equal(pause.paused, true)
+      await assert.rejects(dispatch(token, 'wait_for_workers'), /already scheduled/)
+      x.onText('I’ll wait for the review.')
+      started.resolve()
+    } else {
+      assert.equal(x.sessionId, 'native-thread')
+      assert.match(x.prompt, /Proof at Work\/check.json/)
+      const done = await dispatch(token, 'wait_for_workers', { workerIds: [workerId] })
+      assert.equal(done.paused, false)
+      assert.equal(done.workers.length, 1)
+      x.onText('Review verified.')
+    }
+  })
+  chat.connect(4716)
+  await chat.setup('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'design',
+        label: 'Design',
+        choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
+      }
+    ]
+  })
+  const lead = await call(input)
+  await Promise.race([started.promise, delay(2500, undefined, { ref: false })])
+  await delay(5)
+  const waiting = await call({ action: 'read' })
+  assert.equal(waiting.live?.status, 'Waiting for workers', waiting.turns.at(-1)?.error)
+  assert.equal(waiting.live.id, lead.live.id)
+  finish.resolve()
+  for (let i = 0; i < 100 && (await call({ action: 'read' })).live; i++) await delay(5)
+  const result = await call({ action: 'read' })
+  assert.equal(leads, 2)
+  assert.equal(result.turns.length, 1)
+  const turn = result.turns[0]
+  assert.equal(turn.error, null)
+  assert.equal(turn.reply, 'I’ll wait for the review.\n\nReview verified.')
+  assert.equal(turn.usage.input, 198)
+  assert.equal(turn.workers[0].task, 'Review the timeline')
+  assert.equal(turn.workers[0].report.length, 4000)
+  assert.equal(result.usageTotals.input, 598)
+})
+
+test('Stop during a local wait cancels the worker without another lead request', async (t) => {
+  let leads = 0
+  const { chat, store, call, p, input } = await setup(t, async (x) => {
+    if (x.env.STORYBENCH_WORKER) return delay(60000, null, { signal: x.signal })
+    leads++
+    x.onSession('thread-1')
+    const session = randomUUID()
+    const invoke = (name, args) =>
+      chat.dispatch({
+        session,
+        root: store.root,
+        token: x.mcp.env.STORYBENCH_TURN,
+        name,
+        args: { projectId: p.id, ...args }
+      })
+    await invoke('delegate_task', { role: 'design', task: 'Review' })
+    await invoke('wait_for_workers', {})
+    x.onText('Waiting for review.')
+  })
+  chat.connect(4716)
+  await chat.setup('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'design',
+        label: 'Design',
+        choices: [{ provider: 'codex', model: 'custom[1m]', effort: '' }]
+      }
+    ]
+  })
+  const lead = await call(input)
+  const read = () => call({ action: 'read' })
+  for (let i = 0; i < 100 && (await read()).live?.status !== 'Waiting for workers'; i++) await delay(10)
+  assert.equal((await read()).live.status, 'Waiting for workers')
+  await call({ action: 'stop', turn: lead.live.id })
+  for (let i = 0; i < 100 && (await read()).live; i++) await delay(10)
+  const turn = (await read()).turns[0]
+  assert.equal(turn.error, 'Stopped')
+  assert.equal(turn.workers[0].status, 'Stopped')
+  assert.equal(leads, 1)
+})

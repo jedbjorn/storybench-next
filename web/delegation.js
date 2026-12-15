@@ -3,6 +3,7 @@ import { esc, icon } from './ui.js'
 const tabs = { plugins: 'Plugins', delegation: 'Delegation', setup: 'MCP setup' }
 const clients = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' }
 const presets = [
+  ['iteration', 'Iteration', 'Creator-led arcs, premium design and output checks', 'repeat'],
   ['balanced', 'Balanced', 'High effort with a lighter review option', 'scale'],
   ['eco', 'Eco', 'Lower effort across roles', 'leaf'],
   ['quality', 'Quality', 'High effort across roles', 'sparkles']
@@ -37,10 +38,10 @@ function pluginPage({ ready, source, providers, error }) {
   const pending = providers.filter((p) => p.available && !p.installed)
   const next = `<a class="textlink" href="#agents/delegation">View delegation presets ${icon('arrow-right', 15)}</a>`
   return `<div class="bar"><h2>Production plugins</h2>${refresh()}</div>
-    <p>Install both pipelines to build video drafts and live slide decks. You can skip this step and work with existing files.</p>
+    <p>Browser chat includes Storybench Video and Slides. Install these plugins only for use in your own CLI sessions.</p>
     <article class="dg-plugins panel">
-      <div class="dg-pair"><div><span>${icon('clapperboard', 24)}</span><div><h3>Video pipeline</h3><small>Cuts, captions and thumbnails</small></div></div>
-      <div><span>${icon('presentation', 24)}</span><div><h3>Presentation pipeline</h3><small>Slides, reveals and speaker notes</small></div></div></div>
+      <div class="dg-pair"><div><span>${icon('clapperboard', 24)}</span><div><h3>Storybench Video</h3><small>Cuts, captions and thumbnails</small></div></div>
+      <div><span>${icon('presentation', 24)}</span><div><h3>Storybench Slides</h3><small>Slides, reveals and speaker notes</small></div></div></div>
       ${error ? `<p class="warning">${esc(error)}</p>` : ''}
       <div class="dg-client-list">${providers
         .map(
@@ -57,7 +58,7 @@ function pluginPage({ ready, source, providers, error }) {
         </div>`
         )
         .join('')}</div>
-        <div class="dg-source">${icon(ready ? 'folder-check' : 'download', 16)}<small>${ready ? 'Local source · ' + esc(source) : 'Installing requires a download from github.com/jedbjorn/ai-plugins.'}</small></div>
+        <div class="dg-source">${icon(ready ? 'folder-check' : 'alert-circle', 16)}<small>${ready ? 'Included with Storybench · ' + esc(source) : 'Reinstall Storybench to restore the bundled tools.'}</small></div>
     </article>
     <div class="bar dg-next">${pending.length ? `<button data-dg="install-all" class="btn primary">${icon('package-plus', 16)} Install for ${pending.length > 1 ? 'all detected clients' : esc(pending[0].name)}</button>` : ''}${next}</div>
     <p class="dg-help">Restart your clients after installation. To use Storybench outside the app, <a href="#agents/setup" class="textlink">copy your MCP setup</a>.</p>`
@@ -68,13 +69,11 @@ function pluginManager(el, { api, promptForm, toast }) {
   const load = async (action = 'status', providers = []) => {
     el.setAttribute('aria-busy', 'true')
     if (action === 'install')
-      el.innerHTML =
-        '<p role="status">Preparing production tools and local Whisper. The first download may take several minutes…</p>'
+      el.innerHTML = '<p role="status">Installing the bundled Storybench plugins…</p>'
     try {
       state = await api('plugins', {
         action,
-        providers,
-        ...(action === 'install' && !state.ready ? { download: true } : {})
+        providers
       })
       el.innerHTML = pluginPage(state)
       if (action !== 'status')
@@ -110,21 +109,14 @@ function pluginManager(el, { api, promptForm, toast }) {
           `<li><b>${esc(p.name)}</b> · ${p.id === 'opencode' ? 'Skills for this library' : 'Plugins for your user account'}</li>`
       )
       .join('')
-    const download = !remove && !state.ready
     promptForm(
-      (remove ? 'Remove' : update ? 'Update' : 'Install') + ' both pipelines?',
+      (remove ? 'Remove' : update ? 'Update' : 'Install') + ' both plugins?',
       `
       <ul class="dg-plan">${list}</ul>
-      <p>${remove ? 'Your productions and plugin source stay on disk.' : download ? 'This downloads a pinned copy of github.com/jedbjorn/ai-plugins. Only install code you trust.' : 'Use the local plugins in ' + esc(state.source) + '. Only install code you trust.'}</p>
-      ${remove ? '' : '<p>Setup runs the pipeline checks and prepares local Whisper with Python 3.12 and uv. The first model download is about 1.6 GB. Audio stays on your computer.</p>'}
+      <p>${remove ? 'Your productions and plugin source stay on disk.' : 'Use the bundled plugins in ' + esc(state.source) + '. Only install code you trust.'}</p>
+      ${remove ? '' : '<p>Production dependencies and local speech recognition are separate installer options. This step only adds the CLI entry points.</p>'}
       <p>Restart the selected clients for the changes to take effect.</p>`,
-      remove
-        ? 'Remove plugins'
-        : download
-          ? 'Download and install'
-          : update
-            ? 'Update plugins'
-            : 'Install plugins',
+      remove ? 'Remove plugins' : update ? 'Update plugins' : 'Install plugins',
       () =>
         load(
           remove ? 'remove' : 'install',
@@ -266,7 +258,8 @@ function delegationEditor(el, { api, toast, promptForm }) {
     <div class="bar dg-table-heading"><h2>${name} ${customized ? badge('Customized') : ''}</h2><div class="actions">
       ${editing ? `<button class="btn" data-dg="role" ${roles.length >= 24 ? 'disabled' : ''}>${icon('plus', 16)} Add role</button>` : `<button class="btn" data-dg="customize">${icon('pencil', 15)} Customize preset</button>`}
     </div></div>
-    <p>${editing ? 'Order your preferred clients and models for each role. Saving keeps these choices with this preset.' : 'Storybench tries each role’s choices in order. If none are available, the lead handles the work.'}</p>
+    <p>${editing ? 'Order your preferred clients and models for each role. Saving keeps these choices with this preset.' : preset === 'iteration' ? 'Review proposed arcs in Storybench before spending on design or rendering. Storybench reuses the brief, skips design for precise fixes and checks each new output.' : 'Storybench tries each role’s choices in order. If none are available, the lead handles the work.'}</p>
+    ${preset === 'iteration' && !editing ? '<p class="dg-help">Opus, Sol or Sonnet are suggested lead models. Choose your lead in <strong>Agent → Model settings</strong>.</p>' : ''}
     ${warnings.length && !editing ? `<details class="dg-warnings"><summary>${warnings.length} availability note${warnings.length === 1 ? '' : 's'}</summary><ul>${warnings.map((w) => '<li>' + esc(w) + '</li>').join('')}</ul></details>` : ''}
     <div class="dg-table ${editing ? '' : 'dg-summary'}">${editing ? routeTable(state, clientNames(catalogs, roles)) || '<p>Add a role to choose its preferred clients.</p>' : modelSummary(state)}</div>
     ${

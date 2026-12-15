@@ -1,0 +1,16 @@
+{
+ "title": "{{title}}",
+ "description": "",
+ "context": ["", ""],
+ "status": "",
+ "slides": [
+  {"id": "opening", "title": "Opening", "eyebrow": "", "layout": "title", "minutes": 1,
+   "heading": "The promise of the talk,\nin *a few words.*",
+   "lede": "",
+   "notes": []},
+  {"id": "closing", "title": "Closing", "eyebrow": "", "layout": "closing", "minutes": 1,
+   "heading": "What happens *next.*",
+   "lede": "",
+   "notes": []}
+ ]
+}

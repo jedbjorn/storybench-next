@@ -4,8 +4,8 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.3](https://github.com/jedbjorn/storybench-next/releases/download/v2.3.0/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/tag/v2.3.0) includes a SHA-256 checksum.
-2. Run setup with your normal Windows account. It includes a private Node runtime and both Windows pipeline sources. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For video and slide creation, select **Install production tools for agents** too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
+1. Download [Storybench 2.4](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/latest) includes a SHA-256 checksum.
+2. Run setup with your normal Windows account. It includes a private Node runtime and both Storybench plugins. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For video and slide creation, select **Install production tools for agents** too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Check any production setup error in `media/production/setup.log` inside the installation folder. The sample and manual review work without those clients.
 
@@ -30,33 +30,29 @@ cd storybench-next
 ./install.sh --deps --plugins
 ```
 
-* `--deps` lets Homebrew install or upgrade packages on macOS. On an up-to-date Arch system it invokes `sudo pacman -S --needed` for dependencies. The app itself installs in your home directory. Omit the flag if your machine already has the tools or your employer manages them.
-* `--plugins` uses your existing trusted `~/Repos/ai-plugins` checkout, including local edits. When absent, it clones [the tested revision](https://github.com/jedbjorn/ai-plugins/commit/6231acae566ab782a92ac4f11677bcece53772ca) there. It tests both pipelines and prepares [local Whisper](agents.md#local-transcription), including the default model download of about 1.6 GB. Leave it off for a standalone workspace. The sample and manual work do not need the pipelines.
+* `--deps` lets Homebrew install or upgrade packages on macOS. On an up-to-date Arch system it invokes `sudo pacman -S --needed` for dependencies. The runtime stays in your home directory. Omit the flag if your machine already has the tools or your employer manages them.
+* `--plugins` checks the [bundled plugins](native-plugins.md) and prepares [local Whisper](agents.md#local-transcription), including the default model download of about 1.6 GB. Leave it off for manual review and the sample. Terminal client registration is separate.
 * `--no-open` finishes installation without starting the app. Use `./install.sh --verify` to check the installed launcher and CLI.
 
-The app needs Node.js 24+, npm, FFmpeg with ffprobe, Poppler and a local filesystem with SQLite locking and hard links. On Arch include xdg-utils, python-gobject and a StatusNotifierItem host for the tray, plus libnotify for startup warnings. KDE has tray support. On GNOME use an AppIndicator extension or the application menu actions. Both plugin checks cover Python, Pillow and media dependencies. Website downloads, additional speech models, provider accounts and Canva remain separate.
+The app needs Node.js 24+, npm, FFmpeg with ffprobe (including the `fd` protocol and the `scale` filter’s `reset_sar` option for video editing), Poppler and a local filesystem with SQLite locking and hard links. On Arch include xdg-utils, python-gobject and a StatusNotifierItem host for the tray, plus libnotify for startup warnings. KDE has tray support. On GNOME use an AppIndicator extension or the application menu actions. Both plugin checks cover Python, Pillow and media dependencies. Website downloads, additional speech models, provider accounts and Canva remain separate.
 
 ### macOS
 
-Open **Storybench Next** in **Finder → Home → Applications**. Drag it to the Dock if useful. The installer uses the system AppleScript compiler, AppKit and a local ad hoc signature. This release has no Apple Developer ID or notarized download. Use a work Mac only where local builds are allowed.
+Open **Storybench Next** from **Finder → Applications** or Spotlight. Setup installs a real app in `/Applications` on a writable Mac, with `~/Applications` as a fallback. It prints the installed location. No dragging or administrator password is needed for the app. An upgrade replaces the old managed shortcut, preserves unrelated apps and stops if the managed copy was modified. The installer uses the system AppleScript compiler, AppKit and a local ad hoc signature. This release has no Apple Developer ID or notarized download. Use a work Mac only where local builds are allowed.
 
 In the menu bar, **Open Storybench** returns to the workspace, **Show Library in Finder** opens the actual files and **Quit Storybench** stops the server the app launched. A server you started in Terminal stays under your control. This build has been exercised on an Apple Silicon macOS 26.6.2 VM. Intel Homebrew paths are supported in code and covered by path-selection tests, with no Intel hardware run yet.
 
 ![The installed Mac app reviewing the second stage of the sample deck with Command-Enter feedback](mac-review.png)
 
-The Mac adapter generates a copy of the two pipelines under `~/.local/share/storybench-next/ai-plugins/plugins/macos`. It adapts browser discovery, font paths and agent setup while preserving the deck runtime. This is a local MCP integration. It does not publish or install a new marketplace plugin. Keep custom edits in your source checkout or your production. Re-preparing replaces the marked generated folder. For a different trusted source, run this from the Storybench checkout and restart Storybench and the client.
-
-```sh
-node scripts/prepare-macos-plugins.js "/path/to/ai-plugins"
-```
+Each release includes the Storybench video and slide tools, templates and step guides. The app supplies the Homebrew search path to workers.
 
 For manual pipeline checks use the same Python as the installer.
 
 ```sh
 export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"
-P="$HOME/.local/share/storybench-next/ai-plugins/plugins/macos"
-python3 "$P/video-pipeline/tools/channel.py" check --deep
-python3 "$P/presentation-pipeline/tools/deck.py" check --deep
+P="$HOME/.local/share/storybench-next/current/plugins"
+python3 "$P/storybench-video/tools/channel.py" check --deep
+python3 "$P/storybench-slides/tools/deck.py" check --deep
 ```
 
 ### Arch Linux
@@ -86,7 +82,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## In-app updates
 
-Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.3.0. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.3.0, 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.4.0. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 

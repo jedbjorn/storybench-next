@@ -2,6 +2,7 @@ import { assetDefaults } from './assets.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
+import { mountArcs } from './arcs.js'
 import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
@@ -69,6 +70,7 @@ const chat = createChat({
     if (
       modal.open ||
       page === 'direction' ||
+      page === 'arcs' ||
       page === 'review' ||
       (page === 'release' &&
         ($('#view [data-dirty]') ||
@@ -131,6 +133,7 @@ function home() {
 function project() {
   const tabs = {
     story: 'Story',
+    ...(p.mode === 'video' ? { arcs: 'Arcs' } : {}),
     assets: 'Assets',
     ...(p.options.length ? { options: 'Compare' } : {}),
     review: 'Review',
@@ -249,8 +252,8 @@ async function render() {
           (f) => f.id === detail && f.kind === (tab === 'review' ? 'draft' : 'release') && f.mode
         )
       : null
-  if (sample) {
-    p = { ...p, mode: sample.mode }
+  if (sample || (p && tab === 'arcs' && p.mode !== 'video')) {
+    p = { ...p, mode: sample?.mode ?? 'video' }
   }
   if (p && tab === 'release') {
     // Switching between Staged and Consumed should never ZIP hidden cards.
@@ -277,9 +280,9 @@ async function render() {
           ? agentSettings(data, id)
           : '<div id="view"></div>') +
     '</div></main>'
-  let reviewContext
+  let viewContext
   const selection = page === 'release' && sample ? new Set([sample.id]) : picked
-  chat.bind(p, page, data.root, selection, () => reviewContext?.())
+  chat.bind(p, page, data.root, selection, () => viewContext?.())
   const view = $('#view')
   if (page === 'agents' && view) {
     mountSettings(view, { api, section: id, promptForm, toast })
@@ -329,7 +332,18 @@ async function render() {
       toast('Retention settings saved')
     }
   } else if (p) {
-    if (['review', 'release'].includes(page)) {
+    if (page === 'arcs') {
+      const arcs = mountArcs(view, {
+        project: p,
+        roundId: detail,
+        api,
+        toast,
+        compose: chat.compose,
+        changed: chat.context
+      })
+      viewContext = arcs.context
+      teardown = arcs.close
+    } else if (['review', 'release'].includes(page)) {
       teardown = mountGallery(view, {
         page,
         api,
@@ -339,7 +353,7 @@ async function render() {
         render,
         promptForm,
         bindReview: (read) => {
-          reviewContext = read
+          viewContext = read
         },
         changed: chat.context,
         show,
@@ -500,6 +514,11 @@ document.addEventListener('click', async (e) => {
     case 'mode':
       if (id !== p.mode) {
         picked.clear()
+        if (page === 'arcs' && id === 'slides') {
+          await post('update', { revision: p.revision, patch: { mode: id } })
+          location.hash = 'p/' + pid
+          break
+        }
         await save({ mode: id })
       }
       break

@@ -28,6 +28,12 @@ jobs:
           node test/deliverables.browser.js
           node test/assets.browser.js
           node test/library.browser.js
+          node test/arcs.browser.js
+          app="$HOME/.local/share/storybench-next/current"
+          cp -R test "$app/"
+          (cd "$app" && node --test test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js)
+          test ! -L "$HOME/Applications/Storybench Next.app"
+          if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
           bash install.sh --uninstall
   windows:
     runs-on: windows-2025
@@ -48,13 +54,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
           $env:TEMP = "$env:LOCALAPPDATA\Temp"
           $env:TMP = $env:TEMP
-          $env:STORYBENCH_TEST_PLUGINS = "$app\ai-plugins"
           Copy-Item test "$app\app\test" -Recurse
           Set-Location "$app\app"
           node --test "test/*.test.js"
           $failed = @()
           if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','library.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','queue.browser','questions.browser') {
+          foreach ($script in 'browser','deliverables.browser','assets.browser','library.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
             node "test/$script.js"
             if ($LASTEXITCODE) { $failed += $script }
           }

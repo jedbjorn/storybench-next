@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, writeFile, readFile, symlink, lstat, rm } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, writeFile, readFile, symlink, lstat, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -85,6 +85,20 @@ test(
     assert.throws(verify, /Cannot load the Storybench runtime/)
     await symlink(resolve('lib'), join(release, 'lib'))
     verify()
+    // New releases have a physical app, replacing the older symlink.
+    await rm(app)
+    const original = join(release, 'Storybench Next.app')
+    await mkdir(join(original, 'Contents/Resources'), { recursive: true })
+    await writeFile(join(original, 'Contents/Resources/storybench-launcher'), base + '\n')
+    await cp(original, app, { recursive: true })
+    assert.ok(!(await lstat(app)).isSymbolicLink())
+    verify()
+    const edited = join(app, 'custom-file')
+    await writeFile(edited, 'preserve')
+    assert.throws(verify, /changed application/)
+    assert.throws(uninstall, /changed application/)
+    assert.equal(await readFile(edited, 'utf8'), 'preserve')
+    await rm(edited)
     uninstall()
     for (const item of [release, launcher, app, join(base, 'current')])
       await assert.rejects(lstat(item), { code: 'ENOENT' })

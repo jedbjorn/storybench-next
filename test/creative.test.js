@@ -7,7 +7,6 @@ import { dirname, join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcp } from '../lib/mcp.js'
-import { pluginDirectory, pluginName } from '../lib/agents.js'
 import { Store } from '../lib/store.js'
 
 async function session(t) {
@@ -97,28 +96,10 @@ test('Live deck registration retains the original directory and rejects arbitrar
 
 test('Creative pipeline guidance is scoped to production steps', async (t) => {
   const { root, project, call } = await session(t)
-  const checkout = join(root, '.pipeline-fixture')
-  const before = process.env.STORYBENCH_PLUGINS
-  process.env.STORYBENCH_PLUGINS = checkout
-  t.after(() => {
-    if (before === undefined) delete process.env.STORYBENCH_PLUGINS
-    else process.env.STORYBENCH_PLUGINS = before
-  })
-  for (const [mode, plugin, entry, step] of [
-    ['video', 'video-pipeline', 'channel.py', 'draft'],
-    ['slides', 'presentation-pipeline', 'deck.py', 'build']
+  for (const [mode, step] of [
+    ['video', 'draft'],
+    ['slides', 'build']
   ]) {
-    const base = join(pluginDirectory(checkout), pluginName(plugin))
-    for (const relative of [
-      'delegation.md',
-      'tools/' + entry,
-      'skills/setup/SKILL.md',
-      'skills/' + step + '/SKILL.md'
-    ]) {
-      const file = join(base, relative)
-      mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, 'fixture')
-    }
     const guidance = async (step) =>
       (await call('pipeline_skill', { projectId: project.id, mode, step })).handoff.join(' ')
     const creative = await guidance(step)

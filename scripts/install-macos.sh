@@ -20,8 +20,22 @@ done
 base="${HOME:?}/.local/share/storybench-next"
 launcher="$HOME/.local/bin/storybench-next"
 entry="$base/current/scripts/macos/cli"
-app="$HOME/Applications/Storybench Next.app"
-app_entry="$base/current/Storybench Next.app"
+bundle='Storybench Next.app'
+user_app="$HOME/Applications/$bundle"
+system_app="/Applications/$bundle"
+app_entry="$base/current/$bundle"
+app="$user_app"
+# A private HOME (including CI or a portable install) must never touch a
+# machine-wide application. Never request elevation for a shared install.
+account_home=$(/usr/bin/dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null || true)
+if [[ "$account_home" == "NFSHomeDirectory: $HOME" && -d /Applications && ! -L /Applications ]]; then
+  marker="$system_app/Contents/Resources/storybench-launcher"
+  if [[ ! -L "$system_app" && -f "$marker" && ! -L "$marker" && $(<"$marker") == "$base" ]]; then
+    app="$system_app"
+  elif [[ "$mode" == install && -w /Applications && ! -e "$system_app" && ! -L "$system_app" && ( ! -e "$user_app" || -L "$user_app" ) ]]; then
+    app="$system_app"
+  fi
+fi
 managed() {
   [[ -d "$1" && ! -L "$1" && -f "$1/.storybench-release" && ! -L "$1/.storybench-release" ]] &&
     [[ $(<"$1/.storybench-release") = "storybench-next:$1" ]]
@@ -33,13 +47,24 @@ check_link() {
 }
 check_install() {
   check_link "$launcher" "$entry"
-  check_link "$app" "$app_entry"
   if [[ -e "$base/current" || -L "$base/current" ]]; then
     [[ -L "$base/current" ]] || die "Preserving unrelated directory: $base/current"
     local target
     target=$(readlink "$base/current")
     [[ "$target" =~ ^release-[a-zA-Z0-9._-]+$ ]] && managed "$base/$target" ||
       die "Unrecognized installation in $base"
+  fi
+  if [[ -L "$app" ]]; then
+    check_link "$app" "$app_entry"
+  elif [[ -e "$app" ]]; then
+    local stamp="$app/Contents/Resources/storybench-launcher"
+    [[ -d "$app" && -d "$app_entry" && ! -L "$app_entry" &&
+       -f "$stamp" && ! -L "$stamp" && $(<"$stamp") == "$base" ]] &&
+      diff -qr "$app_entry" "$app" >/dev/null ||
+      die "Preserving unrelated item or changed application: $app"
+  fi
+  if [[ "$app" != "$user_app" && -L "$user_app" ]]; then
+    check_link "$user_app" "$app_entry"
   fi
 }
 check_runtime() (
@@ -59,7 +84,11 @@ verify() {
 check_install
 if [[ $mode == --verify ]]; then verify; exit 0; fi
 if [[ $mode == --uninstall ]]; then
-  for link in "$launcher" "$app" "$base/current"; do
+  if [[ -d "$app" && ! -L "$app" ]]; then
+    # check_install compared every file to the active managed release.
+    rm -rf -- "$app"
+  fi
+  for link in "$launcher" "$user_app" "$base/current"; do
     if [[ -L "$link" ]]; then unlink "$link"; fi
   done
   for release in "$base"/release-*; do
@@ -98,21 +127,44 @@ node -e 'if (+process.versions.node.split(".")[0] < 24) process.exit(1)' || die 
 src=$(cd "$(dirname "$0")/.." && pwd)
 version=$(cd "$src" && node -p 'require("./package.json").version')
 [[ "$version" =~ ^[a-zA-Z0-9._-]+$ ]] || die 'Invalid version.'
-mkdir -p "$base" "$HOME/Applications" "$HOME/.local/bin"
+mkdir -p "$base" "${app%/*}" "$HOME/.local/bin"
 release=$(mktemp -d "$base/release-$version.XXXXXXXX")
-trap 'rm -rf -- "$release"' EXIT
+stage=''
+linked=no
+installed=no
+promoted=no
+previous=$(readlink "$base/current" || true)
+rollback() {
+  set +e
+  if [[ "$promoted" == yes ]]; then
+    if [[ -n "$previous" ]]; then
+      ln -s "$previous" "$release/restore" && mv -fh "$release/restore" "$base/current" || return
+    else
+      unlink "$base/current"
+    fi
+  fi
+  if [[ "$linked" == yes ]]; then unlink "$launcher"; fi
+  if [[ -n "$stage" ]]; then
+    if [[ "$installed" == yes ]]; then mv "$app" "$stage/incomplete" || return; fi
+    if [[ -e "$stage/previous" || -L "$stage/previous" ]]; then
+      mv "$stage/previous" "$app" || return
+    fi
+    rm -rf -- "$stage"
+  fi
+  rm -rf -- "$release"
+}
+trap rollback EXIT
 (
   cd "$src"
   cp -R bin lib web plugins examples package.json package-lock.json "$release/"
   mkdir "$release/scripts" "$release/docs"
-  cp -R scripts/install-macos.sh scripts/macos scripts/prepare-macos-plugins.js "$release/scripts/"
-  cp docs/agents.md docs/desktop.md "$release/docs/"
+  cp -R scripts/install-macos.sh scripts/macos "$release/scripts/"
+  cp docs/*.md "$release/docs/"
   cd "$release"
   npm ci --prefer-offline --omit=dev --ignore-scripts --no-audit --no-fund
   chmod +x scripts/macos/cli scripts/install-macos.sh bin/storybench.js
   printf '%s\n' "$python_paths:$runtime$fallback" > runtime-path
   check_runtime "$release"
-  bundle='Storybench Next.app'
   osacompile -x -s -o "$bundle" scripts/macos/Storybench.applescript
   plist="$bundle/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string dev.storybench.next "$plist"
@@ -129,18 +181,36 @@ trap 'rm -rf -- "$release"' EXIT
   node scripts/macos/icon.js mark.png --template
   sips -z 40 40 mark.png --out "$bundle/Contents/Resources/StorybenchTemplate.png" >/dev/null
   rm -rf mark.iconset mark.png
+  printf '%s\n' "$base" > "$bundle/Contents/Resources/storybench-launcher"
   codesign --force --sign - "$bundle"
   codesign --verify --strict "$bundle"
   printf 'storybench-next:%s\n' "$release" > .storybench-release
   ln -s "${release##*/}" next
 )
+stage=$(mktemp -d "${app%/*}/.storybench-install.XXXXXXXX")
+ditto "$release/$bundle" "$stage/$bundle"
+codesign --verify --strict "$stage/$bundle"
 check_install
-if [[ ! -L "$launcher" ]]; then ln -s "$entry" "$launcher"; fi
-if [[ ! -L "$app" ]]; then ln -s "$app_entry" "$app"; fi
-# BSD mv -h replaces the link itself, preserving a working version until promotion.
+if [[ ! -L "$launcher" ]]; then ln -s "$entry" "$launcher"; linked=yes; fi
+# Stage on the destination volume. Keep the existing app (including the old
+# per-user symlink) until both the real bundle and CLI have been verified.
+if [[ -e "$app" || -L "$app" ]]; then mv "$app" "$stage/previous"; fi
+mv "$stage/$bundle" "$app"
+installed=yes
 mv -fh "$release/next" "$base/current"
-trap - EXIT
+promoted=yes
+check_install
 verify
+trap - EXIT
+if [[ "$app" != "$user_app" && -L "$user_app" && $(readlink "$user_app") == "$app_entry" ]]; then
+  unlink "$user_app"
+fi
+rm -rf -- "$stage"
+# Make the real app discoverable immediately in Spotlight and Open With.
+register='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+if [[ -x "$register" && "$account_home" == "NFSHomeDirectory: $HOME" ]]; then
+  "$register" -f "$app" || true
+fi
 printf 'Installed Storybench %s in %s\n' "$version" "$app"
 printf 'To uninstall, quit Storybench Next and run %q --uninstall\n' "$base/current/scripts/install-macos.sh"
 if [[ $launch == yes ]]; then open "$app"; fi

@@ -12,7 +12,7 @@ test(
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'Storybench dependencies '))
     t.after(() => rm(root, { recursive: true, force: true }))
-    const video = join(root, 'video-pipeline/tools')
+    const video = join(root, 'storybench-video/tools')
     await mkdir(video, { recursive: true })
     const log = join(root, 'commands')
     const env = { PATH: root, LOG: log }

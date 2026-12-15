@@ -6,58 +6,67 @@
 
 For individual decisions, open **Agent → Model settings → Tool permissions → Ask each time** before sending a message. Use **Allow once** or **Deny** for each request. The choice applies to new turns across this library on this desktop account, including queued messages when they start. A running turn keeps its original setting. Moving to a different library restores that library’s preference, which defaults to **Allow all**.
 
-CLI restrictions still apply. Storybench never answers creative questions for you. External worker requests, plugin installation and style proposals still need your approval.
+CLI restrictions still apply. New-footage previews for arc proposals and extra design passes have separate approval prompts. Storybench never answers creative questions for you. External worker requests, plugin installation and style proposals still need your approval.
 
 ## Set up the production tools
 
-Open **Connect agents → Plugins**. Install both pipelines for one client or select **Install for all detected clients**. Review the selected clients and source, then confirm once. This step is optional. On macOS and Arch Linux, the installer’s `--plugins` option prepares the local source and checks dependencies. The onboarding page connects it to the clients you choose. If it needs to download a checkout, the confirmation explains that first. Use `./install.sh --deps --plugins` to install external production dependencies such as FFmpeg and Pillow.
+The sidebar uses the app’s [native video and slide plugins](native-plugins.md). It loads the step you need through `pipeline_skill`. [Browser tool scope](browser-tools.md) covers the per-session overrides for Codex and Claude Code. Ordinary terminal sessions keep their own configuration. Use a separate client for optional connectors such as Canva.
 
-* Codex and Claude Code use a local marketplace named `storybench-local` for the desktop user. The generated packages include skills and tools. Connect optional services like Canva separately. Existing plugins from other marketplaces stay in place.
-* OpenCode gets two entry skills for this library. When working outside Storybench, start OpenCode in the library and connect its MCP server under **MCP setup**.
-* Refresh after changing a client. **Update** means the local plugin source or the bundled OpenCode skills have changed. Version suffixes identify local contents. On macOS, rerun `./install.sh --plugins` to prepare a new Mac copy after updating your source checkout. Storybench does not fetch newer upstream releases in the background.
-* **Reinstall** can restore missing managed files. **Remove** targets installations Storybench manages. Customized files are preserved. If setup reports edits, review the indicated directory before choosing how to reconcile them. Finish active work first and restart the selected clients after installation.
+For standalone CLI sessions, open **Connect agents → Plugins**. Review the selected clients and confirm once. This step is optional. Codex and Claude Code use the local `storybench-native` marketplace. OpenCode uses two library entry skills. Connect the same library under **MCP setup**. Restart the selected client after a change.
+
+* **Install both** registers Storybench Video and Storybench Slides. Upgrades retire verified, unchanged legacy copies managed by Storybench. Customized files and independent installations stay in place.
+* **Update** installs the bundled versions for a client. **Reinstall** can restore missing managed files. **Remove** targets managed installations. Finish active work first and review any reported custom edits.
+* Production setup is separate. Use the Windows installer option below or run `bash install.sh --deps --plugins` on macOS or Arch with the prerequisites in [desktop setup](desktop.md).
 
 ### Local transcription
 
 Production setup checks both pipelines, renders a test slide, reads text from a generated clip and loads the default Whisper model on the CPU. The first run uses `uv` to prepare Python 3.12 and `faster-whisper`, then downloads `large-v3-turbo` (about 1.6 GB) from Hugging Face. Subsequent installs reuse the user cache. Keep that cache if you plan to work offline. Setup uses no production footage.
 
-For transcription, ask the agent to call `pipeline_skill` with mode `video` and step `draft`. The result includes the platform setup under `shell` where needed, a dependency check and `speech` commands. The agent extracts a local 16 kHz mono WAV, runs the pipeline’s `transcribe.py` through `uv` and reads `transcript.txt` and `transcript.json` with word times. The same instructions apply to workers. Agents should ask before downloading a different model. Transcription runs locally. Text shared with a coding client can reach its provider.
+Ask for [local ingestion](video-ingest.md) with `video_ingest`. A probe reports audio and dimensions. Setting `transcribe: true` uses the installed offline model, defaults to English and saves reusable timed JSON. Specify the spoken language if different. The tool reports absent audio or silence so the agent can propose a [visual pass](video-scout.md). Share source frames only when cleared. Text or images seen by a coding client may reach its provider.
 
 ### Windows production tools
 
 For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and choose your client. The in-app connection is automatic. **MCP setup** is for external clients.
 
-The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. An existing trusted checkout in `$HOME\Repos\ai-plugins` takes precedence. You can change the source with `STORYBENCH_PLUGINS`. Check the displayed source before approving plugin installation. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
+The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
 
 ```powershell
 $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
-$tools = "$app\ai-plugins\plugins\windows"
+$tools = "$app\app\plugins"
 $prod = "$app\media\production"
 $env:Path = "$prod\python\Scripts;$prod\uv;$prod\ucrt64\bin;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
 $env:TESSDATA_PREFIX = "$prod\ucrt64\share\tessdata"
-python "$tools\presentation-pipeline-windows\tools\deck.py" check --deep
-python "$tools\video-pipeline-windows\tools\channel.py" check --deep
+python "$tools\storybench-slides\tools\deck.py" check --deep
+python "$tools\storybench-video\tools\channel.py" check --deep
 ```
 
-The [presentation](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/presentation-pipeline-windows) and [video](https://github.com/jedbjorn/ai-plugins/tree/0ca6dd6a9638a651dd613057dc8dea4a265e60bb/plugins/windows/video-pipeline-windows) guides cover additional tools for rendering, OCR and transcription. The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
+The bundled Windows video tools support individual thumbnails. Use **Assets → Compare images** for multiple previews.
 
 ## Choose who does the work
 
-Delegation starts automatically with **Balanced**. Open **Connect agents → Delegation** to switch presets. A click applies your choice immediately across all libraries, videos and slides on this desktop account. To change the order, client, model, effort or roles, choose **Customize preset → Save preset**. Each preset remembers its own edits. **Restore original preset** resets just the one you’re editing.
+New profiles start with **Iteration**. Upgrading preserves your saved preset and edits. Open **Connect agents → Delegation** to switch presets. A click applies your choice immediately across all libraries, videos and slides on this desktop account. To change the order, client, model, effort or roles, choose **Customize preset → Save preset**. Each preset remembers its own edits. **Restore original preset** resets just the one you’re editing.
 
-| Role | Balanced | Eco | Quality |
-| --- | --- | --- | --- |
-| Design | Astra, Fable, Opus · High | Same order · Medium | Same order · High |
-| Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High |
-| Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High |
+| Role | Balanced | Eco | Quality | Iteration |
+| --- | --- | --- | --- | --- |
+| Design | Astra, Fable, Opus · High | Same order · Medium | Same order · High | Astra, Fable, Opus · High |
+| Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High | Sonnet, Sol · High |
+| Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High | Astra, Fable, Opus · High |
+
+Use **Iteration** to discuss [story options](arc-proposals.md) before making a cut or to revise an existing draft. Its **Creative design** (`design`) and **Output QA** (`review`) roles use Astra or Fable, with Opus next. **Transcript summaries** (`research`) and **Edit assembly and technical checks** (`bulk`) use Sonnet or Sol. Opus, Sol and Sonnet are suggested lead models, selected separately in **Agent → Model settings**. Availability and your saved choices determine the models Storybench can actually launch.
+
+The [video iteration workflow](iteration.md) checks all required routes before spending tokens. It queues stages in order and stops if a required role is unavailable. Use ordinary delegation for separate tasks.
 
 Storybench checks each role against installed clients. The lead can run two workers at once and handles the work itself if no choice is available. Workers use their own client accounts and quota and may share production content with those providers.
 
 Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence for that assignment. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
 
-The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, collect short reports with `agent_status`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
+The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
 
-External MCP clients can use these tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
+When the in-app lead has no independent work left, it can call `wait_for_workers` with the IDs it needs, or omit them for all uncollected jobs. Storybench waits locally and returns reports directly when the jobs finish within the tool call. For longer jobs the lead ends its response and Storybench resumes the same native session with the results inside one sidebar turn. The continuation uses the same model, effort and permissions and can consume tokens. Stopping the turn prevents the continuation. A pending question takes priority. Use `agent_status` for one-off inspections or outside the sidebar.
+
+See [token usage](usage.md) to compare the lead and workers, and [local video editing](video-editing.md) for timeline revisions, reusable audio analysis and rendering.
+
+External MCP clients can use the other delegation tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
 
 Storybench stores the active preset and edits in `~/.local/state/storybench-next/delegation-presets.json`. Earlier delegation settings and pipeline profiles have no effect on routing. Sharing a production leaves your presets private.
 
@@ -138,23 +147,15 @@ Use the absolute executable path if the client's PATH differs from your shell.
 
 ### Use the video and slide pipelines
 
-On Windows, use the [included copies](#windows-production-tools). On Mac and Arch the optional [ai-plugins](https://github.com/jedbjorn/ai-plugins) checkout supplies
-the skills and production tools. Use `./install.sh --plugins` before connecting your agent.
-On macOS this generates a private Mac copy from your trusted checkout.
-See [Mac preparation and tool checks](desktop.md#macos). On Arch the tools run
-in place. For a manual Arch install use the following commands.
+The plugins come with every release. [Windows](#windows-production-tools) and [macOS](desktop.md#macos) include platform-specific instructions. On Arch run these checks from the installed app.
 
 ```sh
-git clone https://github.com/jedbjorn/ai-plugins "$HOME/Repos/ai-plugins"
-cd "$HOME/Repos/ai-plugins/plugins/arch-linux"
-python3 video-pipeline/tools/channel.py check --deep
-python3 presentation-pipeline/tools/deck.py check --deep
+cd "$HOME/.local/share/storybench-next/current"
+python3 plugins/storybench-video/tools/channel.py check --deep
+python3 plugins/storybench-slides/tools/deck.py check --deep
 ```
 
-The checks report missing dependencies and whether Whisper is cached. Use **Connect agents → Plugins** to prepare the model. If the checkout is elsewhere,
-set `STORYBENCH_PLUGINS` to its absolute top-level directory (the prepared root on macOS) when launching
-Storybench. Reopen the agent connection panel and register again after moving
-the installation, library or plugin checkout.
+Check production dependencies and whether Whisper is cached before requesting an edit. Refresh your client registration if you move the installation or library.
 
 OpenCode users can run `storybench-next skills --root "/path/to/library"`. This copies
 two small launchers into the library's `.opencode/skills/` directory and preserves
@@ -283,7 +284,7 @@ work retention policy. The files scope reports its `managed` status. Avoid
 copying intermediates into `Work` or running a second cleanup using the plugin.
 
 For a real local integration check on Arch, run
-`STORYBENCH_TEST_PLUGINS="$HOME/Repos/ai-plugins" node --test test/agents.test.js`.
+`node --test test/agents.test.js`.
 This uses FFmpeg to synthesize footage in a temporary workspace. The video
 plugin creates the project, resolves a paper edit and renders the cut.
 
@@ -325,7 +326,7 @@ Use an existing option's file ID to look up that one option. Check this list
 before generating alternatives or making a delivery. Re-registering an image
 with the same path updates its option metadata in place.
 
-Canva is optional through the agent's own connector, after opt-in. No automatic
+Canva is optional through a separate client’s connector after opt-in. No automatic
 uploads. Share only explicitly approved artwork and public copy. When approved,
 add `editUrl` such as `https://www.canva.com/design/DESIGN_ID/edit` and a
 one-based `page` inside the option. A local proof stays `local` even with a

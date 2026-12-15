@@ -1,0 +1,63 @@
+{
+ "version": 1,
+ "presenter": {
+  "name": "",
+  "role": "",
+  "organisation": "",
+  "contact": "",
+  "contact_href": ""
+ },
+ "brand": "brand/brand.json",
+ "language": "en",
+ "decks": {
+  "layout": "One folder per deck beside this file: brief.md (who it is for and what it must do), outline.md (the story, slide by slide), deck.json (the deck as data), assets/ (media, diagrams, custom slides), dist/ (the built deck; replaced on every build, never edited), review/ (contact sheets and check reports), export/ (the zip, the PDF, the video), README.md (state, decisions, what is real and what is illustrative). Made by deck.py new."
+ },
+ "speaking": {
+  "notes": true,
+  "usual_minutes": 15,
+  "rooms": "",
+  "second_screen": true,
+  "clicker": false
+ },
+ "evidence": {
+  "rule": "Product footage is the real product doing what it is shown doing. A wait may be shortened; a result is never made up. Fictional data in the real product is said to be fictional. A concept drawing is called an illustration, not a measurement.",
+  "numbers": "Every figure on a slide names its source, or says it is illustrative."
+ },
+ "privacy": {
+  "never_show": [],
+  "ask": [],
+  "outside_services": "Never send the owner's name, clients, projects or addresses to an outside service. Reading the owner's own public site, when they gave its address, is fine."
+ },
+ "delivery": {
+  "offline": true,
+  "outputs": [
+   "folder",
+   "zip"
+  ],
+  "video": {
+   "size": [
+    1920,
+    1080
+   ],
+   "fps": 30,
+   "sound": "silent"
+  },
+  "publish": "by hand",
+  "note": "The pipeline makes files and never uploads, posts or sends them. offline: the deck must open from its folder with no network. outputs: any of folder, zip, pdf, video."
+ },
+ "working": {
+  "agents": {
+   "delegate": true,
+   "design": [
+    "fable",
+    "opus"
+   ],
+   "bulk": [
+    "sonnet"
+   ],
+   "effort": "high",
+   "note": "Model families in order of preference; a session uses the first one available, so later entries are fallbacks or the cheaper choice. design: the story, the outline, every word the audience reads, the look. bulk: running the tools until the checks pass. Rules: delegation.md in the package."
+  }
+ },
+ "notes": {}
+}

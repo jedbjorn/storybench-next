@@ -50,12 +50,12 @@ test('preset edits are private, independent and shared by every library on this 
   await mkdir(dir, { recursive: true })
   const previous = join(dir, 'delegation-preferences.json')
   await writeFile(previous, '{"preset":"quality"}')
-  assert.equal(api.read().preset, 'balanced')
+  assert.equal(api.read().preset, 'iteration')
   assert.deepEqual(inspected, [])
   await api.action({ action: 'save', preset: 'balanced', roles })
   await api.action({ action: 'select', preset: 'eco' })
   assert.equal(service().read().preset, 'eco')
-  assert.equal(service({ home: join(temp, 'other') }).read().preset, 'balanced')
+  assert.equal(service({ home: join(temp, 'other') }).read().preset, 'iteration')
   await service().action({ action: 'save', preset: 'eco', roles: roles.slice(1) })
   assert.deepEqual((await api.action({ action: 'select', preset: 'balanced' })).roles, roles)
   assert.deepEqual((await api.action({ action: 'reset', preset: 'balanced' })).customized, ['eco'])
@@ -79,6 +79,8 @@ test('Balanced routes immediately and each preset resolves against refreshed ins
     model('vendor/claude-opus-5-5', 'Claude Opus 5.5'),
     model('vendor/claude-sonnet-5', 'Claude Sonnet 5')
   )
+  await api.action({ action: 'select', preset: 'balanced' })
+  inspected.length = 0
   const initial = await api.plan(true)
   assert.deepEqual(inspected, [
     ['alpha', true],
@@ -145,6 +147,60 @@ test('editing one role keeps untouched roles on live recommendations', async (t)
   assert.deepEqual(await api.resolve({ role: 'design' }), alpha)
 })
 
+test('Iteration is the initial preset and uses live premium and production routes for the editorial roles', async (t) => {
+  const { api, service, catalogs } = await fixture(t)
+  const model = (id, name, efforts = ['medium', 'high']) => ({ id, name, efforts })
+  const astra = model('gpt-6.3-astra', 'GPT-6.3 Astra')
+  const sol = model('gpt-6.2-sol', 'GPT-6.2 Sol')
+  const fable = model('claude-fable-5', 'Claude Fable 5')
+  const opus = model('claude-opus-5', 'Claude Opus 5')
+  const sonnet = model('claude-sonnet-5', 'Claude Sonnet 5')
+  catalogs.alpha = [
+    astra,
+    model('gpt-6.2-astra', 'GPT-6.2 Astra'),
+    model('gpt-6.4-astra-mini', 'GPT-6.4 Astra Mini'),
+    sol,
+    model('gpt-6.1-sol', 'GPT-6.1 Sol')
+  ]
+  catalogs.beta = [fable, opus, sonnet]
+  assert.equal(api.read().preset, 'iteration')
+  await api.action({ action: 'save', preset: 'quality', roles: [roles[0]] })
+  const iteration = await api.action({ action: 'select', preset: 'iteration' })
+  assert.equal(service().read().preset, 'iteration')
+  assert.deepEqual(iteration.customized, ['quality'])
+  const premium = [astra.id, fable.id, opus.id]
+  const production = [sonnet.id, sol.id]
+  assert.deepEqual(
+    iteration.roles.map(({ id, label, choices }) => [id, label, choices.map((x) => x.model)]),
+    [
+      ['design', 'Creative design', premium],
+      ['bulk', 'Edit assembly and technical checks', production],
+      ['research', 'Briefs and story arcs', production],
+      ['review', 'Output QA', premium]
+    ]
+  )
+
+  assert.equal((await api.resolve({ role: 'review' })).model, astra.id)
+  catalogs.alpha = [sol]
+  assert.equal((await api.resolve({ role: 'review' })).model, fable.id)
+  catalogs.beta = [opus, sonnet]
+  assert.equal((await api.resolve({ role: 'review' })).model, opus.id)
+  assert.equal((await api.resolve({ role: 'bulk' })).model, sonnet.id)
+  assert.deepEqual(await api.resolve({ role: 'bulk', model: 'Opus', effort: 'medium' }), {
+    provider: 'beta',
+    model: opus.id,
+    effort: 'medium'
+  })
+  await assert.rejects(api.resolve({ role: 'bulk', model: 'Fable' }), /unavailable/)
+  catalogs.beta = [opus]
+  assert.equal((await api.resolve({ role: 'bulk' })).model, sol.id)
+  catalogs.alpha = []
+  await assert.rejects(api.resolve({ role: 'bulk' }), /No eligible choices/)
+  await api.action({ action: 'save', preset: 'iteration', roles: [roles[0]] })
+  assert.deepEqual((await api.action({ action: 'reset', preset: 'iteration' })).customized, ['quality'])
+  assert.deepEqual((await api.action({ action: 'select', preset: 'quality' })).roles, [roles[0]])
+})
+
 test('resolves priorities, aliases and explicit requests against installed clients', async (t) => {
   const { api, catalogs } = await fixture(t)
   await api.action({ action: 'save', preset: 'eco', roles })
@@ -188,7 +244,7 @@ test('rejects scoped actions, malformed presets, imports and unsafe settings fil
     { action: 'import', mode: 'video' }
   ])
     await assert.rejects(api.action(invalid), /Invalid delegation/)
-  assert.equal(api.read().preset, 'balanced')
+  assert.equal(api.read().preset, 'iteration')
   const dir = join(home, '.local/state/storybench-next')
   await mkdir(dir, { recursive: true })
   await symlink(temp, join(dir, 'delegation-presets.json'), directoryLink)

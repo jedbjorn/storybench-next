@@ -1,0 +1,12 @@
+{
+ "name": "Night editorial",
+ "about": "Dark and editorial: near-black background, paper-coloured type, a serif for headlines with italic emphasis, a mono for small labels, one cool blue. Suits technical subjects told as a story.",
+ "colors": {"night": "#0A0C10", "paper": "#F3EFE6", "blue": "#6C9BE3", "blue_hi": "#A7C8F7", "tile": "#15181E", "mist": "#A8A59C"},
+ "roles": {"background": "night", "text": "paper", "accent": "blue", "highlight": "blue_hi", "secondary": "blue", "surface": "tile", "muted": "mist"},
+ "fonts": {"display": "Instrument Serif", "body": "Instrument Sans", "label": "DM Mono"},
+ "use_fonts": ["InstrumentSerif-Regular.ttf", "InstrumentSerif-Italic.ttf", "InstrumentSerif-OFL.txt", "InstrumentSans-Variable.ttf", "InstrumentSans-OFL.txt", "DMMono-Regular.ttf", "DMMono-OFL.txt"],
+ "mark": null,
+ "type": {"label_case": "upper", "separator": "/", "emphasis": "italic", "heading_weight": 400, "heading_tracking": -0.03, "heading_case": "as-written", "heading_scale": 1.14},
+ "deck": {"chrome": "rail", "backdrop": "flat", "radius": 6, "keys": "updown", "transition": "fade"},
+ "style": ["Dark first: night background, paper-coloured type, blue only as an accent.", "Headlines in a serif at regular weight with the emphasised words in italic; small labels in a mono, capitals, widely tracked."]
+}

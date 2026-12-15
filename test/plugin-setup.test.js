@@ -1,6 +1,6 @@
 import test from 'node:test'
-import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   mkdtempSync,
   cpSync,
@@ -9,20 +9,31 @@ import {
   rmSync,
   writeFileSync,
   existsSync,
-  renameSync,
   symlinkSync,
   realpathSync,
   unlinkSync,
   readdirSync
 } from 'node:fs'
-import { join, dirname, resolve } from 'node:path'
+import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pluginSetup } from '../lib/plugin-setup.js'
-import { pluginDirectory, pluginName } from '../lib/agents.js'
-import { directoryLink, shellFixture, windows } from './test-platform.js'
+import { nativePlugin } from '../lib/agents.js'
+import { directoryLink, windows } from './test-platform.js'
 
 const open = { id: 'opencode', name: 'OpenCode', executable: process.execPath }
-function make(t, clients = [open], prepare = async () => {}) {
+const names = ['storybench-video', 'storybench-slides']
+const nativeMarket = 'storybench-native'
+const oldMarket = 'storybench-local'
+const oldNames = ['video-pipeline', 'presentation-pipeline']
+const oldVersion = '1.0.0-sb.001122334455'
+const sha = (data) => createHash('sha256').update(data).digest('hex')
+const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
+function write(file, value) {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, value)
+}
+
+function make(t, clients = [open], options = {}) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "Storybench owner's plugins ")))
   t.after(() => rmSync(home, { force: true, recursive: true }))
   const root = join(home, 'My library')
@@ -32,9 +43,15 @@ function make(t, clients = [open], prepare = async () => {}) {
     TMPDIR: home,
     CODEX_HOME: join(home, '.codex'),
     CLAUDE_CONFIG_DIR: join(home, '.claude'),
+    XDG_CONFIG_HOME: join(home, '.config'),
+    XDG_DATA_HOME: join(home, '.local/share'),
+    XDG_CACHE_HOME: join(home, '.cache'),
+    XDG_STATE_HOME: join(home, '.local/state'),
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    DISABLE_AUTOUPDATER: '1',
     HTTPS_PROXY: 'http://127.0.0.1:1',
     HTTP_PROXY: 'http://127.0.0.1:1',
+    ALL_PROXY: 'http://127.0.0.1:1',
     ...(windows
       ? {
           SystemRoot: process.env.SystemRoot,
@@ -47,61 +64,157 @@ function make(t, clients = [open], prepare = async () => {}) {
       : {})
   }
   for (const path of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, root]) mkdirSync(path)
-  const call = (data) => pluginSetup({ home, root, env, clients, prepare }, data)
+  const call = (data) => pluginSetup({ home, root, env, clients, ...options }, data)
   const run = (action) => call({ action, providers: clients.map((c) => c.id) })
-  return { env, home, root, run, call }
-}
-function fixture(home) {
-  const source = join(home, 'Repos', 'ai-plugins')
-  const files = [
-    join(pluginName('video-pipeline'), 'tools/channel.py'),
-    join(pluginName('presentation-pipeline'), 'tools/deck.py')
-  ]
-  for (const path of files) {
-    const file = join(pluginDirectory(source), path)
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, '# fixture')
-  }
+  return { env, home, root, base: join(home, '.local/share/storybench-next'), run, call }
 }
 
-test('setup requires consent before provisioning and rejects unknown providers or command input', async (t) => {
-  const { home, call, run, root } = make(t)
-  assert.equal((await call({ action: 'status' })).ready, false)
-  assert.match((await run('install')).error, /download/)
-  assert(!existsSync(join(home, 'Repos')))
-  assert(!existsSync(join(root, '.opencode')))
+function inventory(root) {
+  const files = {}
+  function visit(relative) {
+    for (const entry of readdirSync(join(root, relative), { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : 1
+    )) {
+      const file = join(relative, entry.name)
+      if (entry.isDirectory()) visit(file)
+      else files[file] = sha(readFileSync(join(root, file)))
+    }
+  }
+  visit('')
+  return files
+}
+
+function fakeCLI(profile, id) {
+  const rows = new Map()
+  const markets = new Map()
+  const calls = []
+  const codex = id === 'codex'
+  const cli = {
+    rows,
+    markets,
+    calls,
+    async execute(_file, [_plugin, command, arg, path]) {
+      calls.push([command, arg, path])
+      const reply = (value) => ({ stdout: JSON.stringify(value) })
+      switch (command) {
+        case 'marketplace':
+          if (arg === 'list') {
+            const marketplaces = [...markets].map(([name, root]) => ({ name, root }))
+            return reply(codex ? { marketplaces } : marketplaces)
+          }
+          if (arg === 'add') {
+            const { name } = read(join(path, '.claude-plugin/marketplace.json'))
+            markets.set(name, path)
+          }
+          if (arg === 'remove') markets.delete(path)
+          return reply({})
+        case 'list':
+          if (codex) {
+            assert.equal(arg, '--marketplace')
+            assert.notEqual(path, 'personal-tools', 'Setup never queries a foreign catalog.')
+            return reply({
+              installed: [...rows.values()].filter((row) => row.pluginId.endsWith('@' + path))
+            })
+          }
+          return reply([...rows.values()])
+        case 'add':
+        case 'install':
+        case 'update': {
+          if (cli.fail === arg) throw Error('Fixture CLI failure')
+          const [name, market] = arg.split('@')
+          const source = join(markets.get(market), name)
+          const { version } = read(join(source, '.claude-plugin/plugin.json'))
+          const destination = join(profile(), 'plugins/cache', market, name, version)
+          cpSync(source, destination, { recursive: true, force: false })
+          rows.set(arg, { id: arg, pluginId: arg, enabled: true, scope: 'user', version })
+          return reply({})
+        }
+        case 'remove':
+        case 'uninstall':
+          rows.delete(arg)
+          return reply({})
+        default:
+          throw Error('Unexpected CLI command: ' + command)
+      }
+    }
+  }
+  return cli
+}
+
+function fakeSetup(t, id = 'codex', options = {}) {
+  const client = { id, name: id, executable: process.execPath }
+  let profile
+  const cli = fakeCLI(() => profile, id)
+  const setup = make(t, [client], { execute: cli.execute, ...options })
+  profile = id === 'codex' ? setup.env.CODEX_HOME : setup.env.CLAUDE_CONFIG_DIR
+  return { ...setup, profile, cli, catalog: join(setup.base, 'marketplace', id + '-native') }
+}
+
+function legacyInstall(fixture, id) {
+  const { base, profile, cli } = fixture
+  const catalog = join(base, 'marketplace', id)
+  const state = { market: true, owned: {} }
+  for (const name of oldNames) {
+    const source = join(catalog, name)
+    const target = join(profile, 'plugins/cache', oldMarket, name, oldVersion)
+    write(join(source, 'skills/setup/SKILL.md'), 'Old managed skill for ' + name)
+    cpSync(source, target, { recursive: true })
+    state.owned[name] = { version: oldVersion, files: inventory(target) }
+    const key = name + '@' + oldMarket
+    cli.rows.set(key, { id: key, pluginId: key, enabled: true, scope: 'user', version: oldVersion })
+  }
+  write(catalog + '.sha256', sha(JSON.stringify(inventory(catalog))))
+  write(join(base, id + '-' + sha(profile) + '.json'), JSON.stringify(state))
+  cli.markets.set(oldMarket, catalog)
+  const external = join(fixture.home, 'Personal marketplace')
+  const personal = 'video-pipeline@personal-tools'
+  write(join(external, 'video-pipeline/skills/setup/SKILL.md'), 'Personal video skill')
+  cli.markets.set('personal-tools', external)
+  cli.rows.set(personal, {
+    id: personal,
+    pluginId: personal,
+    enabled: true,
+    scope: 'user',
+    version: oldVersion
+  })
+  return { catalog, external, personal }
+}
+
+test('bundled setup needs neither a checkout nor a download consent flag', async (t) => {
+  const { home, call, run, env } = make(t)
+  env.STORYBENCH_PLUGINS = join(home, 'Absent legacy checkout')
+  assert.equal((await run('status')).ready, true)
+  assert.equal(
+    (await call({ action: 'install', providers: ['opencode'], download: true })).providers[0].installed,
+    true
+  )
+  assert.equal(existsSync(join(home, 'Repos')), false)
   await assert.rejects(call({ action: 'install', providers: [] }))
   await assert.rejects(call({ action: 'install', providers: ['bad'] }))
   await assert.rejects(call({ action: 'install', providers: ['opencode'], command: 'run' }))
-  mkdirSync(join(home, 'Repos', 'ai-plugins'), { recursive: true })
-  const result = await call({ action: 'install', providers: ['opencode'], download: true })
-  assert(result.error)
-  assert.deepEqual(readdirSync(join(home, 'Repos', 'ai-plugins')), [])
 })
 
-test('production dependencies are verified before installation and never on status or removal', async (t) => {
-  const calls = []
-  const { home, root, run } = make(t, [open], async (tools, env) => {
-    calls.push([tools, env.HOME])
-    throw Error('Whisper unavailable')
-  })
-  fixture(home)
-  await run('status')
-  const result = await run('install')
-  assert.equal(result.error, 'Whisper unavailable')
-  assert(!existsSync(join(root, '.opencode')))
-  await run('remove')
-  assert.deepEqual(calls, [[pluginDirectory(join(home, 'Repos', 'ai-plugins')), home]])
+test('incomplete bundled packages do not touch client profiles', async (t) => {
+  let home
+  const fixture = make(t, [open], { packagePath: (name) => join(home, name) })
+  home = fixture.home
+  const result = await fixture.run('install')
+  assert.equal(result.ready, false)
+  assert.match(result.error, /Incomplete bundled Storybench plugin/)
+  assert.equal(existsSync(join(fixture.root, '.opencode')), false)
 })
 
-test('library skills install, repair and remove only unchanged managed copies', async (t) => {
+test('OpenCode repairs managed guides and preserves customized or linked paths', async (t) => {
   const { home, root, run } = make(t)
-  fixture(home)
-  const file = (kind) => join(root, '.opencode/skills/storybench-' + kind + '/SKILL.md')
-  const slides = file('slides')
-  const video = file('video')
+  const external = join(home, 'external')
+  mkdirSync(external)
+  symlinkSync(external, join(root, '.opencode'), directoryLink)
+  assert((await run('install')).providers[0].error)
+  assert.deepEqual(readdirSync(external), [])
+  unlinkSync(join(root, '.opencode'))
+  const video = join(root, '.opencode/skills/storybench-video/SKILL.md')
+  const slides = join(root, '.opencode/skills/storybench-slides/SKILL.md')
   assert((await run('install')).providers[0].installed)
-  assert((await run('status')).providers[0].managed)
   unlinkSync(video)
   assert(!(await run('status')).providers[0].installed)
   assert((await run('install')).providers[0].installed)
@@ -111,185 +224,144 @@ test('library skills install, repair and remove only unchanged managed copies', 
   assert.match(after.providers[0].detail, /custom/)
   assert.equal(readFileSync(slides, 'utf8'), 'customized')
   assert(!existsSync(video))
-})
-test('unmanaged skills and library symlinks remain untouched', async (t) => {
-  const { home, root, run } = make(t)
-  fixture(home)
-  const external = join(home, 'external')
-  mkdirSync(external)
-  symlinkSync(external, join(root, '.opencode'), directoryLink)
-  assert((await run('install')).providers[0].error)
-  assert.deepEqual(readdirSync(external), [])
-  unlinkSync(join(root, '.opencode'))
-  const video = join(root, '.opencode/skills/storybench-video/SKILL.md')
-  mkdirSync(dirname(video), { recursive: true })
-  writeFileSync(video, readFileSync('plugins/storybench-video/SKILL.md'))
-  assert((await run('install')).providers[0].installed)
-  assert(!(await run('remove')).providers[0].managed)
+  write(video, readFileSync(join(nativePlugin(names[0]), 'SKILL.md')))
   assert(existsSync(video))
+  await run('remove')
+  assert(existsSync(video), 'An identical guide outside the ownership record is preserved.')
 })
 
-const checkout = process.env.STORYBENCH_TEST_PLUGINS
-test(
-  'Codex checks every local marketplace without waiting for a remote catalog',
-  shellFixture,
-  async (t) => {
-    const client = { id: 'codex', name: 'Codex' }
-    const { home, run } = make(t, [client])
-    client.executable = join(home, 'codex')
-    writeFileSync(
-      client.executable,
-      `#!/bin/sh
-case "$*" in
-  'plugin marketplace list --json')
-    echo '{"marketplaces":[{"name":"personal"},{"name":"work"}]}' ;;
-  'plugin list --marketplace personal --json')
-    echo '{"installed":[{"pluginId":"video-pipeline@personal","enabled":true}]}' ;;
-  'plugin list --marketplace work --json')
-    echo '{"installed":[{"pluginId":"presentation-pipeline@work","enabled":true}]}' ;;
-  *) exit 1 ;;
-esac`,
-      { mode: 0o755 }
+for (const id of ['codex', 'claude']) {
+  test(id + ' installs native IDs before retiring unchanged legacy plugins', async (t) => {
+    const fixture = fakeSetup(t, id)
+    const { cli, run, profile, catalog } = fixture
+    const old = legacyInstall(fixture, id)
+    const customized = join(
+      profile,
+      'plugins/cache',
+      oldMarket,
+      oldNames[1],
+      oldVersion,
+      'skills/setup/SKILL.md'
     )
-    const {
-      providers: [result]
-    } = await run('status')
-    assert.equal(result.error, undefined)
-    assert.equal(result.installed, true)
-    assert.equal(result.managed, false)
+    const oldVideoKey = oldNames[0] + '@' + oldMarket
+    const oldSlidesKey = oldNames[1] + '@' + oldMarket
+    const oldHash = readFileSync(old.catalog + '.sha256', 'utf8')
+    assert(!(await run('status')).providers[0].installed)
+    cli.fail = names[1] + '@' + nativeMarket
+    assert((await run('install')).providers[0].error)
+    assert(
+      cli.rows.has(oldVideoKey) && cli.rows.has(oldSlidesKey),
+      'Failed native install leaves the old plugins in place.'
+    )
+    cli.fail = undefined
+    writeFileSync(customized, 'locally customized legacy plugin')
+    const upgraded = (await run('install')).providers[0]
+    assert(upgraded.installed && upgraded.managed && !upgraded.error, JSON.stringify(upgraded))
+    assert(!cli.rows.has(oldVideoKey))
+    assert(cli.rows.has(oldSlidesKey))
+    assert(cli.rows.has(old.personal))
+    assert.equal(readFileSync(customized, 'utf8'), 'locally customized legacy plugin')
+    assert.equal(sha(JSON.stringify(inventory(old.catalog))), oldHash)
+    assert.equal(
+      readFileSync(join(old.external, 'video-pipeline/skills/setup/SKILL.md'), 'utf8'),
+      'Personal video skill'
+    )
+    for (const name of names) {
+      assert(cli.rows.has(name + '@' + nativeMarket))
+      assert.deepEqual(readdirSync(join(catalog, name, 'skills')), [name])
+      assert(existsSync(join(catalog, name, 'resources/steps/setup/SKILL.md')))
+      assert(existsSync(join(catalog, name, 'NOTICE')))
+      assert(existsSync(join(catalog, name, 'LICENSE')))
+      assert(!read(join(catalog, name, '.' + id + '-plugin/plugin.json')).mcpServers)
+    }
+    const removed = (await run('remove')).providers[0]
+    assert(!removed.installed && !removed.managed && !removed.error, JSON.stringify(removed))
+    assert(cli.rows.has(oldSlidesKey) && cli.rows.has(old.personal))
+  })
+}
+
+test('a bundled change updates just its matching, unchanged native cache', async (t) => {
+  let home
+  const packagePath = (name) => join(home, 'Bundled fixture', name)
+  const fixture = fakeSetup(t, 'codex', { packagePath })
+  const { catalog, cli, profile, run } = fixture
+  home = fixture.home
+  for (const name of names) {
+    for (const file of ['skills/setup/SKILL.md', 'delegation.md', 'LICENSE', 'NOTICE'])
+      write(join(packagePath(name), file), name)
+    write(join(packagePath(name), '.mcp.json'), 'Untrusted connector declaration')
   }
-)
+  assert((await run('install')).providers[0].installed)
+  const video = names[0] + '@' + nativeMarket
+  const slides = names[1] + '@' + nativeMarket
+  const first = cli.rows.get(video).version
+  const slidesFirst = cli.rows.get(slides).version
+  assert(!existsSync(join(catalog, names[0], '.mcp.json')))
+  const managed = join(
+    profile,
+    'plugins/cache',
+    nativeMarket,
+    names[0],
+    first,
+    'resources/steps/setup/SKILL.md'
+  )
+  unlinkSync(managed)
+  assert(!(await run('status')).providers[0].installed)
+  assert((await run('install')).providers[0].installed)
+  const original = readFileSync(managed)
+  writeFileSync(managed, 'my changes')
+  writeFileSync(join(packagePath(names[0]), 'skills/setup/SKILL.md'), 'updated bundled skill')
+  assert((await run('status')).providers[0].updateAvailable)
+  assert(!(await run('install')).providers[0].installed)
+  assert.equal(cli.rows.get(video).version, first)
+  assert((await run('remove')).providers[0].error)
+  assert.equal(readFileSync(managed, 'utf8'), 'my changes')
+  writeFileSync(managed, original)
+  assert((await run('install')).providers[0].installed)
+  assert.notEqual(cli.rows.get(video).version, first)
+  assert.equal(cli.rows.get(slides).version, slidesFirst)
+  assert.equal(
+    readFileSync(join(catalog, names[0], 'resources/steps/setup/SKILL.md'), 'utf8'),
+    'updated bundled skill'
+  )
+})
+
+test('a fully managed legacy marketplace is retired without touching standalone plugins', async (t) => {
+  const fixture = fakeSetup(t)
+  const { cli, run } = fixture
+  const { personal } = legacyInstall(fixture, 'codex')
+  assert((await run('install')).providers[0].installed)
+  assert.equal(cli.markets.has(oldMarket), false)
+  assert(cli.markets.has('personal-tools'))
+  assert(cli.rows.has(personal))
+})
 
 for (const id of ['codex', 'claude']) {
   const executable = process.env['STORYBENCH_TEST_' + id.toUpperCase()]
   test(
-    id + ' installs and removes both native pipelines in a disposable profile',
+    id + ' loads bundled Storybench plugins in an empty native profile',
     {
-      skip:
-        checkout && executable
-          ? false
-          : 'Set STORYBENCH_TEST_PLUGINS and STORYBENCH_TEST_' + id.toUpperCase()
+      skip: !executable && 'Set STORYBENCH_TEST_' + id.toUpperCase()
     },
     async (t) => {
-      const { env, home, run } = make(t, [{ id, name: id, executable }])
-      env.STORYBENCH_PLUGINS = join(home, 'Private checkout')
-      const local = pluginDirectory(env.STORYBENCH_PLUGINS)
-      cpSync(pluginDirectory(resolve(checkout)), local, { recursive: true })
+      const { base, env, run } = make(t, [{ id, name: id, executable }])
+      const catalog = join(base, 'marketplace', id + '-native')
       const profile = id === 'codex' ? env.CODEX_HOME : env.CLAUDE_CONFIG_DIR
-      const catalog = join(home, '.local/share/storybench-next/marketplace', id)
-      const version = (name) =>
-        JSON.parse(readFileSync(join(catalog, name, '.claude-plugin/plugin.json'), 'utf8')).version
-      const cache = join(profile, 'plugins/cache/storybench-local')
-      const fresh = await run('install')
-      assert(fresh.providers[0].installed, JSON.stringify(fresh))
-      assert(fresh.providers[0].managed)
-      assert.equal(fresh.providers[0].updateAvailable, false)
-      const again = await run('install')
-      assert(again.providers[0].installed && !again.providers[0].error, JSON.stringify(again))
-      for (const [name, skill] of [
-        ['video-pipeline', 'draft'],
-        ['presentation-pipeline', 'build']
-      ]) {
-        const target = join(cache, name, version(name))
-        assert(fresh.providers[0].versions.includes(version(name)))
-        assert(existsSync(join(target, 'skills', skill, 'SKILL.md')))
-        assert(!existsSync(join(target, '.app.json')))
-        const guide = name === 'video-pipeline' ? 'storybench-video' : 'storybench-slides'
+      const installed = (await run('install')).providers[0]
+      assert(installed.installed && installed.managed && !installed.error, JSON.stringify(installed))
+      for (const name of names) {
+        const { version } = read(join(catalog, name, '.claude-plugin/plugin.json'))
+        const target = join(profile, 'plugins/cache', nativeMarket, name, version)
+        assert.deepEqual(readdirSync(join(target, 'skills')), [name])
         assert.deepEqual(
-          readFileSync(join(target, 'skills', guide, 'SKILL.md')),
-          readFileSync(join('plugins', guide, 'SKILL.md'))
+          readFileSync(join(target, 'skills', name, 'SKILL.md')),
+          readFileSync(join(nativePlugin(name), 'SKILL.md'))
         )
-        const manifest = JSON.parse(readFileSync(join(target, '.' + id + '-plugin/plugin.json'), 'utf8'))
-        assert.equal(manifest.name, name)
-        assert(!manifest.mcpServers)
-        assert.deepEqual(
-          readFileSync(join(catalog, name, 'skills', skill, 'SKILL.md')),
-          readFileSync(join(pluginDirectory(checkout), pluginName(name), 'skills', skill, 'SKILL.md'))
-        )
+        assert(existsSync(join(target, 'resources/steps/setup/SKILL.md')))
       }
-      const skill = join(cache, 'video-pipeline', version('video-pipeline'), 'skills/draft/SKILL.md')
-      const original = readFileSync(skill)
-      unlinkSync(skill)
-      assert(!(await run('status')).providers[0].installed)
-      const repaired = await run('install')
-      assert(repaired.providers[0].installed && !repaired.providers[0].error, JSON.stringify(repaired))
-      assert.deepEqual(readFileSync(skill), original)
-      const previous = version('video-pipeline')
-      const slidesVersion = version('presentation-pipeline')
-      writeFileSync(
-        join(local, pluginName('video-pipeline'), 'skills/draft/SKILL.md'),
-        original + '\nRevised draft.\n'
-      )
-      assert((await run('status')).providers[0].updateAvailable)
-      writeFileSync(skill, 'user-customized')
-      assert(!(await run('install')).providers[0].installed)
-      assert((await run('remove')).providers[0].error)
-      assert.equal(readFileSync(skill, 'utf8'), 'user-customized')
-      assert.equal(version('video-pipeline'), previous)
-      writeFileSync(skill, original)
-      const update = await run('install')
-      assert(
-        update.providers[0].installed &&
-          !update.providers[0].updateAvailable &&
-          !update.providers[0].error,
-        JSON.stringify(update)
-      )
-      assert.notEqual(version('video-pipeline'), previous)
-      assert.equal(version('presentation-pipeline'), slidesVersion)
-      assert.match(
-        readFileSync(
-          join(cache, 'video-pipeline', version('video-pipeline'), 'skills/draft/SKILL.md'),
-          'utf8'
-        ),
-        /Revised draft/
-      )
-      const after = await run('remove')
-      assert(!after.providers[0].installed && !after.providers[0].managed, JSON.stringify(after))
-      assert(!after.providers[0].error)
-      assert(existsSync(join(catalog, 'video-pipeline')))
-
-      // A creator may already have the upstream video plugin with personal edits.
-      // Add only slides, then remove just those again.
-      const personal = join(home, 'Personal marketplace')
-      cpSync(catalog, personal, { recursive: true })
-      const ownerVideo = pluginName('video-pipeline')
-      if (windows) {
-        renameSync(join(personal, 'video-pipeline'), join(personal, ownerVideo))
-        for (const kind of ['claude', 'codex']) {
-          const manifest = join(personal, ownerVideo, '.' + kind + '-plugin/plugin.json')
-          const value = JSON.parse(readFileSync(manifest, 'utf8'))
-          writeFileSync(manifest, JSON.stringify({ ...value, name: ownerVideo }))
-        }
-      }
-      for (const path of ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json']) {
-        const file = join(personal, path)
-        const value = JSON.parse(readFileSync(file, 'utf8').replaceAll('video-pipeline', ownerVideo))
-        writeFileSync(file, JSON.stringify({ ...value, name: 'personal-tools' }))
-      }
-      const cli = (...args) =>
-        execFileSync(executable, ['plugin', ...args], {
-          env,
-          cwd: home,
-          encoding: 'utf8',
-          stdio: 'pipe',
-          windowsHide: true
-        })
-      cli('marketplace', 'add', personal)
-      cli(id === 'codex' ? 'add' : 'install', ownerVideo + '@personal-tools')
-      const own = join(
-        profile,
-        'plugins/cache/personal-tools',
-        ownerVideo,
-        version('video-pipeline'),
-        'skills/draft/SKILL.md'
-      )
-      writeFileSync(own, 'my personal skill')
-      const mixed = await run('install')
-      assert(mixed.providers[0].installed, JSON.stringify(mixed))
-      assert(!cli('list', '--json').includes('video-pipeline@storybench-local'))
-      assert(!(await run('remove')).providers[0].error)
-      assert(cli('list', '--json').includes(ownerVideo + '@personal-tools'))
-      assert.equal(readFileSync(own, 'utf8'), 'my personal skill')
+      assert((await run('install')).providers[0].installed)
+      const removed = (await run('remove')).providers[0]
+      assert(!removed.installed && !removed.managed && !removed.error, JSON.stringify(removed))
     }
   )
 }

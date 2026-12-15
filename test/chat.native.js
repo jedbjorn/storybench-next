@@ -10,6 +10,7 @@ import { join, dirname } from 'node:path'
 import assert from 'node:assert/strict'
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench CLI UI ')))
 const requests = []
+let projectId
 const mock = createServer(async (req, res) => {
   if (!req.url.endsWith('/responses')) return res.writeHead(404).end()
   let text = ''
@@ -20,6 +21,7 @@ const mock = createServer(async (req, res) => {
   const n = requests.length,
     id = 'local_' + n
   const ns = currentTools.find((x) => x.type === 'namespace' && x.name === 'mcp__storybench')
+  const argumentsForContext = JSON.stringify({ projectId })
   const answer = 'Checked the production. Turn ' + Math.ceil(n / 2) + '.'
   const item =
     n % 2
@@ -31,16 +33,16 @@ const mock = createServer(async (req, res) => {
             status: 'completed',
             id: 'ct' + n,
             call_id: 'call' + n,
-            input: 'text(await tools.mcp__storybench__workspace_overview({}))'
+            input: 'text(await tools.mcp__storybench__project_context(' + argumentsForContext + '))'
           }
         : {
             id: 'fc' + n,
             call_id: 'call' + n,
             type: 'function_call',
-            name: ns ? 'workspace_overview' : 'mcp__storybench__workspace_overview',
+            name: ns ? 'project_context' : 'mcp__storybench__project_context',
             ...(ns ? { namespace: ns.name } : {}),
             status: 'completed',
-            arguments: '{}'
+            arguments: argumentsForContext
           }
       : {
           id: 'msg' + n,
@@ -85,6 +87,7 @@ stream_max_retries=0
   }
   app = await start(join(home, 'Library'), 0, { home, env })
   const project = await app.store.createSample()
+  projectId = project.id
   await app.store.create({ name: 'Other project', template: 'walkthrough' })
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1470, height: 930 } })
@@ -119,9 +122,10 @@ stream_max_retries=0
     selections.push({ id, value })
     const n = selections.length
     if (n === 1) {
-      await mkdir('test-results', { recursive: true })
+      const output = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
+      await mkdir(output, { recursive: true })
       await page.waitForTimeout(1400)
-      await page.screenshot({ path: 'test-results/chat-catalog.png' })
+      await page.screenshot({ path: join(output, 'chat-catalog.png') })
     }
     await page
       .getByLabel('Message agent')

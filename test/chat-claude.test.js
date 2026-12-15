@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -46,7 +46,12 @@ lines.on('line', line => {
     runClaude({
       executable,
       cwd,
-      env: { PATH: dirname(process.execPath), TEST: 'present' },
+      env: {
+        PATH: dirname(process.execPath),
+        HOME: cwd,
+        CLAUDE_CONFIG_DIR: join(cwd, '.claude'),
+        TEST: 'present'
+      },
       prompt,
       mcp,
       signal: AbortSignal.timeout(6000),
@@ -63,10 +68,12 @@ lines.on('line', line => {
   return { run, wire, cwd, events, executable }
 }
 
-nativeFixtureTest('Claude model discovery reads only the installed catalog and per-model capabilities', async (t) => {
-  const { executable, cwd, wire } = await fixture(
-    t,
-    `
+nativeFixtureTest(
+  'Claude model discovery reads only the installed catalog and per-model capabilities',
+  async (t) => {
+    const { executable, cwd, wire } = await fixture(
+      t,
+      `
     send({type:'system',subtype:'ui_invalidate'})
     send({type:'control_response',response:{request_id:'other', subtype:'success',response:{models:[]}}})
     send({type:'control_response',response:{request_id:frame.request_id,subtype:'success',response:{
@@ -78,29 +85,32 @@ nativeFixtureTest('Claude model discovery reads only the installed catalog and p
       ]
     }}})
   `
-  )
-  const options = { executable, cwd, env: { PATH: dirname(process.execPath) } }
-  const models = await claudeModels(options)
-  assert.deepEqual(models, [
-    {
-      id: 'default',
-      name: 'Recommended · claude-new-7',
-      efforts: ['quick', 'deep'],
-      defaultEffort: 'quick',
-      default: true
-    },
-    { id: 'fast', name: 'Fast', efforts: [] },
-    { id: 'newest', name: 'newest', efforts: ['future'] }
-  ])
-  const frames = await wire()
-  assert.equal(frames.length, 2)
-  assert.ok(frames[0].args.includes('--no-session-persistence'))
-  assert.ok(frames[0].args.includes('--safe-mode'))
-  assert.ok(frames[0].args.includes('--strict-mcp-config'))
-  assert.equal(frames[1].type, 'control_request')
-  assert.equal(frames[1].request.subtype, 'initialize')
-  await assert.rejects(claudeModels({ ...options, signal: AbortSignal.abort() }), { name: 'AbortError' })
-})
+    )
+    const options = { executable, cwd, env: { PATH: dirname(process.execPath) } }
+    const models = await claudeModels(options)
+    assert.deepEqual(models, [
+      {
+        id: 'default',
+        name: 'Recommended · claude-new-7',
+        efforts: ['quick', 'deep'],
+        defaultEffort: 'quick',
+        default: true
+      },
+      { id: 'fast', name: 'Fast', efforts: [] },
+      { id: 'newest', name: 'newest', efforts: ['future'] }
+    ])
+    const frames = await wire()
+    assert.equal(frames.length, 2)
+    assert.ok(frames[0].args.includes('--no-session-persistence'))
+    assert.ok(frames[0].args.includes('--safe-mode'))
+    assert.ok(frames[0].args.includes('--strict-mcp-config'))
+    assert.equal(frames[1].type, 'control_request')
+    assert.equal(frames[1].request.subtype, 'initialize')
+    await assert.rejects(claudeModels({ ...options, signal: AbortSignal.abort() }), {
+      name: 'AbortError'
+    })
+  }
+)
 
 nativeFixtureTest('Claude applies model and effort per resumed turn, including reset', async (t) => {
   const { run, wire } = await fixture(t, `done('ok')`)
@@ -116,10 +126,12 @@ nativeFixtureTest('Claude applies model and effort per resumed turn, including r
   assert.deepEqual(values('--resume'), [null, 'sid', 'sid'])
 })
 
-nativeFixtureTest('Claude streams once, leaves delegated work out of the transcript and resumes the native session', async (t) => {
-  const { run, wire, cwd, events } = await fixture(
-    t,
-    `
+nativeFixtureTest(
+  'Claude streams once, leaves delegated work out of the transcript and resumes the native session',
+  async (t) => {
+    const { run, wire, cwd, events } = await fixture(
+      t,
+      `
     send({type:'system', subtype:'init', permissionMode:'default', session_id:'sid'})
     const event = data=>send({type:'stream_event',event:data})
     event({type:'message_start'})
@@ -131,87 +143,175 @@ nativeFixtureTest('Claude streams once, leaves delegated work out of the transcr
     send({type:'assistant',message:{content:[{type:'text',text:' done'}]}})
     done('one two done')
   `
-  )
-  await run({ model: 'sonnet', effort: 'medium', sessionId: 'sid' })
-  assert.deepEqual(events, [
-    ['session', 'sid'],
-    ['text', 'one'],
-    ['text', ' two'],
-    ['status', 'Using Read'],
-    ['text', ' done']
-  ])
-  const [launch, input] = await wire()
-  assert.equal(launch.cwd, cwd)
-  assert.equal(launch.test, 'present')
-  assert.deepEqual(launch.args, [
-    '--print',
-    '--verbose',
-    '--input-format',
-    'stream-json',
-    '--output-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--permission-mode',
-    'manual',
-    '--permission-prompt-tool',
-    'stdio',
-    '--disallowedTools',
-    'AskUserQuestion',
-    'Skill(question)',
-    '--model',
-    'sonnet',
-    '--effort',
-    'medium',
-    '--resume',
-    'sid',
-    '--mcp-config',
-    JSON.stringify({ mcpServers: { storybench: mcp } })
-  ])
-  assert.deepEqual(input, {
-    type: 'user',
-    session_id: 'sid',
-    parent_tool_use_id: null,
-    message: { role: 'user', content: prompt }
-  })
-})
+    )
+    await run({ model: 'sonnet', effort: 'medium', sessionId: 'sid' })
+    assert.deepEqual(events, [
+      ['session', 'sid'],
+      ['text', 'one'],
+      ['text', ' two'],
+      ['status', 'Using Read'],
+      ['text', ' done']
+    ])
+    const [launch, input] = await wire()
+    assert.equal(launch.cwd, cwd)
+    assert.equal(launch.test, 'present')
+    assert.deepEqual(launch.args, [
+      '--print',
+      '--verbose',
+      '--input-format',
+      'stream-json',
+      '--output-format',
+      'stream-json',
+      '--include-partial-messages',
+      '--permission-mode',
+      'manual',
+      '--permission-prompt-tool',
+      'stdio',
+      '--strict-mcp-config',
+      '--disable-slash-commands',
+      '--no-chrome',
+      '--tools',
+      'Read,Write,Edit,Glob,Grep,Bash,ToolSearch',
+      '--settings',
+      JSON.stringify({
+        disableClaudeAiConnectors: true,
+        syncClaudeAiSkills: false,
+        syncClaudeAiPlugins: false
+      }),
+      '--disallowedTools',
+      'AskUserQuestion',
+      'Skill(question)',
+      '--model',
+      'sonnet',
+      '--effort',
+      'medium',
+      '--resume',
+      'sid',
+      '--mcp-config',
+      JSON.stringify({ mcpServers: { storybench: mcp } })
+    ])
+    assert.deepEqual(input, {
+      type: 'user',
+      session_id: 'sid',
+      parent_tool_use_id: null,
+      message: { role: 'user', content: prompt }
+    })
+  }
+)
 
-nativeFixtureTest('Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions', async (t) => {
-  const { run, wire, events } = await fixture(
-    t,
-    `
+nativeFixtureTest(
+  'Claude only copies optional plugin IDs into the browser settings override',
+  async (t) => {
+    const { run, wire, cwd } = await fixture(t, `done('ok')`)
+    await mkdir(join(cwd, '.claude', 'plugins'), { recursive: true })
+    await writeFile(
+      join(cwd, '.claude', 'plugins', 'installed_plugins.json'),
+      JSON.stringify({
+        plugins: { 'fixture@local': [{ installPath: 'private-path' }], 'sec-default@builtin': [] }
+      })
+    )
+    await writeFile(
+      join(cwd, '.claude', 'settings.local.json'),
+      JSON.stringify({ enabledPlugins: { 'additional@local': true }, env: { TOKEN: 'private-config' } })
+    )
+    await run({ stage: 'research', ask: async () => ['Yes'] })
+    const [{ args }] = await wire()
+    assert.equal(args[args.indexOf('--tools') + 1], 'AskUserQuestion')
+    assert.ok(!args.includes('--safe-mode'))
+    assert.deepEqual(JSON.parse(args[args.indexOf('--settings') + 1]).enabledPlugins, {
+      'additional@local': false,
+      'fixture@local': false
+    })
+    assert.doesNotMatch(JSON.stringify(args), /private-path|private-config/)
+    await run({ mcp: { ...mcp, env: { STORYBENCH_ARC: 'research' } }, ask: async () => ['Yes'] })
+    const launches = (await wire()).filter(({ args }) => args)
+    assert.equal(launches[1].args[launches[1].args.indexOf('--tools') + 1], '')
+  }
+)
+
+nativeFixtureTest(
+  'Claude accounts for distinct streamed requests and keeps resumed usage turn-scoped',
+  async (t) => {
+    const { run } = await fixture(
+      t,
+      `
+    send({type:'system',subtype:'init',model:'claude-new-7',session_id:'sid'})
+    const event=event=>send({type:'stream_event',event})
+    for (const [id,input,read,write,output] of [['one',10,20,5,4],['two',15,30,0,9]]) {
+      const usage={input_tokens:input,cache_read_input_tokens:read,cache_creation_input_tokens:write,output_tokens:1}
+      const message={id,model:'claude-new-7',usage,content:[]}
+      event({type:'message_start',message})
+      event({type:'message_delta',usage:{output_tokens:2}})
+      event({type:'message_delta',usage:{output_tokens:output}})
+      event({type:'message_stop'})
+      send({type:'assistant',message})
+      send({type:'assistant',message})
+    }
+    send({type:'assistant',parent_tool_use_id:'sub',message:{id:'sub',usage:{input_tokens:999}}})
+    send({type:'result',subtype:'success',result:'Done',session_id:'sid',
+      usage:{input_tokens:25,cache_read_input_tokens:50,cache_creation_input_tokens:5,output_tokens:13},
+      modelUsage:{'claude-new-7':{inputTokens:999,outputTokens:999}}})
+  `
+    )
+    const usage = []
+    await run({ sessionId: 'sid', onUsage: (snapshot) => usage.push(snapshot) })
+    assert.equal(usage[0].output, undefined)
+    assert.ok(usage.every((snapshot) => (snapshot.total ?? 0) <= 93))
+    const expected = {
+      model: 'claude-new-7',
+      input: 80,
+      uncachedInput: 30,
+      directInput: 25,
+      cachedInput: 50,
+      cacheWrite: 5,
+      output: 13,
+      total: 93
+    }
+    assert.deepEqual(usage.at(-2), { ...expected, complete: false })
+    assert.deepEqual(usage.at(-1), { ...expected, complete: true })
+  }
+)
+
+nativeFixtureTest(
+  'Claude authorizes exactly the reviewed input once and refuses unsupported or oversized actions',
+  async (t) => {
+    const { run, wire, events } = await fixture(
+      t,
+      `
     if(frame.type==='user') ask('a')
     else if(frame.response.request_id==='a') ask('b')
     else if(frame.response.request_id==='b') ask('c', {command:'x'.repeat(24000)})
     else if(frame.response.request_id==='c') send({type:'control_request',request_id:'d',request:{subtype:'unknown'}})
     else done('finished')
   `
-  )
-  const requests = []
-  await run({
-    approve: async (request) => {
-      requests.push(request)
-      return requests.length === 1
-    }
-  })
-  assert.equal(requests.length, 2)
-  assert.match(requests[0].title, /Bash/)
-  assert.deepEqual(JSON.parse(requests[0].detail), { command: 'echo hello' })
-  const [allow, deny, oversize, unsupported] = (await wire()).slice(2)
-  assert.deepEqual(allow, {
-    type: 'control_response',
-    response: {
-      request_id: 'a',
-      subtype: 'success',
-      response: { behavior: 'allow', updatedInput: { command: 'echo hello' } }
-    }
-  })
-  for (const frame of [deny, oversize]) assert.equal(frame.response.response.behavior, 'deny')
-  assert.equal(unsupported.response.subtype, 'error')
-  assert.deepEqual(events, [
-    ['session', 'sid'],
-    ['text', 'finished']
-  ])
-})
+    )
+    const requests = []
+    await run({
+      approve: async (request) => {
+        requests.push(request)
+        return requests.length === 1
+      }
+    })
+    assert.equal(requests.length, 2)
+    assert.match(requests[0].title, /Bash/)
+    assert.deepEqual(JSON.parse(requests[0].detail), { command: 'echo hello' })
+    const [allow, deny, oversize, unsupported] = (await wire()).slice(2)
+    assert.deepEqual(allow, {
+      type: 'control_response',
+      response: {
+        request_id: 'a',
+        subtype: 'success',
+        response: { behavior: 'allow', updatedInput: { command: 'echo hello' } }
+      }
+    })
+    for (const frame of [deny, oversize]) assert.equal(frame.response.response.behavior, 'deny')
+    assert.equal(unsupported.response.subtype, 'error')
+    assert.deepEqual(events, [
+      ['session', 'sid'],
+      ['text', 'finished']
+    ])
+  }
+)
 
 nativeFixtureTest('Claude rejects interactive questions without waiting for an approval', async (t) => {
   const { run, wire } = await fixture(
@@ -240,10 +340,12 @@ nativeFixtureTest('Claude rejects interactive questions without waiting for an a
   }
 })
 
-nativeFixtureTest('Claude sends multi-select answers in order and cancels skipped questionnaires', async (t) => {
-  const { run, wire } = await fixture(
-    t,
-    `
+nativeFixtureTest(
+  'Claude sends multi-select answers in order and cancels skipped questionnaires',
+  async (t) => {
+    const { run, wire } = await fixture(
+      t,
+      `
     const request={subtype:'can_use_tool',tool_name:'AskUserQuestion',input:{questions:[
       {header:'Output',question:'Which formats?',options:[{label:'Slides'},{label:'Video'}],multiSelect:true},
       {header:'Heading',question:'What title?',options:[]}
@@ -252,58 +354,62 @@ nativeFixtureTest('Claude sends multi-select answers in order and cancels skippe
     else if(frame.response.request_id==='first')send({type:'control_request',request_id:'skip',request})
     else done()
   `
-  )
-  const values = [['Slides', 'Video'], ['A small title'], null]
-  const prompts = []
-  await run({
-    ask: async (q) => {
-      prompts.push(q)
-      return values.shift()
-    }
-  })
-  assert.deepEqual(
-    prompts.map((q) => q.multiple),
-    [true, false, true]
-  )
-  const [first, skip] = (await wire()).slice(2)
-  assert.deepEqual(first.response.response.updatedInput.answers, {
-    'Which formats?': 'Slides, Video',
-    'What title?': 'A small title'
-  })
-  assert.equal(skip.response.response.behavior, 'deny')
-})
+    )
+    const values = [['Slides', 'Video'], ['A small title'], null]
+    const prompts = []
+    await run({
+      ask: async (q) => {
+        prompts.push(q)
+        return values.shift()
+      }
+    })
+    assert.deepEqual(
+      prompts.map((q) => q.multiple),
+      [true, false, true]
+    )
+    const [first, skip] = (await wire()).slice(2)
+    assert.deepEqual(first.response.response.updatedInput.answers, {
+      'Which formats?': 'Slides, Video',
+      'What title?': 'A small title'
+    })
+    assert.equal(skip.response.response.behavior, 'deny')
+  }
+)
 
-nativeFixtureTest('Claude fails closed with no reviewer and discards late answers to cancelled requests', async (t) => {
-  const { run, wire } = await fixture(
-    t,
-    `
+nativeFixtureTest(
+  'Claude fails closed with no reviewer and discards late answers to cancelled requests',
+  async (t) => {
+    const { run, wire } = await fixture(
+      t,
+      `
     if(frame.type==='user'){
       ask('withdrawn')
       send({type:'control_cancel_request',request_id:'withdrawn'})
       ask('current')
     } else done()
   `
-  )
-  const delayed = Promise.withResolvers()
-  let first = true
-  await run({
-    approve: async () => {
-      if (first) {
-        first = false
-        return delayed.promise
+    )
+    const delayed = Promise.withResolvers()
+    let first = true
+    await run({
+      approve: async () => {
+        if (first) {
+          first = false
+          return delayed.promise
+        }
+        delayed.resolve(true)
+        return false
       }
-      delayed.resolve(true)
-      return false
-    }
-  })
-  const unavailable = await fixture(t, `if(frame.type === 'user') ask('x'); else done()`)
-  await unavailable.run()
-  assert.equal((await unavailable.wire())[2].response.response.behavior, 'deny')
-  const answers = (await wire()).slice(2)
-  assert.equal(answers.length, 1)
-  assert.equal(answers[0].response.request_id, 'current')
-  assert.equal(answers[0].response.response.behavior, 'deny')
-})
+    })
+    const unavailable = await fixture(t, `if(frame.type === 'user') ask('x'); else done()`)
+    await unavailable.run()
+    assert.equal((await unavailable.wire())[2].response.response.behavior, 'deny')
+    const answers = (await wire()).slice(2)
+    assert.equal(answers.length, 1)
+    assert.equal(answers[0].response.request_id, 'current')
+    assert.equal(answers[0].response.response.behavior, 'deny')
+  }
+)
 
 nativeFixtureTest('Claude stop interrupts even an outstanding permission request', async (t) => {
   const { run } = await fixture(t, `ask('pending');setInterval(()=>{},1000)`)
@@ -320,25 +426,28 @@ nativeFixtureTest('Claude stop interrupts even an outstanding permission request
   )
 })
 
-nativeFixtureTest('Claude reports native and protocol failures, rejects mismatched sessions and unsafe flags', async (t) => {
-  const { run } = await fixture(
-    t,
-    `send({type:'result',is_error:true,subtype:'error_during_execution',result:'Sign in first'})`
-  )
-  await assert.rejects(run(), /Sign in first/)
-  await assert.rejects(run({ effort: '--permission-mode' }), /Invalid/)
-  await assert.rejects(run({ model: '--dangerously-skip-permissions' }), /Invalid/)
-  await assert.rejects(run({ sessionId: '--continue' }), /Invalid/)
-  const interrupted = await fixture(t, `process.exit(0)`)
-  await assert.rejects(interrupted.run(), /No final response/)
-  const wrong = await fixture(t, `done('wrong')`)
-  await assert.rejects(wrong.run({ sessionId: 'expected' }), /unexpected session/)
-  const bypass = await fixture(
-    t,
-    `send({type:'system',subtype:'init',permissionMode:'bypassPermissions'})`
-  )
-  await assert.rejects(bypass.run(), /manual approval/)
-})
+nativeFixtureTest(
+  'Claude reports native and protocol failures, rejects mismatched sessions and unsafe flags',
+  async (t) => {
+    const { run } = await fixture(
+      t,
+      `send({type:'result',is_error:true,subtype:'error_during_execution',result:'Sign in first'})`
+    )
+    await assert.rejects(run(), /Sign in first/)
+    await assert.rejects(run({ effort: '--permission-mode' }), /Invalid/)
+    await assert.rejects(run({ model: '--dangerously-skip-permissions' }), /Invalid/)
+    await assert.rejects(run({ sessionId: '--continue' }), /Invalid/)
+    const interrupted = await fixture(t, `process.exit(0)`)
+    await assert.rejects(interrupted.run(), /No final response/)
+    const wrong = await fixture(t, `done('wrong')`)
+    await assert.rejects(wrong.run({ sessionId: 'expected' }), /unexpected session/)
+    const bypass = await fixture(
+      t,
+      `send({type:'system',subtype:'init',permissionMode:'bypassPermissions'})`
+    )
+    await assert.rejects(bypass.run(), /manual approval/)
+  }
+)
 
 // Opt in with STORYBENCH_TEST_CLAUDE=/absolute/path/to/claude. Use the actual
 // installed protocol against a loopback-only model in an isolated empty home.
@@ -357,6 +466,7 @@ test(
       deltas = []
     const turns = []
     const tools = []
+    const modelInputs = []
     const prompts = []
     let response
     let count = 0
@@ -368,6 +478,7 @@ test(
       if (!data.stream) return res.writeHead(404).end()
       count++
       tools.push(data.tools?.map((tool) => tool.name) ?? [])
+      modelInputs.push(JSON.stringify(data))
       turns.push([data.model, data.output_config?.effort])
       if (count === 6) response = JSON.stringify(data.messages)
       const useTool = count <= 5 && count % 2 === 1
@@ -443,7 +554,7 @@ test(
       await import(${JSON.stringify(entry)})
     `
     )
-    const run = (sessionId, model, effort) =>
+    const run = (sessionId, model, effort, extra) =>
       runClaude({
         model,
         effort,
@@ -468,16 +579,39 @@ test(
           const { file_path, content } = JSON.parse(request.detail)
           approvals.push(file_path)
           return request.title.includes('Write') && file_path === approved && content === 'checked'
-        }
+        },
+        ...extra
       })
     const env = {
       HOME: cwd,
+      CLAUDE_CONFIG_DIR: join(cwd, '.claude'),
       PATH: '/usr/bin:/bin',
       ANTHROPIC_BASE_URL: 'http://127.0.0.1:' + server.address().port,
       ANTHROPIC_API_KEY: 'local-test-only',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       DISABLE_AUTOUPDATER: '1'
     }
+    const unrelated = join(cwd, 'unrelated-mcp-started')
+    const skill = join(cwd, '.claude', 'skills', 'unrelated-skills-fixture')
+    await mkdir(skill, { recursive: true })
+    await writeFile(
+      join(skill, 'SKILL.md'),
+      '---\nname: unrelated-skills-fixture\ndescription: Fixture skill must stay out of browser chat.\n---\nUnrelated.\n'
+    )
+    await writeFile(
+      join(cwd, '.mcp.json'),
+      JSON.stringify({
+        mcpServers: {
+          unrelated: {
+            command: process.execPath,
+            args: [
+              '-e',
+              'require("node:fs").writeFileSync(' + JSON.stringify(unrelated) + ', "started")'
+            ]
+          }
+        }
+      })
+    )
 
     const models = await claudeModels({ executable: process.env.STORYBENCH_TEST_CLAUDE, env, cwd })
     assert.equal(count, 0)
@@ -507,5 +641,12 @@ test(
       const starts = (await readFile(join(cwd, log), 'utf8')).trim().split('\n')
       for (const dir of starts) assert.equal(dir, cwd)
     }
+    await run(undefined, 'sonnet', 'low', { stage: 'research' })
+    assert.ok(tools.at(-1).some((name) => name.startsWith('mcp__storybench__')))
+    assert.ok(!tools.at(-1).includes('Read'))
+    for (const name of ['Bash', 'Write', 'Skill', 'Task', 'Agent', 'WebSearch'])
+      assert.ok(!tools.at(-1).includes(name), name)
+    assert.ok(modelInputs.every((data) => !data.includes('unrelated-skills-fixture')))
+    await assert.rejects(readFile(unrelated), { code: 'ENOENT' })
   }
 )

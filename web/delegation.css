@@ -150,7 +150,7 @@
   line-height: 2;
 }
 .dg-presets {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 18px;
 }
 .dg-presets button {
@@ -171,10 +171,10 @@
 .dg-presets .icon {
   color: var(--accent);
 }
-.dg-presets button:last-child .icon {
+.dg-presets [data-preset='quality'] .icon {
   color: #7854b9;
 }
-.dg-presets button:nth-child(2) .icon {
+.dg-presets [data-preset='eco'] .icon {
   color: #267954;
 }
 .dg-presets small {
