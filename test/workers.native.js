@@ -153,6 +153,7 @@ stream_max_retries=0
     PATH: bin + ':/usr/bin:/bin',
     HOME: home,
     CODEX_HOME: home,
+    CLAUDE_CONFIG_DIR: join(home, '.claude'),
     ANTHROPIC_BASE_URL: endpoint,
     ANTHROPIC_API_KEY: 'local-test-only',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -170,19 +171,20 @@ stream_max_retries=0
     worker = model('claude')
   assert(supervisor && worker, 'Expected live model and effort choices from both CLIs')
   assert.equal(lead.length + workers.length, 0)
+  const leadChoice = { provider: 'codex', model: supervisor.id, effort: supervisor.efforts[0] }
   const choice = { provider: 'claude', model: worker.id, effort: worker.efforts[0] }
   const settings = await post('delegation', {
     action: 'save',
     preset: 'balanced',
-    roles: [{ id: 'review', label: 'Review', choices: [choice] }]
+    roles: [
+      { id: 'lead', label: 'Main chat', choices: [leadChoice] },
+      { id: 'review', label: 'Output QA', choices: [choice] }
+    ]
   })
   assert.deepEqual(settings.customized, ['balanced'])
   const chat = (body) => post('chat/' + projectId, body)
   let state = await chat({
     action: 'send',
-    provider: 'codex',
-    model: supervisor.id,
-    effort: supervisor.efforts[0],
     text: 'Delegate a review.',
     surface: { mode: 'video', page: 'story' }
   })
@@ -210,9 +212,14 @@ stream_max_retries=0
   assert.equal(turn.workers[0].report, proof)
   assert.equal(turn.workers[0].model, worker.id)
   assert.equal(workers.length, 1)
+  assert.ok(
+    [worker.id, worker.name.split(' · ').at(-1)].includes(workers[0].model),
+    'Unexpected native worker model: ' + workers[0].model
+  )
   assert.equal(workers[0].output_config.effort, choice.effort)
   assert(JSON.stringify(workers[0].messages).includes(task))
-  assert.equal(lead[0].model, supervisor.id)
+  assert.equal(lead[0].model, leadChoice.model)
+  assert.equal(lead[0].reasoning?.effort, leadChoice.effort)
   assert(lead.length === 3 && JSON.stringify(lead.at(-1).input).includes(proof))
   console.log(
     'PASS native Codex lead → automatic Claude worker → MCP wait_for_workers → saved worker report'

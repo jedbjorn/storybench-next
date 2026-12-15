@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { Store } from '../lib/store.js'
 import { chatService } from '../lib/chat.js'
 import { start } from '../lib/server.js'
@@ -64,7 +65,6 @@ esac`,
   const input = {
     action: 'send',
     surface: { mode: 'video', page: 'story' },
-    provider: 'codex',
     text: 'Question'
   }
   return { home, root, store, p, other, options, call, chat, input, script, cleanup }
@@ -93,7 +93,7 @@ test(
     const next = await call(client)
     assert.equal(next.version, '2.0.0')
     assert.equal(next.update, undefined)
-    await assert.rejects(call({ ...input, model: 'second', effort: 'tiny' }), /unavailable/)
+    await assert.rejects(call({ ...input, model: 'second', effort: 'tiny' }), /Edit presets/)
     await assert.rejects(call({ ...input, model: '--bad' }), /Check the agent/)
     await assert.rejects(call({ ...input, provider: 'not-installed' }), /Check the agent/)
     await assert.rejects(call({ ...input, cwd: '/' }), /Check the agent/)
@@ -103,7 +103,7 @@ test(
     )
   }
 )
-test('only an unconfigured chat discovers across clients, without starting a turn', async (t) => {
+test('the app-wide lead comes from live catalogs without starting a turn', async (t) => {
   const { home, store, p, options, cleanup } = await setup(t)
   await fixtureClient(home, 'claude')
   await fixtureClient(home, 'opencode')
@@ -132,14 +132,14 @@ test('only an unconfigured chat discovers across clients, without starting a tur
       refresh: true,
       discoverLead
     })
-  assert.equal((await catalog()).recommendedModel, 'gpt-6.2-sol')
+  assert.equal((await catalog()).model, 'gpt-6.2-sol')
   assert.deepEqual(seen, ['codex'])
   models.codex = [{ id: 'gpt-6-astra', default: true }]
-  assert.equal((await catalog(false)).recommendedModel, '')
+  assert.equal((await catalog(false)).models[0].id, 'gpt-6-astra')
   assert.deepEqual(seen, ['codex', 'codex'])
   const next = await catalog()
   assert.equal(next.id, 'claude')
-  assert.equal(next.recommendedModel, 'sonnet')
+  assert.equal(next.model, 'sonnet')
   assert.deepEqual(seen.slice(-2), ['codex', 'claude'])
   signedOut.add('codex')
   models.codex = [{ id: 'gpt-6.2-sol', efforts: ['high'] }]
@@ -147,7 +147,7 @@ test('only an unconfigured chat discovers across clients, without starting a tur
   const explicit = await catalog(false)
   assert.equal(explicit.id, 'codex')
   assert.equal(explicit.signInRequired, true)
-  assert.equal(explicit.recommendedModel, '')
+  assert.equal(explicit.recommendedModel, undefined)
   assert.equal(explicit.models.length, 1)
   const plan = await service.setup('delegation', { action: 'read' })
   assert.deepEqual(plan.catalogs.find((c) => c.id === 'codex').models, [])
@@ -159,7 +159,7 @@ test('only an unconfigured chat discovers across clients, without starting a tur
   models.opencode = []
   assert.equal((await catalog()).id, 'codex')
   signedOut.add('codex')
-  assert.equal((await catalog()).id, 'codex')
+  assert.equal((await catalog()).id, 'claude')
   signedOut.clear()
   models.codex = undefined
   models.claude = [{ id: 'opus' }]
@@ -169,9 +169,17 @@ test('only an unconfigured chat discovers across clients, without starting a tur
   assert.deepEqual((await service.action(p.id, { action: 'read' })).threads, [])
 })
 
-test('omitted lead settings resolve once, explicit client settings and resumed choices survive', async (t) => {
+function setLead(service, model, effort, preset = 'balanced') {
+  return service.setup('delegation', {
+    action: 'save',
+    preset,
+    roles: [{ id: 'lead', label: 'Main chat', choices: [{ provider: 'codex', model, effort }] }]
+  })
+}
+
+test('an upgrade starts on Balanced and old chats cannot restore model choices', async (t) => {
   const sent = []
-  const { store, p, input, options, cleanup } = await setup(t, async (x) => {
+  const { home, store, p, other, input, options, cleanup } = await setup(t, async (x) => {
     sent.push([x.model, x.effort])
     x.onText('Answered')
   })
@@ -185,26 +193,83 @@ test('omitted lead settings resolve once, explicit client settings and resumed c
   })
   cleanup.push(() => service.close())
   const call = (overrides = {}) => service.action(p.id, { ...input, ...overrides })
-  const automatic = await call()
-  assert.equal(automatic.turns[0].model, sol)
-  const manual = await call({ model: 'gpt-6-astra', effort: 'high' })
-  const client = await call({ model: '' })
-  await call({ effort: 'high' })
+  const catalog = (project = p.id) => service.action(project, { action: 'catalog', discoverLead: true })
+  const first = await call()
+  const resume = { id: first.current, last: first.turns[0].id }
+  const stateDir = join(home, '.local/state/storybench-next')
+  // Simulate a 2.x conversation with a stored premium model and an old preset file.
+  const legacy = new DatabaseSync(join(stateDir, 'chats.sqlite'))
+  legacy.exec(`DELETE FROM chat_routes;
+    UPDATE chats SET model='gpt-6-astra',effort='high';
+    UPDATE turns SET model='gpt-6-astra',effort='high';`)
+  legacy.close()
+  await writeFile(
+    join(stateDir, 'delegation-presets.json'),
+    JSON.stringify({ format: 1, preset: 'quality', edits: {} })
+  )
+  const initial = await service.action(p.id, { action: 'read' })
+  assert.equal(initial.current, undefined)
+  assert.equal(initial.threads.length, 1)
+  assert.equal(
+    (await service.action(p.id, { action: 'read', id: resume.id })).turns[0].model,
+    'gpt-6-astra'
+  )
+  const balanced = await catalog()
+  assert.equal(balanced.state.preset, 'balanced')
+  assert.equal(balanced.model, sol)
+  for (const override of [
+    { provider: 'codex' },
+    { model: 'gpt-6-astra' },
+    { model: '' },
+    { effort: 'high' },
+    { automatic: false }
+  ])
+    await assert.rejects(call(override), /Edit presets/)
+  const resumed = await call({ ...resume, expected: balanced.selection })
+  assert.equal(resumed.turns.at(-1).model, sol)
+  await setLead(service, 'gpt-6-astra', 'high')
+  await assert.rejects(call({ expected: balanced.selection }), { status: 409 })
+  const edited = await catalog(other.id)
+  assert.equal(edited.model, 'gpt-6-astra')
+  assert.equal(edited.effort, 'high')
+  assert.notEqual(edited.state.revision, balanced.state.revision)
+  const updated = await call({
+    id: resume.id,
+    last: resumed.turns.at(-1).id,
+    expected: edited.selection
+  })
+  assert.equal(updated.turns.at(-1).effort, 'high')
+  await service.setup('delegation', { action: 'select', preset: 'eco' })
+  await assert.rejects(call({ expected: edited.selection }), { status: 409 })
   sol = 'gpt-6.3-sol'
-  await service.action(p.id, { action: 'catalog', provider: 'codex', refresh: true })
-  for (const chat of [automatic, manual, client])
-    await call({ id: chat.current, last: chat.turns[0].id })
-  await call()
+  await service.action(p.id, { action: 'catalog', discoverLead: true, refresh: true })
+  await call({ id: resume.id, last: updated.turns.at(-1).id })
   assert.deepEqual(sent, [
     ['gpt-6.2-sol', ''],
-    ['gpt-6-astra', 'high'],
-    ['', ''],
-    ['', 'high'],
     ['gpt-6.2-sol', ''],
     ['gpt-6-astra', 'high'],
-    ['', ''],
     [sol, '']
   ])
+})
+
+test('changing a client default invalidates a preview before any turn runs', async (t) => {
+  const { store, p, input, options, cleanup } = await setup(t)
+  let effort = 'low'
+  const service = chatService(store, {
+    ...options,
+    listModels: async () => [
+      { id: 'gpt-6-sol', default: true, efforts: ['low', 'high'], defaultEffort: effort }
+    ]
+  })
+  cleanup.push(() => service.close())
+  const catalog = () => service.action(p.id, { action: 'catalog', discoverLead: true, refresh: true })
+  const preview = await catalog()
+  effort = 'high'
+  const changed = await catalog()
+  assert.equal(changed.effort, 'high')
+  assert.notEqual(changed.selection, preview.selection)
+  await assert.rejects(service.action(p.id, { ...input, expected: preview.selection }), { status: 409 })
+  assert.deepEqual((await service.action(p.id, { action: 'read' })).threads, [])
 })
 
 test('history survives restart, pages, resumes with new choices, and can be deleted independently of the project', async (t) => {
@@ -228,7 +293,8 @@ test('history survives restart, pages, resumes with new choices, and can be dele
   )
   await assert.rejects(chat.action(other.id, { action: 'read', id }), /not found/)
   await assert.rejects(call({ ...input, id, last: older.turns[1].id }), /Chat changed/)
-  const next = await call({ ...input, id, last, model: 'custom[1m]', effort: 'enormous' })
+  await setLead(chat, 'custom[1m]', 'enormous')
+  const next = await call({ ...input, id, last })
   assert.equal(next.turns.at(-1).effort, 'enormous')
   assert.equal(next.turns.at(-2).effort, '')
   await call({ action: 'delete', id })
@@ -375,6 +441,7 @@ test('queued follow-ups persist across restarts without running on startup, and 
   const id = start.current
   const queue = { action: 'queue', id, text: 'Next', surface: input.surface }
   await assert.rejects(chat.action(other.id, queue), /not found/)
+  await assert.rejects(call({ ...queue, model: 'second' }), /Edit presets/)
   for (let i = 0; i < 12; i++) await call({ ...queue, text: 'Next ' + i })
   await assert.rejects(call(queue), /full/)
   await call({ action: 'stop', turn: start.live.id })
@@ -407,6 +474,39 @@ test('queued follow-ups persist across restarts without running on startup, and 
     calls.slice(1).map((s) => s.split('\n').at(-1)),
     Array.from({ length: 11 }, (_, i) => 'Next ' + (i + 1))
   )
+})
+
+test('switching a preset pauses unattended follow-ups until the user resumes with the new route', async (t) => {
+  const sent = []
+  let finish
+  const { chat, input, call } = await setup(t, async (x) => {
+    sent.push(x.effort)
+    if (sent.length === 1)
+      await new Promise((resolve) => {
+        finish = resolve
+      })
+    x.onText('Done')
+  })
+  const preview = () => call({ action: 'catalog', discoverLead: true })
+  const old = await preview()
+  const { current: id } = await call(input)
+  await call({ action: 'queue', id, text: 'Follow up', surface: input.surface })
+  await setLead(chat, 'custom[1m]', 'tiny', 'eco')
+  finish()
+  let state
+  for (let i = 0; i < 100; i++) {
+    state = await call({ action: 'read' })
+    if (!state.live) break
+    await delay(10)
+  }
+  assert.match(state.queueIssue, /changed/)
+  assert.equal(state.queue.length, 1)
+  assert.deepEqual(sent, [''])
+  await assert.rejects(call({ action: 'resume-queue', id, model: 'second' }), /Edit presets/)
+  await assert.rejects(call({ action: 'resume-queue', id, expected: old.selection }), { status: 409 })
+  const resumed = await call({ action: 'resume-queue', id, expected: (await preview()).selection })
+  assert.equal(resumed.queue.length, 0)
+  assert.deepEqual(sent, ['', 'tiny'])
 })
 
 test('questions expire without approval and accept one reply only from the active turn', async (t) => {
@@ -830,4 +930,49 @@ test('an advisory keeps the selected job independent of another outstanding repo
   const state = await until((s) => !s.live)
   assert.equal(state.turns[0].error, null)
   assert.match(calls.at(-1).prompt, /Other report/)
+})
+
+test('OpenCode sends the desktop default when resuming after a preset change', async (t) => {
+  const values = []
+  const { home, store, p, input, options, cleanup } = await setup(t, async (x) => {
+    values.push([x.model, x.sessionId])
+    x.onSession('session')
+    x.onText('Answered')
+  })
+  await fixtureClient(home, 'opencode')
+  const service = chatService(store, {
+    ...options,
+    listModels: async ({ executable }) =>
+      clientName(executable) === 'opencode'
+        ? [{ id: 'local/model', default: true }, { id: 'local/other' }]
+        : []
+  })
+  cleanup.push(() => service.close())
+  await service.setup('delegation', {
+    action: 'save',
+    preset: 'quality',
+    roles: [
+      {
+        id: 'lead',
+        label: 'Main chat',
+        choices: [{ provider: 'opencode', model: 'local/other', effort: '' }]
+      }
+    ]
+  })
+  const first = await service.action(p.id, input)
+  await service.setup('delegation', { action: 'select', preset: 'balanced' })
+  await service.action(p.id, { ...input, id: first.current, last: first.turns[0].id })
+  assert.deepEqual(values, [
+    ['local/other', undefined],
+    ['local/model', 'session']
+  ])
+})
+
+test('an invalid preset file leaves history readable but blocks model sends', async (t) => {
+  const { home, call, chat, input } = await setup(t)
+  const sent = await call(input)
+  await writeFile(join(home, '.local/state/storybench-next/delegation-presets-v2.json'), '{')
+  assert.deepEqual(chat.presetState(), { revision: 'unavailable' })
+  assert.equal((await call({ action: 'read' })).current, sent.current)
+  await assert.rejects(call(input), /Unreadable delegation/)
 })

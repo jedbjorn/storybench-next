@@ -4,7 +4,6 @@
 .dg-client,
 .dg-tools,
 .dg-source,
-.dg-role-head,
 .dg-save {
   display: flex;
   align-items: center;
@@ -150,7 +149,7 @@
   line-height: 2;
 }
 .dg-presets {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 18px;
 }
 .dg-presets button {
@@ -228,12 +227,8 @@
 .dg-role {
   padding: 14px 20px;
 }
-.dg-role-head {
-  gap: 5px;
+.dg-role h3 {
   margin-bottom: 8px;
-}
-.dg-role-head .dg-tools {
-  margin-left: auto;
 }
 .dg-tools {
   gap: 0;

@@ -99,23 +99,6 @@
    "closing_card": "points to the long video"
   }
  },
- "working": {
-  "agents": {
-   "delegate": true,
-   "design": [
-    "fable",
-    "astra",
-    "opus",
-    "sol"
-   ],
-   "bulk": [
-    "sonnet",
-    "sol"
-   ],
-   "effort": "high",
-   "note": "Model families in order of preference, across providers; a session uses the first one available, so later entries are fallbacks or the cheaper choice. design: what is kept and in what order, the outline, every word a viewer reads, judgement calls. bulk: running the tools until the checks pass. Rules: delegation.md in the package."
-  }
- },
  "housekeeping": {
   "rule": "Options that are not accepted are deleted after the decision; intermediates are cleared once a release is accepted (tidy.py)."
  }

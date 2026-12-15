@@ -4,9 +4,9 @@ import { launchBrowser } from './browser-driver.js'
 import { start } from '../lib/server.js'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench CLI UI ')))
 const requests = []
@@ -62,8 +62,12 @@ mock.listen(0, '127.0.0.1')
 await once(mock, 'listening')
 let app, browser, page
 try {
-  const path = process.env.STORYBENCH_TEST_CODEX
-  assert.ok(path, 'Set STORYBENCH_TEST_CODEX to the installed codex executable')
+  const codex = process.env.STORYBENCH_TEST_CODEX
+  assert.ok(codex, 'Set STORYBENCH_TEST_CODEX to the installed codex executable')
+  const bin = join(home, 'bin')
+  await mkdir(bin)
+  await symlink(resolve(codex), join(bin, 'codex'))
+  await symlink(process.execPath, join(bin, 'node'))
   await writeFile(
     join(home, 'config.toml'),
     `model_provider="local_test"
@@ -78,7 +82,7 @@ stream_max_retries=0
 `
   )
   const env = {
-    PATH: dirname(path) + ':' + process.env.PATH,
+    PATH: bin + ':/usr/bin:/bin',
     HOME: home,
     CODEX_HOME: home,
     NO_PROXY: '127.0.0.1,localhost',
@@ -89,6 +93,24 @@ stream_max_retries=0
   const project = await app.store.createSample()
   projectId = project.id
   await app.store.create({ name: 'Other project', template: 'walkthrough' })
+  const post = async (route, body) => {
+    const response = await fetch(app.url + '/api/' + route, {
+      method: 'POST',
+      headers: { origin: app.url, 'x-storybench': '1', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30000)
+    })
+    const data = await response.json()
+    assert.ok(response.ok, data.error)
+    return data
+  }
+  const { catalogs } = await post('delegation', { action: 'read', refresh: true })
+  const models = catalogs.find((catalog) => catalog.id === 'codex').models
+  assert.ok(models.length >= 2)
+  const initial = await post('chat/' + projectId, { action: 'catalog', discoverLead: true })
+  const recommended = initial.model
+  if (models.some(({ id }) => /^gpt-[\d.]+-sol$/.test(id))) assert.match(recommended, /^gpt-[\d.]+-sol$/)
+  assert.equal(requests.length, 0)
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1470, height: 930 } })
   page.setDefaultTimeout(16000)
@@ -99,28 +121,30 @@ stream_max_retries=0
   await click('Next stage')
   await click('Agent')
   await page.locator('.agent-source').filter({ hasText: 'Stage 2' }).waitFor()
-  await click('Model settings')
-  const model = page.getByLabel('Model', { exact: true }),
-    effort = page.getByLabel('Effort', { exact: true })
-  await page
-    .locator('.agent-client small')
-    .filter({ hasText: /Codex \d/ })
-    .waitFor()
-  const ids = await model
-    .locator('option')
-    .evaluateAll((options) => options.map((x) => x.value).filter((x) => x && x !== '*'))
-  assert.ok(ids.length >= 2)
-  const recommended = await model.inputValue()
-  if (ids.some((id) => /^gpt-[\d.]+-sol$/.test(id))) assert.match(recommended, /^gpt-[\d.]+-sol$/)
+  await page.locator('[data-chat=client]').filter({ hasText: 'Codex' }).waitFor()
+  assert.equal(await page.getByLabel('Coding agent').count(), 0)
   const selections = []
-  for (const id of ids) {
-    await model.selectOption(id)
-    const levels = await effort
-      .locator('option')
-      .evaluateAll((options) => options.map((x) => x.value).filter(Boolean))
-    const value = levels.find((x) => x !== selections[0]?.value)
+  for (const { id, efforts } of models) {
+    const value = efforts.find((x) => x !== selections[0]?.value)
     if (!value) continue
-    await effort.selectOption(value)
+    await post('delegation', {
+      action: 'save',
+      preset: 'balanced',
+      roles: [
+        {
+          id: 'lead',
+          label: 'Main chat',
+          choices: [{ provider: 'codex', model: id, effort: value }]
+        }
+      ]
+    })
+    await click('Chat settings')
+    await click('Refresh client and models')
+    await page
+      .locator('[data-chat=selection]')
+      .filter({ hasText: id + ' · ' + value })
+      .waitFor()
+    await click('Close settings')
     selections.push({ id, value })
     const n = selections.length
     if (n === 1) {
@@ -144,18 +168,12 @@ stream_max_retries=0
     )
     assert.ok(tool.includes(project.id) && !tool.includes('Other project'))
     if (n === 2) break
-    await click('Model settings')
   }
   assert.equal(selections.length, 2)
   assert.ok(JSON.stringify(requests[2].input).includes('Turn 1.'))
   assert.ok(JSON.stringify(requests[0].input).includes('Fern Pass'))
   if (recommended) {
-    // Both previous turns set manual preferences. Restore the initial state
-    // of this temporary profile and inspect the actual first Responses call.
-    await page.evaluate(() => {
-      for (const key of Object.keys(localStorage))
-        if (key.startsWith('storybench.agent.')) localStorage.removeItem(key)
-    })
+    await post('delegation', { action: 'reset', preset: 'balanced' })
     await click('New chat')
     await page.locator('.agent-intro').waitFor()
     await page.getByLabel('Message agent').fill('Review again in a fresh conversation.')
@@ -172,8 +190,8 @@ stream_max_retries=0
   }
   console.log(
     'PASS native Codex sidebar, ' +
-      ids.length +
-      ' live models, changed effort and model, resumed context, scoped MCP'
+      models.length +
+      ' live models, app-wide presets, resumed context, scoped MCP'
   )
 } catch (error) {
   if (page) console.error((await page.locator('#agent-pane').innerText()).slice(-800))

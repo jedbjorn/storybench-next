@@ -236,13 +236,14 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
   await post('delegation', {
     action: 'save',
     preset: 'balanced',
-    roles: [{ id: 'research', label: 'Research', choices: [{ provider: 'codex', model, effort: '' }] }]
+    roles: [
+      { id: 'lead', label: 'Main chat', choices: [{ provider: 'codex', model, effort: '' }] },
+      { id: 'research', label: 'Research', choices: [{ provider: 'codex', model, effort: '' }] }
+    ]
   })
   const chat = 'chat/' + projectId
   let state = await post(chat, {
     action: 'send',
-    provider: 'codex',
-    model,
     text: 'Propose story arcs.',
     surface: { mode: 'video', page: 'arcs' }
   })
@@ -362,13 +363,14 @@ test('cancelling the native MCP wait closes the read and preserves the report fo
   await post('delegation', {
     action: 'save',
     preset: 'balanced',
-    roles: [{ id: 'design', label: 'Design', choices: [{ provider: 'codex', model, effort: '' }] }]
+    roles: [
+      { id: 'lead', label: 'Main chat', choices: [{ provider: 'codex', model, effort: '' }] },
+      { id: 'design', label: 'Design', choices: [{ provider: 'codex', model, effort: '' }] }
+    ]
   })
   const chat = 'chat/' + projectId
   let state = await post(chat, {
     action: 'send',
-    provider: 'codex',
-    model,
     text: 'Review it.',
     surface: { mode: 'video', page: 'story' }
   })

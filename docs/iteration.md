@@ -1,6 +1,6 @@
 # Revising a video with delegated workers
 
-**Iteration** is the default for new profiles. Check **Connect agents → Delegation** to switch or edit presets. [New chats prefer Sol or Sonnet](agents.md#models-and-client-updates) when available. Change the coordinator separately in **Agent → Model settings**. The selected preset applies across libraries on this desktop. Other presets keep their own routing. The automated sequence is available to the in-app video lead.
+The in-app video lead runs the workflow with the active [delegation preset](agents.md#choose-who-does-the-work). **Balanced** is the default. Switch presets beside the composer or choose **Edit presets** to change each role’s model choices, including the coordinator under **Main chat**. The selection applies across libraries on this desktop.
 
 ## Decide on the story in chat
 
@@ -10,7 +10,7 @@ The lead requests `delegate_iteration` with scope `arcs` and a proposed draft na
 
 ## Making a cut
 
-For an agreed direction, ask the lead to “Make a first cut called `demo` from `Source/demo.mp4` and `Work/transcript.json`. Keep the corrected result and the caveat. Use the Iteration workflow and leave the draft for me to review.”
+For an agreed direction, ask the lead to “Make a first cut called `demo` from `Source/demo.mp4` and `Work/transcript.json`. Keep the corrected result and the caveat. Leave the draft for me to review.”
 
 On a later turn, select a range on the draft and ask for a precise correction, or describe a larger editorial change. For example, “Take 0.4 seconds off the silence before the first line in `demo`. Keep the rest exactly as it is. Call the new draft `demo-tight`.”
 
@@ -26,11 +26,11 @@ A fully specified move such as “Move the fourth shot to the front, keep every 
 | Editorial revision | Reuse if available | Revise affected decisions | Yes | Yes |
 | Visual redesign | Reuse if available | New treatment | Preserve timing and sound | Yes |
 
-- **Research** and **Bulk** use Sonnet, then Sol. Research writes a [brief with timestamped citations](video-brief.md). Assembly applies the direction to the timeline, runs checks and registers the draft.
-- **Design** and **Review** prefer Astra, then Fable, then Opus. The designer gets a compact brief and access to focused evidence. For an existing render, the designer can also receive the previous direction from local chat history. The render name, output hash, production and brief revision must match. Current feedback takes precedence. Deleting the originating chat removes the stored report.
+- **Research** and **Bulk** use Sonnet, then Sol with the default Balanced preset. Research writes a [brief with timestamped citations](video-brief.md). Assembly applies the direction to the timeline, runs checks and registers the draft.
+- **Design** and **Review** use Astra, Fable and Opus in that order with Balanced. The designer gets a compact brief and access to focused evidence. For an existing render, the designer can also receive the previous direction from local chat history. The render name, output hash, production and brief revision must match. Current feedback takes precedence. Deleting the originating chat removes the stored report.
 - The reviewer has to call `video_review` on the assigned output. Storybench checks that the receipt refers to that file and records the frame numbers. The review report can still recommend changes. Completing this stage never marks a draft accepted, resolves creator notes or publishes a video.
 
-The [delegation settings](agents.md) control which available models run each role. A workflow checks every required route before starting. If an assigned worker stops, fails, reports a blocker or omits required evidence, downstream stages stop. A fresh request can recover a saved brief or timeline. Failed jobs do not trigger automatic substitutions or retries. Use ordinary delegation for one-off model overrides or a custom production pipeline.
+The [delegation settings](agents.md) control which available models run each role. A workflow checks every required route before starting. If an assigned worker stops, fails, reports a blocker or omits required evidence, downstream stages stop. A fresh request can recover a saved brief or timeline. Failed jobs do not trigger automatic substitutions or retries. Use **Edit presets** to change the models for a role. Ordinary delegation uses those same choices.
 
 The in-app lead starts the sequence with `delegate_iteration` and calls `wait_for_workers` without IDs. The stages run in order, within the same sidebar turn. Storybench [delivers results and flags quiet workers](agents.md#what-happens-while-a-worker-runs) so the lead can yield between requests. The lead can collect a full report with `agent_status`. The stage-specific Storybench tool lists keep the full transcript tool out of design and review. This narrows the ordinary handoff. A provider's own file tools, plugins and permissions still apply. The selected providers may receive production data, including actual review frames.
 

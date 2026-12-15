@@ -43,14 +43,19 @@ The final editing tools also preserve interleaved picture inserts, accept finish
 
 ## Repeat the experiment
 
-Use Linux, Node 24 or later, FFmpeg and ffprobe with H.264 and AAC, and Bubblewrap with user namespaces enabled. Use a disposable checkout of the baseline with its dependencies installed. Run the scripts from the development checkout. The fixture and scoring commands are local. Only `--live` invokes a model and requires a signed-in Claude CLI. Review the checkout before running it.
+Use Linux, Node 24 or later, FFmpeg and ffprobe with H.264 and AAC, and Bubblewrap with user namespaces enabled. Use a disposable checkout of the baseline with its dependencies installed. Run the editing commands from the development checkout. The fixture and scoring commands are local. Only `--live` invokes a model and requires a signed-in Claude CLI. Review the checkout before running it.
 
 ```sh
 node scripts/benchmark-edit.js --fixture
 node scripts/benchmark-edit.js --live /path/to/baseline
 node scripts/benchmark-edit.js --live .
 node scripts/benchmark-edit.js --score "/path/to/Berry test" "/path/to/clean/Berry test"
-node scripts/benchmark-workers.js --live /path/to/baseline 150
+```
+
+The current waiting harness pins Opus at medium effort through Main chat and Output QA in a temporary Balanced preset. Its optional checkout argument requires a build that supports the app-wide Main chat role. For the original checkout at `903b6b4`, use the waiting harness from a separate `v2.4.1` source checkout, which uses that baseline’s chat API.
+
+```sh
+node /path/to/storybench-v2.4.1/scripts/benchmark-workers.js --live /path/to/baseline 150
 node scripts/benchmark-workers.js --live . 150
 ```
 

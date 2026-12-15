@@ -4,6 +4,7 @@ import path from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
+import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
@@ -58,27 +59,48 @@ async function runAgent(input) {
   try {
     assert.match(prompt, /delegate_task/)
     assert.match(prompt, /"id":"design"/)
+    assert.doesNotMatch(prompt, /"id":"lead"/)
     const plan = await call('delegation_plan')
-    assert.equal(plan.preset, 'iteration')
+    assert.equal(plan.preset, 'balanced')
+    assert.ok(!plan.roles.some(({ id }) => id === 'lead'))
     assert.equal(plan.externalApproval, false)
+    const tools = (await lead.client.listTools()).tools
+    const taskShape = tools.find(({ name }) => name === 'delegate_task').inputSchema.properties
+    assert.deepEqual(Object.keys(taskShape).sort(), ['projectId', 'role', 'task'])
     await assert.rejects(
       call('delegate_task', { projectId: other, role: 'design', task: 'Hidden' }),
       /bound/
     )
     const available = await call('available_agents', { search: 'Opus' })
     assert.equal(available.total, 1)
-    await assert.rejects(
-      call('delegate_task', { role: 'design', task: 'Cut', model: 'unlisted' }),
-      /unavailable/
-    )
-    const a = await call('delegate_task', { role: 'design', task: 'Read scenes', model: 'Opus' })
+    for (const override of [{ model: 'opus' }, { provider: 'claude' }, { effort: 'medium' }]) {
+      const request = { role: 'design', task: 'Cut', ...override }
+      await assert.rejects(call('delegate_task', request), /Unrecognized key/)
+      await assert.rejects(
+        post(
+          'worker',
+          {
+            name: 'delegate_task',
+            root: store.root,
+            session: randomUUID(),
+            token: mcp.env.STORYBENCH_TURN,
+            args: { projectId, ...request }
+          },
+          null
+        ),
+        /Unrecognized key/
+      )
+    }
+    await assert.rejects(call('delegate_task', { role: 'lead', task: 'Cut' }), /Choose a worker role/)
+    assert.equal(calls.length, 0)
+    const a = await call('delegate_task', { role: 'design', task: 'Read scenes' })
     const b = await call('delegate_task', { role: 'bulk', task: 'Slow job' })
     await assert.rejects(call('delegate_task', { role: 'bulk', task: 'Extra work' }), /limit/)
     for (const job of [a, b]) {
       const done = await call('agent_status', { workerId: job.workerId, waitSeconds: 15 })
       assert.equal(done.status, job === a ? 'Completed' : 'Stopped', JSON.stringify(done))
     }
-    const c = await call('delegate_task', { role: 'design', task: 'Inspect stages' })
+    const c = await call('delegate_task', { role: 'review', task: 'Inspect stages' })
     const report = await call('agent_status', { workerId: c.workerId, waitSeconds: 15 })
     assert.match(report.report, /Verified/)
     onText('Reviewed the draft and checked each reveal.')
@@ -105,7 +127,7 @@ const { server, url, store } = await start(path.join(home, 'Library'), 0, {
 const post = async (path, data, origin = url) => {
   const response = await fetch(url + '/api/' + path, {
     method: 'POST',
-    headers: { origin, 'x-storybench': '1' },
+    headers: { ...(origin && { origin }), 'x-storybench': '1' },
     body: JSON.stringify(data)
   })
   const result = await response.json()
@@ -121,6 +143,22 @@ try {
     /Local use/
   )
   await assert.rejects(post('worker', {}), /local MCP/)
+  await post('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'lead',
+        label: 'Main chat',
+        choices: [{ provider: 'codex', model: 'test-astra', effort: 'medium' }]
+      },
+      {
+        id: 'review',
+        label: 'Output QA',
+        choices: [{ provider: 'claude', model: 'opus', effort: 'high' }]
+      }
+    ]
+  })
   await post('chat/' + projectId, { action: 'set-permissions', toolPermissions: 'ask' })
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1450, height: 940 } })
@@ -134,12 +172,17 @@ try {
   await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Agent')
+  await page.locator('[data-chat=client]').filter({ hasText: 'Codex' }).waitFor()
+  assert.equal(await page.getByLabel('Coding agent').count(), 0)
   await page
     .getByLabel('Message agent')
-    .fill('Get Opus to check the scenes and run the production checks.')
+    .fill('Have the preset workers check the scenes and run the production checks.')
   await click('Send message')
   await button('Allow once').waitFor()
-  await page.locator('.agent-permission').filter({ hasText: 'opus · high · Read scenes?' }).waitFor()
+  await page
+    .locator('.agent-permission')
+    .filter({ hasText: 'test-astra · high · Read scenes?' })
+    .waitFor()
   const slow = card('Slow job')
   const advisory = slow.locator('.agent-worker-quiet')
   const keepWaiting = advisory.getByRole('button', { name: 'Keep waiting', exact: true })
@@ -186,9 +229,9 @@ try {
   await done()
   assert.deepEqual(errors, [])
   assert.deepEqual(calls, [
-    { cli: 'claude', model: 'opus', effort: 'high' },
+    { cli: 'codex', model: 'test-astra', effort: 'high' },
     { cli: 'opencode', model: 'local/sol', effort: 'high' },
-    { cli: 'codex', model: 'test-astra', effort: 'high' }
+    { cli: 'claude', model: 'opus', effort: 'high' }
   ])
   await page.reload()
   await click('Agent')

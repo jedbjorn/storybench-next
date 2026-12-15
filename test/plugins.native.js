@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { windows } from './test-platform.js'
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench onboarding ')))
+const output = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 let browser, page, server
 try {
   const bin = join(home, 'bin')
@@ -38,6 +39,7 @@ try {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     DISABLE_AUTOUPDATER: '1',
     OPENCODE_DISABLE_AUTOUPDATE: 'true',
+    OPENCODE_DISABLE_DEFAULT_PLUGINS: 'true',
     OPENCODE_DISABLE_MODELS_FETCH: 'true',
     ...(windows && {
       SystemRoot: process.env.SystemRoot,
@@ -48,7 +50,7 @@ try {
       TMP: home
     })
   }
-  for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, 'test-results'])
+  for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, output])
     await mkdir(dir, { recursive: true })
   const root = join(home, 'Library')
   const app = await start(root, 0, {
@@ -78,7 +80,7 @@ try {
     3,
     await page.locator('#view').innerText()
   )
-  await page.screenshot({ path: 'test-results/native-plugins.png' })
+  await page.screenshot({ path: join(output, 'native-plugins.png') })
   const { stdout } = await promisify(execFile)(clis.opencode, ['debug', 'skill'], {
     env,
     cwd: root,
@@ -93,20 +95,23 @@ try {
     )
   }
   await link('Delegation')
-  await click('Customize preset')
-  if (!(await page.getByLabel('Creative design choice 1 Model', { exact: true }).count()))
-    await page.locator('.dg-role').first().getByRole('button', { name: 'Add choice' }).click()
-  const models = await page
-    .getByLabel('Creative design choice 1 Model', { exact: true })
-    .locator('option')
-    .count()
-  assert.ok(models > 1)
-  await page.evaluate(() => document.querySelector('.dg-table-heading').scrollIntoView())
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: 'test-results/native-routing.png' })
-  await page.getByLabel('Creative design choice 1 Model', { exact: true }).selectOption({ index: 1 })
+  await click('Edit presets')
+  await page.waitForURL(/#agents\/delegation\/edit$/)
+  const design = page.locator('.dg-role[data-role=design]')
+  await design.waitFor()
+  const model = design.getByLabel('Creative design choice 1 Model', { exact: true })
+  if (!(await model.count())) await design.getByRole('button', { name: 'Add choice' }).click()
+  assert.ok((await model.locator('option').count()) > 1)
+  await page.locator('.dg-table-heading').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: join(output, 'native-routing.png') })
+  await model.selectOption('sonnet-fixture')
   await click('Save preset')
-  await page.getByText('Customized', { exact: true }).waitFor()
+  await page.waitForURL(/#agents\/delegation$/)
+  await page.locator('[data-preset=balanced]').getByText('Custom choices', { exact: true }).waitFor()
+  await page
+    .locator('.dg-route[data-role=design]')
+    .getByText('Sonnet fixture', { exact: true })
+    .waitFor()
   await link('Plugins')
   for (const id of ['codex', 'claude', 'opencode']) {
     const remove = page.locator('[data-client=' + id + '] [data-dg=remove]')

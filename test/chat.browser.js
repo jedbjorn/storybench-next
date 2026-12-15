@@ -41,10 +41,8 @@ async function runAgent(input) {
 const { url, store, server } = await start(path.join(home, 'Library'), 0, {
   home,
   env: { PATH: home },
-  listModels: async () => [
-    { id: 'test-model', name: 'Test model', efforts: ['high', 'low'] },
-    { id: 'fast-model', name: 'Fast model', efforts: ['medium', 'low'] }
-  ],
+  listModels: async ({ executable }) =>
+    clientName(executable) === 'codex' ? [{ id: 'gpt-6.2-sol', efforts: ['high', 'low'] }] : [],
   runAgent
 })
 try {
@@ -62,7 +60,7 @@ try {
   const click = (name) => button(name).click()
   const tab = (name) => page.getByRole('link', { name, exact: true }).first().click()
   const field = page.getByLabel('Message agent')
-  const permissions = page.getByLabel('Tool permissions', { exact: true })
+  const permissions = page.getByRole('checkbox', { name: 'Ask each time', exact: true })
   const ask = async (text) => {
     await field.fill(text)
     await click('Send message')
@@ -75,8 +73,8 @@ try {
   const intro = page.locator('.agent-intro')
   await intro.getByText('Allow all', { exact: true }).waitFor()
   assert.match(await intro.innerText(), /edit files, run commands and share data without another prompt/)
-  await click('Model settings')
-  assert.equal(await permissions.inputValue(), 'allow')
+  await click('Chat settings')
+  assert.equal(await permissions.isChecked(), false)
   await click('Close settings')
   await ask('Test default permissions')
   await page.getByText('Tool allowed', { exact: true }).waitFor()
@@ -97,20 +95,18 @@ try {
   await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.55, { steps: 10 })
   await page.mouse.up()
   await label('Box')
-  await click('Model settings')
-  await page.getByLabel('Model', { exact: true }).selectOption('test-model')
-  await page.getByLabel('Effort', { exact: true }).selectOption('high')
-  await permissions.selectOption('ask')
+  await click('Chat settings')
+  await permissions.check()
   await intro.getByText('Ask each time', { exact: true }).waitFor()
   await page.getByText(/Applies to new turns across this library/).waitFor()
-  await click('Model settings')
+  await click('Close settings')
   await ask('Could the label appear a beat later?')
   await page.getByText('The second reveal shows Fern Pass.', { exact: true }).waitFor()
   await button('Allow once').waitFor()
   await page.screenshot({ path: path.join(out, 'chat-permission.png') })
   const t = turns[0]
-  assert.equal(t.model, 'test-model')
-  assert.equal(t.effort, 'high')
+  assert.equal(t.model, 'gpt-6.2-sol')
+  assert.equal(t.effort, '')
   assert.equal(t.cwd, path.join(store.root, sample.folder))
   const selection = JSON.parse(t.prompt.split('\n')[1])
   assert.equal(selection.draft.stage, 2)
@@ -147,19 +143,14 @@ try {
   await tab('Story')
   await click('Ask about beat')
   await label('Departure')
-  await click('Model settings')
-  await page.getByLabel('Model', { exact: true }).selectOption('fast-model')
-  await page.getByLabel('Effort', { exact: true }).selectOption('low')
   await ask('Review this beat.')
   await click('Deny')
   await done()
-  assert.equal(turns[1].model, 'fast-model')
-  assert.equal(turns[1].effort, 'low')
+  assert.equal(turns[1].model, 'gpt-6.2-sol')
   assert.equal(turns[1].sessionId, 'fixture-codex')
   assert.equal(JSON.parse(turns[1].prompt.split('\n')[1]).beat.id, sample.beats[0].id)
   await click('New chat')
   await page.getByText('Shape the story').waitFor()
-  await page.getByLabel('Coding agent').selectOption('claude')
   await tab('Assets')
   await page.locator('input[name=pick]').first().check()
   await label('1 selected')
@@ -167,7 +158,7 @@ try {
   await page.getByText('Received selection').waitFor()
   await done()
   assert.equal(turns[2].sessionId, undefined)
-  assert.equal(clientName(turns[2].executable), 'claude')
+  assert.equal(clientName(turns[2].executable), 'codex')
   assert.equal(JSON.parse(turns[2].prompt.split('\n')[1]).selected.length, 1)
   await click('Chat history')
   await page.locator('[data-chat=resume]').filter({ hasText: 'Could the label' }).click()
@@ -188,26 +179,26 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   await click('Agent')
-  await click('Model settings')
-  assert.equal(await permissions.inputValue(), 'ask')
+  await click('Chat settings')
+  assert.equal(await permissions.isChecked(), true)
   const endpoint = '**/api/chat/' + sample.id
   await page.route(endpoint, (route) =>
     route.request().postDataJSON().action === 'set-permissions'
       ? route.fulfill({ status: 409, json: { error: 'Could not save tool permissions.' } })
       : route.continue()
   )
-  await permissions.selectOption('allow')
+  await permissions.uncheck()
   await page.getByText('Could not save tool permissions.').waitFor()
-  assert.equal(await permissions.inputValue(), 'ask')
+  assert.equal(await permissions.isChecked(), true)
   await page.unroute(endpoint)
-  await permissions.selectOption('allow')
+  await permissions.uncheck()
   await page.getByText(/without another prompt\. Applies to new turns/).waitFor()
   await page.screenshot({ path: path.join(out, 'chat-settings-mobile.png') })
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await click('Close chat')
   assert.deepEqual(errors, [])
   console.log(
-    'PASS default tool access, saved library permissions, beat and asset selection, deny, stop, history, agent switching, production isolation and mobile'
+    'PASS default tool access, saved library permissions, beat and asset selection, deny, stop, history, production isolation and mobile'
   )
   await checkChatLeads(browser, home, out)
 } catch (error) {

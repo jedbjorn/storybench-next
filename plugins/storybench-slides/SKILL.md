@@ -14,7 +14,6 @@ PowerShell.
 Use its shared story and assets. Read style and unresolved feedback for slide work.
 When converting a video, reuse the transcript for speaker notes and preserve footage.
 Use video_ingest with transcribe:true for offline speech when needed. Keep audio local.
-Use the selected delegation preset. New profiles start on Iteration.
 
 Read visualIdea and speakerNotes for each beat. If a custom diagram would
 explain the idea, sketch an original SVG around that relationship. Use the
@@ -34,12 +33,11 @@ or edits to a plugin profile. A local reader works even without the plugins.
 Call pipeline_skill with the project ID, mode slides, and only the step you need
 (setup, brand, outline, footage, build, export). Follow the returned skill file and
 handoff guidance. Resolve CLAUDE_SKILL_DIR as the directory of the returned file.
-Use the active Storybench preset. Consult
-delegation_plan for roles, delegate substantial independent work through
-delegate_task. When blocked, use wait_for_workers if available and finish this
-response when it requests a pause. Otherwise collect agent_status. Skip profile delegation questions and
-ignore plugin worker settings. Workers and offline sessions stay in their own
-session. Never start native workers.
+The active Storybench preset sets the worker models. If delegation is
+available, use delegation_plan to choose a role for substantial independent
+work and delegate_task to assign it. When blocked, use wait_for_workers if
+available and finish this response when it requests a pause. Otherwise collect
+agent_status. In a worker or when delegation is unavailable, work in the current session.
 Keep design decisions distinct from bulk build and check loops. Respect privacy
 settings. Register review images or the draft deck and the requested exports.
 Leave approvals and delivery to the creator.

@@ -15,12 +15,11 @@ Use its shared story and assets. Read style and unresolved feedback for video wo
 When converting from slides, consult approved deck material and retain slide files.
 
 For an open story, use video_ingest for local metadata and transcribe:true
-for missing speech evidence. With delegate_iteration, request scope arcs.
+for missing speech evidence. If delegate_iteration is available, request scope arcs.
 Use transcript with optional source or, for silent footage, sources with
 glance:true. Get clearance before sharing frames. Stop for review in Arcs.
 Revise proposals in chat with video_arcs. Only the creator can choose. Wait
 for a production request before cutting. For precise changes prefer fix.
-Iteration is the default. Honor the selected preset and creator's overrides.
 If manual_video is present, request the needed operation first for its schema.
 Then send its parameters. Otherwise use the direct video tools.
 
@@ -41,12 +40,13 @@ or edits to a plugin profile. A local reader works even without the plugins.
 
 Call pipeline_skill with the project ID, mode video, and only the step you need
 (setup, draft, redact, clips, headshot, thumbnails, publish). Follow the returned
-skill file and handoff guidance. Use the active Storybench preset. Consult
-delegation_plan for roles, delegate substantial independent work through
-delegate_task. When blocked, use wait_for_workers if available and finish this
-response when it requests a pause. Otherwise collect agent_status. Skip profile delegation questions and
-ignore plugin worker settings. Workers and offline sessions stay in their own
-session. Never start native workers. Keep the main session for editorial decisions and short reports.
+skill file and handoff guidance. The active Storybench preset sets the worker
+models. If delegation is available, use delegation_plan to choose a role for
+substantial independent work and delegate_task to assign it. When blocked, use
+wait_for_workers if available and finish this response when it requests a
+pause. Otherwise collect agent_status. In a worker or when delegation is
+unavailable, work in the current session. Keep editorial decisions and short
+reports in the main session.
 Confirm the intended channels and outputs. A corporate walkthrough may need no
 hook, Short or thumbnail. Preserve the creator's privacy choices and source files.
 Register each new draft for review. Leave approvals and publication to the creator.
@@ -63,7 +63,7 @@ cut verification and clip retiming.
 
 ## Revising a cut
 
-When the in-app lead has the Iteration preset and synchronized transcript,
+When delegate_iteration is available and the transcript is synchronized,
 prefer delegate_iteration. For an open-ended story or major rethink, use
 scope arcs with source and transcript or from. Set glance only for new footage
 cleared for sharing source thumbnails. Present the options, evidence and
@@ -75,8 +75,7 @@ Use scope first-cut with source
 and transcript or fix, edit or redesign with the prior render name in from.
 Choose fix when the creator has specified an exact change such as moving
 one shot. Choose edit for an open creative decision. Use a fresh name.
-Call wait_for_workers once without IDs. Handle explicit
-worker model overrides with delegate_task instead. Keep approval with the creator.
+Call wait_for_workers once without IDs when available. Keep approval with the creator.
 
 For a saved render, use video_revision with from and an output time to locate
 the affected IDs. Supply name and patches to apply just those changes. Reuse

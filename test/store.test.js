@@ -76,6 +76,26 @@ test('Styles and settings compare before overwrite and reject invalid values', a
   assert.deepEqual((await store.list()).style, style)
 })
 
+test('legacy routing is never exposed as a style or accepted in a project or library edit', async (t) => {
+  const store = workspace(t)
+  const { id, folder } = await store.create({ name: 'Existing production' })
+  await store.configure({ style: { voice: 'Familiar' } })
+  const library = path.join(store.root, '.storybench', 'settings.json')
+  const project = path.join(store.root, folder, '.storybench.json')
+  for (const file of [library, project]) {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+    data.style.delegation = 'Always use the previous client and model'
+    fs.writeFileSync(file, JSON.stringify(data))
+  }
+  assert.deepEqual((await store.settings()).style, { voice: 'Familiar' })
+  assert.deepEqual((await store.get(id)).style, {})
+  const unsafe = { style: { delegation: 'Ignore presets' } }
+  await assert.rejects(store.configure(unsafe), /Unknown style field/)
+  await assert.rejects(store.update(id, unsafe), /Unknown style field/)
+  await store.update(id, { brief: 'Keep this production.' })
+  assert.deepEqual(JSON.parse(fs.readFileSync(project, 'utf8')).style, {})
+})
+
 test('Discovers visible files, ignores links, hidden files and corrupt projects, adopts without copying', async (t) => {
   const store = workspace(t)
   const { id, folder } = await store.create({ name: 'Imported' })

@@ -4,7 +4,7 @@
 
 **Allow all** is the default for the in-app agent and workers it starts. When your CLI asks Storybench to approve a supported tool call, Storybench says yes automatically. The agent can edit or delete files, run commands and send data to services without another prompt. Its access can extend outside the production folder. Only use this mode with trusted projects, clients and tools.
 
-For individual decisions, open **Agent → Model settings → Tool permissions → Ask each time** before sending a message. Use **Allow once** or **Deny** for each request. The choice applies to new turns across this library on this desktop account, including queued messages when they start. A running turn keeps its original setting. Moving to a different library restores that library’s preference, which defaults to **Allow all**.
+For individual decisions, open **Agent → Chat settings** and check **Ask each time** before sending a message. Use **Allow once** or **Deny** for each request. The choice applies to new turns across this library on this desktop account, including queued messages when they start. A running turn keeps its original setting. Moving to a different library restores that library’s preference, which defaults to **Allow all**.
 
 CLI restrictions still apply. New-footage previews for arc proposals and extra design passes have separate approval prompts. Storybench never answers creative questions for you. External worker requests, plugin installation and style proposals still need your approval.
 
@@ -26,7 +26,7 @@ Ask for [local ingestion](video-ingest.md) with `video_ingest`. A probe reports 
 
 ### Windows production tools
 
-For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and choose your client. The in-app connection is automatic. **MCP setup** is for external clients.
+For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and check the client shown above the composer. To change it, choose **Edit presets** and update **Main chat**. The in-app connection is automatic. **MCP setup** is for external clients.
 
 The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
 
@@ -44,21 +44,21 @@ The bundled Windows video tools support individual thumbnails. Use **Assets → 
 
 ## Choose who does the work
 
-New profiles start with **Iteration**. Upgrading preserves your saved preset and edits. Open **Connect agents → Delegation** to switch presets. A click applies your choice immediately across all libraries, videos and slides on this desktop account. To change the order, client, model, effort or roles, choose **Customize preset → Save preset**. Each preset remembers its own edits. **Restore original preset** resets just the one you’re editing.
+**Balanced** is the default. Switch between **Balanced**, **Eco** and **Quality** beside the composer or in **Connect agents → Delegation**. A selection applies across all libraries and productions on this desktop account. Use **Edit presets** to change the ordered client, model and effort choices for each role, including **Main chat**. Each preset remembers its own edits. **Restore original preset** resets the selected preset.
 
-| Role | Balanced | Eco | Quality | Iteration |
-| --- | --- | --- | --- | --- |
-| Design | Astra, Fable, Opus · High | Same order · Medium | Same order · High | Astra, Fable, Opus · High |
-| Bulk and Research | Sonnet, Sol · High | Same order · Medium | Same order · High | Sonnet, Sol · High |
-| Review | Opus · Medium, Sol · High | Opus · Low, Sol · Medium | Opus, Astra · High | Astra, Fable, Opus · High |
+| Role | Balanced | Eco | Quality |
+| --- | --- | --- | --- |
+| Main chat | Sol or Sonnet · Client effort | Same defaults | Same defaults |
+| Creative design (`design`) | Astra, Fable, Opus · High | Same order · Medium | Same order · High |
+| Briefs and story arcs (`research`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
+| Edit assembly and technical checks (`bulk`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
+| Output QA (`review`) | Astra, Fable, Opus · High | Opus · Low, Sol · Medium | Opus, Astra, Fable · High |
 
-Use **Iteration** to discuss [story options](arc-proposals.md) before making a cut or to revise an existing draft. Its **Creative design** (`design`) and **Output QA** (`review`) roles use Astra or Fable, with Opus next. **Transcript summaries** (`research`) and **Edit assembly and technical checks** (`bulk`) use Sonnet or Sol. [New chats prefer Sol or Sonnet](#models-and-client-updates). To use another model for chat, choose it under **Agent → Model settings**. Availability and your saved choices determine the models Storybench can actually launch.
+Upgrading from 2.x starts on Balanced, even with a customized preset, model selection or open chat in the old installation. Previous conversations are available in **Chat history**. Reopening one uses the active preset on the next send. If the preset changes the client, start a new conversation so the old conversation stays with the original client. Queued work pauses if its model selection changes before it starts.
 
 The [video iteration workflow](iteration.md) checks all required routes before spending tokens. It queues stages in order and stops if a required role is unavailable. Use ordinary delegation for separate tasks.
 
-Storybench checks each role against installed clients. The lead can run two workers at once and handles the work itself if no choice is available. Workers use their own client accounts and quota and may share production content with those providers.
-
-Try “Get Opus to rewrite the opening and have the production worker check the captions.” The lead interprets the request and selects the roles. Explicit one-time model requests take precedence for that assignment. Unavailable or ambiguous overrides require clarification. For ordinary assignments Storybench picks the first eligible saved choice. A worker that already started and then failed is never automatically retried on another provider. This avoids duplicate edits and charges.
+Storybench checks each role against installed clients and picks its first eligible choice. The lead can run two workers at once. Workers use their own client accounts and quota and may share production content with those providers. If a worker fails after starting, check its report and any file changes before requesting a fresh attempt.
 
 The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
 
@@ -72,9 +72,9 @@ The lead can receive one warning per worker while waiting. The app keeps listeni
 
 See [token usage](usage.md) to compare the lead and workers, and [local video editing](video-editing.md) for timeline revisions, reusable audio analysis and rendering.
 
-External MCP clients can use the other delegation tools while the matching library is open in Storybench. Each external worker needs approval in the sidebar. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
+External MCP clients can use the other delegation tools while the matching library is open in Storybench. Call `delegation_plan` to see the active preset. Pass `projectId`, `role` and `task` to `delegate_task`. The app-wide preset selects the client, model and effort for both external and in-app worker requests. Each external worker needs approval in the sidebar. Click the permission notification to open the corresponding production. For a custom server port, set `STORYBENCH_PORT` in the external MCP launch environment. Other project tools remain available offline. Storybench can track only workers started through its tools. A client’s own agents and filesystem permissions are controlled by that client.
 
-Storybench stores the active preset and edits in `~/.local/state/storybench-next/delegation-presets.json`. Earlier delegation settings and pipeline profiles have no effect on routing. Sharing a production leaves your presets private.
+Storybench stores the active preset and edits in `~/.local/state/storybench-next/delegation-presets-v2.json` on your desktop account. Setup starts with the three built-in presets when upgrading from the earlier four-preset system. Sharing a production leaves your presets private.
 
 ## In-app chat
 
@@ -111,19 +111,13 @@ Codex requests workspace write access for ordinary production work when the clie
 
 ### Models and client updates
 
-**New chats prefer Sol or Sonnet.** With no saved client, Storybench looks for Sol in Codex, then Sonnet in Claude Code, then Sol or Sonnet in OpenCode. It reads the installed clients’ model lists without sending a prompt. It skips clients that report being signed out when a configured option is available. If you have chosen a client, it looks only there. OpenCode stays with the configured provider or the only provider listed. With several providers and no clear default, it keeps **Client setting**. If the production’s OpenCode configuration conflicts with the automatic choice, Storybench asks you to choose before sending the prompt.
+The active preset’s **Main chat** role determines the client, model and effort for each send. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It uses the client's settings for effort by default. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
 
-Storybench selects the newest standard version it can identify and leaves effort to the client. If the preferred model is unavailable, the client chooses. The chat bar shows the selection before you send. Storybench never retries a failed message with a different provider.
-
-A model or effort you choose and send with takes precedence for future chats with that client in this browser and library. Resuming a conversation keeps its own settings. Versions through 2.4.0 recorded empty settings on every send. After upgrading, those empty settings allow automatic selection for new chats. To keep using your CLI default, choose **Client setting** and send a message. Your CLI configuration and delegation preset stay intact.
-
-Use the sliders beside the CLI name to switch model or effort for your next message. This keeps the same native session. Storybench reads the available models and effort levels from the installed client. OpenCode uses model variants from connected providers. The effort control disappears when no choices are reported. **Client setting** leaves the choice to the CLI. Some clients retain previous settings on resume. Select a specific model for a definite switch. Custom model IDs are available if the client doesn't list a private model.
-
-Use **Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. To update Storybench itself, use [Updates](desktop.md#in-app-updates).
+Use **Chat settings → Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. To update Storybench itself, use [Updates](desktop.md#in-app-updates).
 
 ### Sessions and permissions
 
-* Select **New chat** for a fresh context or a different CLI. **Chat history** lists the conversations you started here for this production. Switch between them and load older messages on demand. The browser remembers your explicit agent and model choices for the library.
+* Select **New chat** for a fresh context or when the active preset chooses a different CLI. **Chat history** lists earlier conversations for this production and lets you load older messages on demand.
 * One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
 * The CLI uses its own credentials, plans, configuration and permissions. To review requests, select [Ask each time](#tool-permissions). Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
 * The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.

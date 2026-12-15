@@ -183,8 +183,6 @@ async function run({ id, dir, before }, input) {
   const chat = (body) => post('chat/' + id, body)
   let state = await chat({
     action: 'send',
-    provider: 'claude',
-    model: 'sonnet',
     text: input.request,
     surface: { mode: 'video', page: 'story' }
   })
@@ -267,8 +265,8 @@ async function run({ id, dir, before }, input) {
 try {
   await post('delegation', {
     action: 'save',
-    preset: 'iteration',
-    roles: ['research', 'design', 'bulk', 'review'].map((id) => ({
+    preset: 'balanced',
+    roles: ['lead', 'research', 'design', 'bulk', 'review'].map((id) => ({
       id,
       label: id,
       choices: [

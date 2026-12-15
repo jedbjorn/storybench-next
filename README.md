@@ -1,4 +1,4 @@
-# Storybench 2.4.1
+# Storybench 3.0.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -7,7 +7,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 
 **[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/latest)
 
-**Updating from 2.4.0, 2.3.0, 2.2.0, 2.1.0, 2.0.0 or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install.
+**Updating from 2.x or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install. Reopen Storybench and refresh any old browser tabs. Version 3 starts everyone on **Balanced**. It ignores earlier model choices and keeps your productions and chat history.
 
 ## First five minutes
 
@@ -16,7 +16,7 @@ Plan a video and a presentation from one brief. Mark a frame or a slide, ask you
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
 
-**Before sending your first agent message**, check **Agent → Model settings → Tool permissions**. The default **Allow all** lets the agent edit files, run commands and share data without another prompt. Choose **Ask each time** for individual decisions. [How permissions work](docs/agents.md#tool-permissions).
+**Before sending your first agent message**, check **Agent → Chat settings**. The default **Allow all** lets the agent edit files, run commands and share data without another prompt. Choose **Ask each time** for individual decisions. [How permissions work](docs/agents.md#tool-permissions).
 
 [Installation and troubleshooting](docs/desktop.md) · [Use a dos-arch document](docs/dos-arch.md) · [How files are stored](docs/storage.md) · [Report a problem](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md)
 
@@ -34,7 +34,7 @@ cd storybench-next
 
 This installs dependencies with Homebrew or pacman, checks the video and slide tools, prepares [local Whisper](docs/agents.md#local-transcription) with a 1.6 GB model download and opens Storybench. The video and slide plugins ship with the app. Omit `--plugins` to skip production checks and the model download. Omit `--deps` if you already have the tools.
 
-Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac installer places a real app in `/Applications` when writable or in `~/Applications`. It uses a local ad hoc signature and has no Apple notarization. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 2 replaces the retired original app and uses a separate library.
+Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac installer places a real app in `/Applications` when writable or in `~/Applications`. It uses a local ad hoc signature and has no Apple notarization. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 3 uses the same library as Storybench 2.
 
 The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
 
@@ -52,17 +52,17 @@ Sonnet or Sol proposes options by default. After your decision, a designer plans
 
 ## Talk to your agent beside the draft
 
-Open **Agent** in a production. New chats prefer **Sol** with Codex or **Sonnet** with Claude Code when available. You can also use OpenCode. Check the client and model beside your message or change them in **Model settings**. Storybench remembers your choices for this library. [How new chats pick a model](docs/agents.md#models-and-client-updates).
+Open **Agent** in any production. Switch between **Balanced**, **Eco** and **Quality** beside the message box. **Edit presets** changes the client, model and effort for Main chat and each worker role. One selection applies across all your projects and libraries on this desktop account. [Compare the three presets](docs/agents.md#choose-who-does-the-work).
 
-Storybench starts the client in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. New profiles start on **Iteration**. Existing preset choices are preserved. [Switch or customize your preset](docs/agents.md#choose-who-does-the-work) under **Connect agents → Delegation**. It applies across all productions. Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
+Storybench starts the client in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. Main chat prefers **Sol** with Codex or **Sonnet** with Claude Code when available. You can also use OpenCode. [See how the model is chosen](docs/agents.md#models-and-client-updates). Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
 
-Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Change model and effort beside the message box, or open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
+Pause a video and draw a box, select an existing comment or step to a specific slide reveal. The line above the message shows the context that will go with it. Ask “Could this label come in one beat later?” The agent can request just that frame. Open **Chat history** to continue a previous conversation. See [the sidebar guide](docs/agents.md#in-app-chat) for details and permissions.
 
 ![A box around Fern Pass on slide 2 and a request in the Codex sidebar to pause before revealing the coast](docs/chat.png)
 
 Storybench [delivers worker results and errors](docs/agents.md#what-happens-while-a-worker-runs) to sidebar chat. If a worker goes quiet for five minutes, you can keep waiting or stop it.
 
-Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. A request such as “Get Opus to review this title” can override the usual choice for that task. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
+Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. The active preset controls model choice for all tasks. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
 
 ![An in-app question beside the selected slide](docs/question.png)
 
@@ -157,7 +157,7 @@ The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. 
 
 ### Measuring editing and agent usage
 
-The **Iteration** preset supports [video revisions with delegated workers](docs/iteration.md). Explore [story arcs](docs/arc-trials.md) in chat before rendering, reuse the transcript brief and existing cuts, and see [measured worker costs](docs/iteration-trials.md) and [render reuse](docs/revision-benchmark.md).
+All three presets support [video revisions with delegated workers](docs/iteration.md). Explore [story arcs](docs/arc-trials.md) in chat before rendering, reuse the transcript brief and existing cuts, and see [measured worker costs](docs/iteration-trials.md) and [render reuse](docs/revision-benchmark.md).
 
 Storybench includes [local video editing and audio analysis](docs/video-editing.md), [rendering and verification](docs/video-render.md), [per-turn token counts and production exports](docs/usage.md), and [repeatable editing and worker trials](docs/efficiency.md). The live trials use a model subscription and run only when requested explicitly.
 

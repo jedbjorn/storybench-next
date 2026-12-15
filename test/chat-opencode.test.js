@@ -442,6 +442,10 @@ nativeFixtureTest(
     const { input, read, output } = await fake(t)
     input.env.TEST_DIFFERENT_PROVIDER = '1'
     await assert.rejects(runOpenCode({ ...input, automatic: true }), /different models or providers/)
+    await assert.rejects(
+      runOpenCode({ ...input, automatic: true, sessionId: 'ses_fixture' }),
+      /different models or providers/
+    )
     assert.doesNotMatch(await read('requests'), /\/session|Review it/)
     assert.deepEqual(output.sessions, [])
     delete input.env.TEST_DIFFERENT_PROVIDER
@@ -499,7 +503,7 @@ nativeFixtureTest(
       }
     })
     const config = JSON.parse(await read('config'))
-    assert.deepEqual(config.permission, { bash: 'ask', question: 'deny' })
+    assert.deepEqual(config.permission, { bash: 'ask', question: 'deny', task: 'deny' })
     assert.deepEqual(config.mcp.other, { enabled: false })
     assert.deepEqual(config.mcp.storybench, {
       type: 'local',

@@ -241,6 +241,12 @@ def show(a):
                  f"(or: channel.py init DIR)")
     root = os.path.dirname(path)
     ch = json.load(open(path, encoding="utf-8"))
+    # Keep old files intact and omit their inactive worker settings from inspection.
+    working = ch.get("working")
+    if isinstance(working, dict) and "agents" in working:
+        del working["agents"]
+        if not working:
+            del ch["working"]
     brand_path = os.path.normpath(os.path.join(root, ch.get("brand", "brand/brand.json")))
     problems = []
     brand = None
@@ -293,13 +299,6 @@ def show(a):
               f"{cl.get('use', 'when asked')}; montage {span[0]} to {span[1]} s, labels {'on' if mo.get('labels', True) else 'off'}, "
               f"ending card {'on' if mo.get('ending_card', True) else 'off'}; b-roll labels {'on' if br.get('labels', True) else 'off'}; "
               f"credits {cl.get('credits', 'in the upload text')}" + ("" if cl else "   (edit.clips is not set: these are the starter values)"))]
-    ag = (ch.get("working") or {}).get("agents")
-    rules = os.path.normpath(os.path.join(HERE, "..", "delegation.md"))
-    if not ag:
-        rows += [("agents", f"not set (working.agents): this session does every step; the tiers are explained in {rules}")]
-    else:
-        rows += [("agents", f"design: {', '.join(ag.get('design', [])) or '(none)'}   bulk: {', '.join(ag.get('bulk', [])) or '(none)'}   "
-                            f"effort: {ag.get('effort', 'high')}   delegate {'on' if ag.get('delegate', True) else 'off'}   rules: {rules}")]
     for k, v in rows:
         print(f"{k:10} {v}")
     for p in problems:

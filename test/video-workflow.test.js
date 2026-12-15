@@ -299,12 +299,20 @@ async function fixture(t, scenario) {
     return body
   }
   const chat = (data) => post('chat/' + projectId, data)
-  const plan = await post('delegation', { action: 'select', preset: 'iteration' })
-  assert.equal(plan.preset, 'iteration')
+  const plan = await post('delegation', {
+    action: 'save',
+    preset: 'balanced',
+    roles: [
+      {
+        id: 'lead',
+        label: 'Main chat',
+        choices: [{ provider: 'codex', model: 'lead-fixture', effort: 'medium' }]
+      }
+    ]
+  })
+  assert.equal(plan.preset, 'balanced')
   const begun = await chat({
     action: 'send',
-    provider: 'codex',
-    model: 'lead-fixture',
     text: 'Make the first cut.',
     surface: { mode: 'video', page: 'story' }
   })
@@ -379,8 +387,6 @@ test(
     evidence.repeat = true
     const next = await chat({
       action: 'send',
-      provider: 'codex',
-      model: 'lead-fixture',
       text: 'Make an editorial revision.',
       surface: { mode: 'video', page: 'story' }
     })
@@ -493,8 +499,6 @@ test(
     evidence.chosen = 'Lead with four jars and keep the first take.'
     const next = await chat({
       action: 'send',
-      provider: 'codex',
-      model: 'lead-fixture',
       text: evidence.chosen,
       surface: { mode: 'video', page: 'story' }
     })

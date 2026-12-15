@@ -513,21 +513,62 @@ body {
   gap: 4px;
   margin-top: 8px;
 }
-.agent-controls select {
-  width: auto;
-  max-width: 68%;
-  min-width: 0;
+.agent-presets,
+.agent-presets [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.agent-presets {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 6px;
+}
+.agent-presets [role='group'] {
+  padding: 3px;
+  background: var(--paper);
+  border-radius: 10px;
+}
+.agent-presets [data-preset] {
   font:
     600 12px Inter,
     sans-serif;
-  padding: 7px;
-  border: 0;
-  background: var(--paper);
+  color: var(--muted);
+  padding: 7px clamp(6px, 1.7vw, 10px);
   border-radius: 7px;
+  background: transparent;
 }
-.agent-controls select:disabled {
-  opacity: 1;
-  color: #575450;
+.agent-presets [aria-pressed='true'] {
+  background: #fff5ee;
+  box-shadow: inset 0 0 0 1px #ec865e;
+  color: #892e10;
+}
+.agent-presets button:hover:not(:disabled) {
+  color: var(--accent);
+}
+.agent-presets .textlink,
+.agent-switch {
+  font-size: 12px;
+}
+.agent-switch {
+  margin: 0 0 8px;
+}
+.agent-selected {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+.agent-selected b {
+  white-space: nowrap;
+}
+.agent-selected span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
 }
 .agent-controls .btn {
   width: 33px;
@@ -538,9 +579,6 @@ body {
 }
 .agent-model {
   margin-top: 12px;
-}
-.agent-model input {
-  padding: 8px;
 }
 .agent-model small {
   display: block;
@@ -657,19 +695,10 @@ body {
   text-overflow: ellipsis;
 }
 .agent-controls [data-chat='model'] {
-  width: auto;
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0 6px;
-  font-size: 12px;
+  flex: none;
 }
-.agent-controls [data-chat='model'] span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.agent-controls select {
-  max-width: 45%;
+.agent-controls .btn {
+  flex: none;
 }
 .agent-model {
   border: 1px solid var(--line);
@@ -678,31 +707,19 @@ body {
   max-height: min(400px, 46vh);
   overflow: auto;
 }
-.agent-model label {
-  margin: 4px 0 8px;
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  align-items: center;
-  font-size: 12px;
-}
-.agent-model select {
-  min-width: 0;
-  width: 100%;
-  padding: 7px;
-  font-size: 13px;
-}
 .agent-access {
   margin: 8px 0;
-  padding-top: 5px;
-  border-top: 1px solid var(--line);
 }
 .agent-access label {
-  grid-template-columns: minmax(0, 1fr) max-content;
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 0;
+  font-size: 13px;
 }
-.agent-access select {
-  width: auto;
+.agent-access input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
 }
 .agent-client {
   display: flex;

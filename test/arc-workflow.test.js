@@ -193,8 +193,6 @@ async function fixture(t) {
     work = fn
     let history = await chat({
       action: 'send',
-      provider: 'codex',
-      model: 'model-Sol',
       text: 'Discuss the proposed direction.',
       surface: { mode: 'video', page, arc: view }
     })

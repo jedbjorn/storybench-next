@@ -135,13 +135,18 @@ def show(args):
         print(f"There is no {PROFILE} in {os.path.abspath(start)} or above it. Run the setup skill (deck.py init).")
         return 1
     profile = builder.read_json(profile_path)
+    # Keep old files intact and omit their inactive worker settings from inspection.
+    working = profile.get("working")
+    if isinstance(working, dict) and "agents" in working:
+        del working["agents"]
+        if not working:
+            del profile["working"]
     workspace = os.path.dirname(profile_path)
     if "--json" in args:
         print(json.dumps(profile, indent=1))
         return 0
     problems = []
     who = profile.get("presenter") or {}
-    agents = (profile.get("working") or {}).get("agents") or {}
     speaking, delivery = profile.get("speaking") or {}, profile.get("delivery") or {}
     print(f"workspace  {workspace}")
     print(f"presenter  {who.get('name') or '(not set)'}" + (f", {who['role']}" if who.get("role") else "")
@@ -153,8 +158,6 @@ def show(args):
           f"publishing {delivery.get('publish', 'by hand')}")
     privacy = profile.get("privacy") or {}
     print(f"privacy    never show: {len(privacy.get('never_show') or [])} item(s); ask first: {len(privacy.get('ask') or [])} item(s)")
-    print(f"agents     delegate {'yes' if agents.get('delegate', True) else 'no'}; design {', '.join(agents.get('design') or []) or '(not set)'}; "
-          f"bulk {', '.join(agents.get('bulk') or []) or '(not set)'}; effort {agents.get('effort', 'high')}")
     brand_path = os.path.join(workspace, profile.get("brand", "brand/brand.json"))
     if not os.path.exists(brand_path):
         problems.append(f"PROBLEM brand: {brand_path} does not exist")

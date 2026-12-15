@@ -45,19 +45,5 @@
   "publish": "by hand",
   "note": "The pipeline makes files and never uploads, posts or sends them. offline: the deck must open from its folder with no network. outputs: any of folder, zip, pdf, video."
  },
- "working": {
-  "agents": {
-   "delegate": true,
-   "design": [
-    "fable",
-    "opus"
-   ],
-   "bulk": [
-    "sonnet"
-   ],
-   "effort": "high",
-   "note": "Model families in order of preference; a session uses the first one available, so later entries are fallbacks or the cheaper choice. design: the story, the outline, every word the audience reads, the look. bulk: running the tools until the checks pass. Rules: delegation.md in the package."
-  }
- },
  "notes": {}
 }

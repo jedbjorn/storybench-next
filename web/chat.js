@@ -1,6 +1,6 @@
 import { questionPanel } from './chat-questions.js'
 import { renderUsage, usageCaption, usageMetrics } from './chat-usage.js'
-import { settingsHTML, clientSettings, toolAccess } from './chat-settings.js'
+import { settingsHTML, presetHTML, clientSettings, toolAccess } from './chat-settings.js'
 import { draftName } from './deck.js'
 import { esc, icon, when } from './ui.js'
 
@@ -52,7 +52,6 @@ export function createChat({ api, toast, refresh }) {
     epoch = 0,
     expanded = false,
     providers = [],
-    providerChanged = false,
     thread,
     live,
     threads = [],
@@ -89,18 +88,19 @@ export function createChat({ api, toast, refresh }) {
     <div class="agent-error" role="alert" hidden></div>
     <div class="agent-base">
       <div class="agent-source"><span>${icon('scan', 15)}<b></b></span>${button('clear', 'Clear beat selection', 'x')}${button('copy', 'Copy project context', 'copy')}</div>
+      ${presetHTML}
+      <div class="agent-switch" hidden>Another client owns this conversation. <button class="textlink" data-chat="fresh">Start a new chat</button></div>
       <form class="agent-composer">
         <textarea rows="3" maxlength="24000" aria-label="Message agent" placeholder="Ask about this production…"></textarea>
         <div class="agent-controls">
-          <select aria-label="Coding agent"></select>
-          ${button('model', 'Model settings', 'sliders-horizontal')}
+          <span class="agent-selected"><b data-chat="client"></b><span data-chat="selection"></span></span>
+          ${button('model', 'Chat settings', 'sliders-horizontal')}
           <button type="submit" class="btn primary" aria-label="Send message" title="Send message">${icon('arrow-up')}</button>
         </div>
       </form>
       ${settingsHTML}
     </div>`
   const field = $('.agent-composer textarea'),
-    select = $('.agent-composer select'),
     feed = $('.agent-feed'),
     history = $('.agent-history'),
     progress = $('.agent-progress'),
@@ -110,15 +110,14 @@ export function createChat({ api, toast, refresh }) {
     stopButton = $('[data-chat=stop]'),
     permission = $('.agent-permission'),
     error = $('.agent-error')
-  const pref = (key) => 'storybench.agent.' + library + '.' + key
   const question = questionPanel($('.agent-question'), send, showError)
   const settings = clientSettings({
     panel,
     send,
-    select,
-    pref,
     report: showError,
     onProvider: controls,
+    selectPreset: (preset) => api('delegation', { action: 'select', preset, compact: true }),
+    reload: () => read(thread?.id ?? null),
     savePermissions: (value) => mutate('set-permissions', { toolPermissions: value })
   })
   const draftKey = () => project?.id + '/' + (thread?.id || 'new')
@@ -187,14 +186,17 @@ export function createChat({ api, toast, refresh }) {
     return !!live || (!!queued.length && !answering)
   }
   function controls() {
-    const client = providers.find((x) => x.id === select.value)
-    const available = !!client?.executable
-    const choosing = !!select.selectedOptions[0]?.hasAttribute('data-detecting')
+    const client = providers.find((x) => x.id === settings.provider())
+    const choosing = settings.checking()
+    const mismatch = !!thread && !!client && client.id !== thread.provider
+    const available = !!client?.executable && !mismatch && !choosing
+    $('.agent-switch').hidden = !mismatch || thread.provider === 'external' || !!live
+    const active = !!live && thread?.provider !== 'external'
+    const canType = available || active || choosing
     const stack = stacking()
     const full = stack && queued.length >= 12
-    select.disabled = !!thread || !!live || submitting
-    settings.lock(!!live || !!queued.length || submitting || !available)
-    submitButton.disabled = full || submitting || !available || !field.value.trim()
+    settings.lock(!!live || submitting)
+    submitButton.disabled = full || submitting || !(available || active) || !field.value.trim()
     const action = stack ? 'Queue message' : 'Send message'
     if (submitButton.getAttribute('aria-label') !== action) {
       submitButton.setAttribute('aria-label', action)
@@ -208,23 +210,22 @@ export function createChat({ api, toast, refresh }) {
     if (submitting) history.hidden = true
     $('[data-chat=resume-queue]').disabled = submitting || !available
     for (const remove of items.querySelectorAll('button')) remove.disabled = submitting
-    field.placeholder = choosing
-      ? 'Choosing an agent…'
-      : !available
-        ? 'Copy context for your external agent'
-        : full
-          ? 'Queue full · Remove a message to add another'
-          : answering
-            ? 'Answer before the queued messages…'
-            : stack
-              ? 'Queue a follow-up with this context…'
-              : 'Message ' + client.name + '…'
+    field.placeholder = mismatch
+      ? 'Start a new chat to use this preset'
+      : choosing
+        ? 'Choosing an agent…'
+        : !available
+          ? 'Copy context for your external agent'
+          : full
+            ? 'Queue full · Remove a message to add another'
+            : answering
+              ? 'Answer before the queued messages…'
+              : stack
+                ? 'Queue a follow-up with this context…'
+                : 'Message ' + client.name + '…'
     if (thread?.provider === 'external')
       field.placeholder = 'External request · Start a new chat to send a message'
-    field.disabled = !available && !choosing
-    select.title = choosing
-      ? 'Choose an agent or wait for a recommendation'
-      : client?.executable || 'Client unavailable'
+    field.disabled = !canType || thread?.provider === 'external'
   }
   function activityBar() {
     progress.hidden = !live
@@ -277,22 +278,12 @@ export function createChat({ api, toast, refresh }) {
       .join('')
     items.scrollTop = queued.length > previous.length && !reset ? items.scrollHeight : 0
   }
-  function configure() {
-    select.innerHTML =
-      thread?.provider === 'external'
-        ? '<option value="external" disabled>External MCP</option>'
-        : providers
-            .map(
-              (x) =>
-                `<option value="${x.id}" ${x.executable ? '' : 'disabled'}>${esc(x.name)}${x.executable ? '' : ' · Missing'}</option>`
-            )
-            .join('')
-    const preferred = providers.find(
-      (x) => x.id === localStorage.getItem(pref('provider')) && x.executable
+  function configure(state) {
+    settings.close()
+    settings.reset(
+      state,
+      providers.some((x) => x.executable)
     )
-    select.value = thread?.provider || preferred?.id || providers.find((x) => x.executable)?.id || ''
-    providerChanged = false
-    settings.reset(thread, !thread && !preferred)
     field.value = drafts.get(draftKey()) || ''
     controls()
   }
@@ -315,7 +306,7 @@ export function createChat({ api, toast, refresh }) {
       <h2>${ready ? esc(prompt) : 'Bring your agent'}</h2>
       <p>${ready ? 'Your message includes the current view of <strong>' + esc(project.name) + '</strong>. The agent can request a marked still when you’re reviewing a draft.' : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
       ${ready ? ['What needs my attention?', page === 'review' ? 'Suggest one change here.' : page === 'assets' ? 'How could these fit the story?' : 'Suggest a stronger opening.'].map((x) => `<button type="button" data-chat="suggest">${esc(x)} ${icon('corner-down-left', 14)}</button>`).join('') : '<a href="#agents" class="textlink">Connect agents →</a>'}
-      ${ready ? `<small><strong>${access.label}</strong> · ${access.detail} Change this in Model settings. Only use agents in folders you trust.</small>` : ''}
+      ${ready ? `<small><strong>${access.label}</strong> · ${access.detail} Change this in Chat settings. Only use agents in folders you trust.</small>` : ''}
       <code>${esc(library + '/' + project.folder)}</code></div>`
   }
   function message(t, agent) {
@@ -490,7 +481,7 @@ export function createChat({ api, toast, refresh }) {
         chat: true
       })
     cursor = result.key
-    if (reset) configure()
+    if (reset) configure(result.presetState)
     if (result.delta && feed.lastElementChild?.dataset.turn === result.delta.id) {
       reply(feed.lastElementChild, result.delta)
     }
@@ -537,7 +528,7 @@ export function createChat({ api, toast, refresh }) {
       field.disabled = true
       showError()
       history.hidden = true
-      $('.agent-model').hidden = true
+      settings.close()
     }
     try {
       const data = await send('read', { id, since: reset ? undefined : cursor })
@@ -570,6 +561,7 @@ export function createChat({ api, toast, refresh }) {
       remember()
       epoch++
       clearTimeout(poll)
+      settings.cancel()
       thread = live = cursor = undefined
       question(null)
       queued = []
@@ -618,11 +610,12 @@ export function createChat({ api, toast, refresh }) {
     showError()
     controls()
     try {
-      if (action === 'send') {
-        // A fast first send must use the same choice the picker will show.
-        if (!body.id) await settings.ready()
+      if (action === 'send' || action === 'resume-queue') {
+        await settings.ready()
         if (token !== epoch) return
-        Object.assign(body, { provider: select.value, ...settings.get() })
+        if (!settings.selection() || settings.checking())
+          throw Error('Check the active preset before sending.')
+        body.expected = settings.selection()
       }
       const result = await send(action, body)
       if (token !== epoch) return
@@ -636,6 +629,14 @@ export function createChat({ api, toast, refresh }) {
     } catch (e) {
       if (token === epoch) {
         showError(e.message)
+        if (e.status === 409 && !live && ['send', 'resume-queue'].includes(action)) {
+          // A second tab may have sent a turn or edited the active preset.
+          // Re-read both before retrying and keep this tab's draft.
+          submitting = false
+          const ok = await read(thread?.id ?? null)
+          if (ok) showError(e.message)
+          return
+        }
         if (live) poll = setTimeout(() => read(live.chat, false), 1500)
       }
     } finally {
@@ -656,11 +657,7 @@ export function createChat({ api, toast, refresh }) {
     const body = { id: thread?.id, text, surface }
     if (!stack) body.last = feed.lastElementChild?.dataset.turn
     await mutate(stack ? 'queue' : 'send', body, () => {
-      if (!stack) {
-        if (settings.save(body) || providerChanged) localStorage.setItem(pref('provider'), body.provider)
-        providerChanged = false
-        settings.close()
-      }
+      if (!stack) settings.close()
       if (!surface.publishing) {
         drafts.delete(draftKey())
         if (field.value === text) field.value = ''
@@ -668,11 +665,6 @@ export function createChat({ api, toast, refresh }) {
     })
   }
   $('.agent-composer').onsubmit = submit
-  select.onchange = () => {
-    providerChanged = true
-    settings.reset()
-    controls()
-  }
   field.oninput = controls
   field.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e)
@@ -727,7 +719,7 @@ export function createChat({ api, toast, refresh }) {
         field.focus()
         controls()
       }
-      if (action === 'new') {
+      if (action === 'new' || action === 'fresh') {
         beat = null
         await read(null)
       }
@@ -843,6 +835,23 @@ export function createChat({ api, toast, refresh }) {
         (files.length === 1 ? 'this release.' : 'these releases.') +
         ' Ask before uploading files.'
       await sendMessage(text, { mode: 'video', page: 'release', files, publishing: true })
+    },
+    syncPreset(state) {
+      if (
+        project &&
+        expanded &&
+        !live &&
+        !submitting &&
+        !settings.checking() &&
+        state &&
+        state.revision !== settings.revision()
+      ) {
+        showError()
+        settings.reset(
+          state,
+          providers.some((x) => x.executable)
+        )
+      }
     },
     activity(ids, projects, questions = []) {
       const match = projects.find(

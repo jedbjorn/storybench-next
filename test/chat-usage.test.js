@@ -66,12 +66,13 @@ test('lead and worker usage survive restart and chat totals include turns outsid
   await chat.setup('delegation', {
     action: 'save',
     preset: 'balanced',
-    roles: [{ id: 'design', label: 'Design', choices: [{ provider: 'codex', model, effort: '' }] }]
+    roles: [
+      { id: 'lead', label: 'Main chat', choices: [{ provider: 'codex', model, effort: '' }] },
+      { id: 'design', label: 'Design', choices: [{ provider: 'codex', model, effort: '' }] }
+    ]
   })
   const input = {
     action: 'send',
-    provider: 'codex',
-    model,
     surface: { mode: 'video', page: 'story' }
   }
   const call = (data) => chat.action(project.id, data)

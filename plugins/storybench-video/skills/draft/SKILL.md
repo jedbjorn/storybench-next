@@ -10,7 +10,8 @@ Use the working copy from the redact step for sensitive footage. For speech,
 reuse word times or follow `pipeline_skill`'s local speech instructions.
 Do not pass voice recordings to an external service.
 
-When the story is open, start with `delegate_iteration` scope `arcs`.
+When the story is open, use `delegate_iteration` with scope `arcs` if available.
+Otherwise discuss the story options in the current session.
 For recordings without useful speech use `sources` and `glance` only with
 permission to show sampled frames. For transcripts keep `glance` off by
 default. Let the creator refine or choose in Arcs. A new pitch is a new round.

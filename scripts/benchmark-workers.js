@@ -16,9 +16,12 @@ const home = await mkdtemp(join(tmpdir(), 'storybench-wait-'))
 const seconds = Number(process.argv[4] ?? 65)
 if (![65, 150].includes(seconds)) throw Error('Use 65 or 150 seconds')
 const proof = randomUUID().slice(0, 8)
+const choice = { provider: 'claude', model: 'opus', effort: 'medium' }
 const attempts = []
 let jobs = 0
 async function runAgent(x) {
+  if (x.model !== choice.model || x.effort !== choice.effort)
+    throw Error('The active benchmark preset must select Opus at medium effort.')
   if (x.env.STORYBENCH_WORKER) {
     if (++jobs > 1) throw Error('Duplicate job')
     await delay(seconds * 1000, undefined, { signal: x.signal })
@@ -38,9 +41,9 @@ async function runAgent(x) {
     '--permission-mode',
     'dontAsk',
     '--model',
-    'opus',
+    x.model,
     '--effort',
-    'medium',
+    x.effort,
     '--max-budget-usd',
     '1',
     '--max-turns',
@@ -51,7 +54,7 @@ async function runAgent(x) {
   ]
   if (x.sessionId) args.push('--resume', x.sessionId)
   else args.push('--session-id', x.benchmarkId)
-  const child = promisify(execFile)('claude', [...args, x.prompt], {
+  const child = promisify(execFile)(x.executable, [...args, x.prompt], {
     cwd: x.cwd,
     signal: x.signal,
     timeout: (seconds + 90) * 1000,
@@ -75,7 +78,7 @@ async function runAgent(x) {
 const app = await start(join(home, 'Library'), 0, {
   home,
   env: { ...process.env, HOME: home },
-  listModels: async () => [{ id: 'opus', name: 'Opus', efforts: ['medium'], default: true }],
+  listModels: async () => [{ id: choice.model, name: 'Opus', efforts: [choice.effort], default: true }],
   runAgent: async (x) => {
     // Return the native session ID at startup so the pause tool can arm.
     if (!x.env.STORYBENCH_WORKER) {
@@ -101,19 +104,13 @@ try {
     action: 'save',
     preset: 'balanced',
     roles: [
-      {
-        id: 'review',
-        label: 'Review',
-        choices: [{ provider: 'claude', model: 'opus', effort: 'medium' }]
-      }
+      { id: 'lead', label: 'Main chat', choices: [choice] },
+      { id: 'review', label: 'Output QA', choices: [choice] }
     ]
   })
   const chat = (body) => post('chat/' + p.id, body)
   let state = await chat({
     action: 'send',
-    provider: 'claude',
-    model: 'opus',
-    effort: 'medium',
     text: 'Send exactly one Storybench review worker to verify the draft and return a receipt. No other work is needed. Collect its report and give me the check count and receipt. Do not edit anything.',
     surface: { mode: 'video', page: 'story' }
   })

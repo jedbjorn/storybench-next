@@ -30,6 +30,21 @@ test('both native plugins initialize, resolve every step and respect the browser
     const entry = mode === 'video' ? 'channel.py' : 'deck.py'
     execFileSync(python, ['-B', join(plan.tools, entry), 'init', plan.workspace])
     assert(pipeline(mode, 'setup', root).configured)
+    const profile = JSON.parse(readFileSync(plan.profile, 'utf8'))
+    assert.equal(profile.working?.agents, undefined)
+    profile.working = { notes: 'Keep existing notes', agents: { delegate: true, model: 'legacy-model' } }
+    const saved = JSON.stringify(profile)
+    writeFileSync(plan.profile, saved)
+    const shown = JSON.parse(
+      execFileSync(python, ['-B', join(plan.tools, entry), 'show', '--dir', plan.workspace, '--json'], {
+        env: runtimeEnv(),
+        encoding: 'utf8'
+      })
+    )
+    assert.deepEqual((mode === 'video' ? shown.channel : shown).working, {
+      notes: 'Keep existing notes'
+    })
+    assert.equal(readFileSync(plan.profile, 'utf8'), saved)
     const script =
       mode === 'video'
         ? 'import kit; print(kit.find_browser())'

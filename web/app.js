@@ -20,6 +20,7 @@ let data,
   page,
   pid,
   teardown,
+  syncEditor,
   referenceDrop,
   timer,
   plan,
@@ -236,6 +237,7 @@ async function render() {
   if (seq !== renderId) return
   teardown?.()
   teardown = null
+  syncEditor = null
   referenceDrop = null
   data = state
   data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -285,7 +287,7 @@ async function render() {
   chat.bind(p, page, data.root, selection, () => viewContext?.())
   const view = $('#view')
   if (page === 'agents' && view) {
-    mountSettings(view, { api, section: id, promptForm, toast })
+    syncEditor = mountSettings(view, { api, section: id, edit: tab === 'edit', promptForm, toast })
   }
   if (page === 'home' && data.projects.length) teardown = mountLibrary($('#library'), data.projects, api)
   if (page === 'style' || page === 'direction') {
@@ -782,6 +784,8 @@ setInterval(async () => {
   pending = true
   try {
     const next = await api('changes')
+    chat.syncPreset(next.presetState)
+    syncEditor?.(next.presetState)
     chat.activity(next.approvals || [], data.projects, next.questions || [])
     const current = new Map(data.projects.map((project) => [project.id, project]))
     if (

@@ -4,7 +4,7 @@ Choose the [Windows installer](#windows-x64) or [install from source on macOS or
 
 ## Windows x64
 
-1. Download [Storybench 2.4](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/latest) includes a SHA-256 checksum.
+1. Download the [Storybench installer](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe). Under **Properties → Digital Signatures**, check **AnJ Arch-Tech LLC**. The [release](https://github.com/jedbjorn/storybench-next/releases/latest) includes a SHA-256 checksum.
 2. Run setup with your normal Windows account. It includes a private Node runtime and both Storybench plugins. Leave **Download FFmpeg and Poppler** selected for video frames and PDF review. Setup fetches 156 MB from the upstream projects on GitHub and checks both digests. For an offline install or a blocked download, clear this option. For video and slide creation, select **Install production tools for agents** too. It adds Python, graphics and OCR tools and [local Whisper](agents.md#local-transcription), including a model download of about 1.6 GB. You can rerun setup later to add the tools.
 3. Open **Storybench Next** from Start. Try **Try sample deck → Create sample**. Use **Rehearse** and press **N** to see speaker notes. Storybench opens your default browser. Keep Edge, Chrome or Brave installed for slide captures.
 4. When ready, [connect your signed-in coding CLI](agents.md#windows-production-tools). Check any production setup error in `media/production/setup.log` inside the installation folder. The sample and manual review work without those clients.
@@ -69,6 +69,8 @@ The desktop default is `~/Storybench`. Closing the browser tab leaves the deskto
 
 Open **Connect agents** in the correct library. Copy a command for Codex, Claude Code or OpenCode, or use the JSON with a desktop client that supports local stdio MCP. Check the root with `workspace_overview`. Each example uses the name `storybench`. Choose a distinct client profile or registration name to keep two libraries available. See [agent setup](agents.md).
 
+For in-app chats, choose **Balanced**, **Eco** or **Quality** beside the composer. Use **Edit presets** to change the choices for Main chat and workers. The selection applies across libraries for this desktop account. Upgrading to 3.0 keeps your productions and chat history and starts routing with the new Balanced defaults. [Delegation settings](agents.md#choose-who-does-the-work)
+
 ## Updates and removal on macOS or Arch
 
 Quit the app and stop active work before switching releases. In your trusted Storybench checkout, update the source, then rerun the installer with your original options. Existing agent registrations use a stable path under `~/.local/bin`. Restart agent sessions to pick up the new version. Existing plugin checkouts remain under your control.
@@ -82,7 +84,7 @@ Run `./install.sh --uninstall` from the checkout to remove the app, launcher and
 
 ## In-app updates
 
-Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. You can update directly from 2.4.0, 2.3.0, 2.2.0, 2.1.0, 2.0.0 or 2.0.0 alpha 9 to 2.4.1. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
+Open **Updates** in the sidebar. Storybench checks public GitHub releases when you ask. Stable installations offer stable releases only. The check sends no library path, chat history or project files. You can read the release notes, choose **Later** or choose **Update now**. An older installation without this menu needs one manual update first.
 
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 

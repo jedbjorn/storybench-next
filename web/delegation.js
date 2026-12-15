@@ -3,8 +3,7 @@ import { esc, icon } from './ui.js'
 const tabs = { plugins: 'Plugins', delegation: 'Delegation', setup: 'MCP setup' }
 const clients = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' }
 const presets = [
-  ['iteration', 'Iteration', 'Creator-led arcs, premium design and output checks', 'repeat'],
-  ['balanced', 'Balanced', 'High effort with a lighter review option', 'scale'],
+  ['balanced', 'Balanced', 'Premium design and output review', 'scale'],
   ['eco', 'Eco', 'Lower effort across roles', 'leaf'],
   ['quality', 'Quality', 'High effort across roles', 'sparkles']
 ]
@@ -138,6 +137,14 @@ const clientNames = (catalogs, roles) => {
   return names
 }
 
+function choiceStatus(client, model, choice) {
+  if (!client) return 'Client unavailable'
+  if (client.signInRequired) return 'Client signed out'
+  if (choice.model && !model) return 'Model unavailable'
+  if (choice.effort && !model?.efforts.includes(choice.effort)) return 'Effort unavailable'
+  return ''
+}
+
 function routeTable({ roles, catalogs }, names) {
   function tools(label, idx, n) {
     return `<div class="dg-tools">
@@ -167,13 +174,7 @@ function routeTable({ roles, catalogs }, names) {
       }
       return `<label>${title}<select aria-label="${esc(label + ' ' + title)}" data-field="${field}">${[...map].map(([id, name]) => option(id, name, value)).join('')}</select></label>`
     }
-    const blocked = !provider
-      ? 'Client unavailable'
-      : choice.model && !selected
-        ? 'Model unavailable'
-        : choice.effort && !efforts.includes(choice.effort)
-          ? 'Effort unavailable'
-          : ''
+    const blocked = choiceStatus(provider, selected, choice)
     return `<div class="dg-row" data-choice="${i}"><span class="dg-rank">${i + 1}</span>
       ${select('Client', 'provider', names)}${select('Model', 'model', modelOptions)}${select('Effort', 'effort', effortOptions)}
       ${tools(label, i, role.choices.length)}
@@ -181,10 +182,9 @@ function routeTable({ roles, catalogs }, names) {
   }
   return roles
     .map(
-      (role, i) => `<article class="dg-role panel" data-role="${i}">
-    <div class="dg-role-head"><h3 title="Role ID · ${esc(role.id)}">${esc(role.label)}</h3>${button('rename', 'Rename ' + role.label, 'pencil')}
-    ${tools(role.label, i, roles.length)}</div>
-    ${role.choices.map((choice, j) => row(choice, role, j)).join('') || '<small>No choices yet. The lead will handle this work.</small>'}
+      (role) => `<article class="dg-role panel" data-role="${esc(role.id)}">
+    <h3 title="Role ID · ${esc(role.id)}">${esc(role.label)}</h3>
+    ${role.choices.map((choice, j) => row(choice, role, j)).join('') || '<small>No choices available.</small>'}
     <button class="textlink" data-dg="choice" ${role.choices.length >= 12 ? 'disabled' : ''}>${icon('plus', 15)} Add choice</button></article>`
     )
     .join('')
@@ -195,23 +195,20 @@ function modelSummary({ roles, catalogs, recommendations }) {
     const client = catalogs.find((c) => c.id === provider)
     return client?.models.find((m) => m.id === model)?.name || model || 'Client setting'
   }
-  const choiceStatus = ({ provider, model, effort }) => {
-    const client = catalogs.find((c) => c.id === provider)
-    if (!client) return 'Client unavailable'
-    const selected = client.models.find((m) => (model ? m.id === model : m.default))
-    if (model && !selected) return 'Model unavailable'
-    if (effort && !selected?.efforts.includes(effort)) return 'Effort unavailable'
-    return ''
+  const unavailableChoice = (choice) => {
+    const client = catalogs.find((c) => c.id === choice.provider)
+    const selected = client?.models.find((m) => (choice.model ? m.id === choice.model : m.default))
+    return choiceStatus(client, selected, choice)
   }
   return roles
     .map(({ id, label, choices }) => {
       const rows = Object.hasOwn(recommendations, id)
         ? recommendations[id]
         : choices.map((choice) => ({ choice }))
-      return `<article class="dg-route panel"><h3>${esc(label)}</h3><ol>${
+      return `<article class="dg-route panel" data-role="${esc(id)}"><h3>${esc(label)}</h3><ol>${
         rows
           .map(
-            ({ family, effort, choice, unavailable = choiceStatus(choice) }) => `
+            ({ family, effort, choice, unavailable = choice && unavailableChoice(choice) }) => `
       <li><div><b>${esc(family || modelName(choice))}</b> ${effort || choice?.effort ? `<span class="dg-effort">${esc(effort || choice.effort)}</span>` : ''}</div>
         <small ${unavailable ? 'class="dg-unavailable"' : ''}>${[choice && family && modelName(choice), choice && (catalogs.find((c) => c.id === choice.provider)?.name || choice.provider), unavailable].filter(Boolean).map(esc).join(' · ')}</small></li>`
           )
@@ -221,18 +218,20 @@ function modelSummary({ roles, catalogs, recommendations }) {
     .join('')
 }
 
-function delegationEditor(el, { api, toast, promptForm }) {
+function delegationEditor(el, { api, toast, edit = false }) {
   let state,
-    editing = false,
     dirty = false
+  const home = '#agents/delegation'
   async function load(action = 'read', extra = {}) {
     el.setAttribute('aria-busy', 'true')
     try {
       state = await api('delegation', { action, ...extra })
-      editing = dirty = false
+      dirty = false
       draw()
-      if (action === 'save') toast('Preset saved')
-      if (action === 'reset') toast('Preset restored')
+      if (action === 'save' || action === 'reset') {
+        toast(action === 'save' ? 'Preset saved' : 'Preset restored')
+        location.hash = home
+      }
     } catch (error) {
       if (state) toast(error.message)
       else
@@ -246,8 +245,8 @@ function delegationEditor(el, { api, toast, promptForm }) {
     const { roles, catalogs, warnings, preset } = state
     const customized = state.customized.includes(preset)
     const name = presets.find(([id]) => id === preset)[1]
-    el.innerHTML = `<div class="bar"><h2>Delegation presets</h2>${refresh()}</div>
-    <p>Agents automatically share work across all productions using the selected preset. Each client uses its own account and quota.</p>
+    el.innerHTML = `<div class="bar"><h2>${edit ? 'Edit presets' : 'Delegation presets'}</h2></div>
+    <p>${edit ? 'Order your preferred clients and models for each role in this preset.' : 'The selected preset controls main chat and workers across all productions.'}</p>
     <div class="dg-presets">${presets
       .map(
         ([id, label, desc, glyph]) => `
@@ -255,20 +254,18 @@ function delegationEditor(el, { api, toast, promptForm }) {
       ${icon(glyph, 21)}<span><b>${label}</b><small>${state.customized.includes(id) ? 'Custom choices' : desc}</small></span></button>`
       )
       .join('')}</div>
-    <div class="bar dg-table-heading"><h2>${name} ${customized ? badge('Customized') : ''}</h2><div class="actions">
-      ${editing ? `<button class="btn" data-dg="role" ${roles.length >= 24 ? 'disabled' : ''}>${icon('plus', 16)} Add role</button>` : `<button class="btn" data-dg="customize">${icon('pencil', 15)} Customize preset</button>`}
-    </div></div>
-    <p>${editing ? 'Order your preferred clients and models for each role. Saving keeps these choices with this preset.' : preset === 'iteration' ? 'Review proposed arcs in Storybench before spending on design or rendering. Storybench reuses the brief, skips design for precise fixes and checks each new output.' : 'Storybench tries each role’s choices in order. If none are available, the lead handles the work.'}</p>
-    ${preset === 'iteration' && !editing ? '<p class="dg-help">New chats prefer Sol or Sonnet when available. Change your chat model in <strong>Agent → Model settings</strong>.</p>' : ''}
-    ${warnings.length && !editing ? `<details class="dg-warnings"><summary>${warnings.length} availability note${warnings.length === 1 ? '' : 's'}</summary><ul>${warnings.map((w) => '<li>' + esc(w) + '</li>').join('')}</ul></details>` : ''}
-    <div class="dg-table ${editing ? '' : 'dg-summary'}">${editing ? routeTable(state, clientNames(catalogs, roles)) || '<p>Add a role to choose its preferred clients.</p>' : modelSummary(state)}</div>
+    <div class="bar dg-table-heading"><h2>${name} ${customized ? badge('Customized') : ''}</h2>
+      ${edit ? '' : `<button class="btn" data-dg="edit">${icon('pencil', 15)} Edit presets</button>`}
+    </div>
+    ${warnings.length && !edit ? `<details class="dg-warnings"><summary>${warnings.length} availability note${warnings.length === 1 ? '' : 's'}</summary><ul>${warnings.map((w) => '<li>' + esc(w) + '</li>').join('')}</ul></details>` : ''}
+    <div class="dg-table ${edit ? '' : 'dg-summary'}">${edit ? routeTable(state, clientNames(catalogs, roles)) : modelSummary(state)}</div>
     ${
-      editing
+      edit
         ? `<div class="dg-save">
       ${customized ? '<button class="textlink" data-dg="reset">Restore original preset</button>' : ''}
       <small>${dirty ? 'Unsaved changes' : ''}</small>
       <button class="btn" data-dg="discard">Cancel</button>
-      <button class="btn primary" data-dg="save" ${dirty && roles.length ? '' : 'disabled'}>${icon('check', 16)} Save preset</button>
+      <button class="btn primary" data-dg="save" ${dirty ? '' : 'disabled'}>${icon('check', 16)} Save preset</button>
     </div>`
         : ''
     }`
@@ -286,13 +283,13 @@ function delegationEditor(el, { api, toast, promptForm }) {
     const node = e.target
     const field = node.dataset.field
     if (!field || el.hasAttribute('aria-busy')) return
-    const [i, j] = indexes(node)
-    const choice = state.roles[i].choices[j]
+    const [roleId, index] = indexes(node)
+    const choice = state.roles.find(({ id }) => id === roleId).choices[index]
     if (field === 'provider') choice.model = ''
     if (field !== 'effort') choice.effort = ''
     choice[field] = node.value
     changed()
-    el.querySelector(`[data-role="${i}"] [data-choice="${j}"] [data-field="${field}"]`)?.focus({
+    el.querySelector(`[data-role="${roleId}"] [data-choice="${index}"] [data-field="${field}"]`)?.focus({
       preventScroll: true
     })
   }
@@ -317,59 +314,37 @@ function delegationEditor(el, { api, toast, promptForm }) {
         }
         return { id, label, choices }
       })
-      return load('save', { preset, roles: edits })
+      return load('save', { preset, roles: edits, expected: state.revision })
     }
-    if (action === 'discard') return load()
-    if (action === 'customize') {
-      editing = true
-      draw()
-      return
-    }
+    if (action === 'discard') return (location.hash = home)
+    if (action === 'edit') return (location.hash = home + '/edit')
     if (action === 'reset') {
-      if (confirm('Restore the original choices for this preset?')) return load('reset', { preset })
+      if (confirm('Restore the original choices for this preset?'))
+        return load('reset', { preset, expected: state.revision })
       return
     }
-    const [i, j] = indexes(target)
-    const role = roles[i]
-    if (action === 'role' || action === 'rename') {
-      return promptForm(
-        role ? 'Rename role' : 'Add role',
-        `
-      <label>Role name<input name="label" maxlength="100" required value="${esc(role?.label)}" placeholder="Sound design"></label>
-      ${role ? '' : '<label>Role ID<input name="id" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\x2d]*" placeholder="sound-design" required></label><p>Agents use this ID when requesting a worker.</p>'}`,
-        role ? 'Rename' : 'Add role',
-        async (form) => {
-          const label = form.get('label').trim()
-          if (!label) throw Error('Enter a role name.')
-          if (role) role.label = label
-          else {
-            const id = form.get('id').trim()
-            if (roles.some((r) => r.id === id)) throw Error('Choose a unique role ID.')
-            roles.push({ id, label, choices: [] })
-          }
-          changed()
-          if (!role) el.querySelector('.dg-role:last-child').scrollIntoView({ block: 'center' })
-        }
-      )
-    }
-    const list = j === undefined ? roles : role.choices
-    const index = Number(j ?? i)
+    const [roleId, j] = indexes(target)
+    const { choices } = roles.find(({ id }) => id === roleId)
+    const index = Number(j)
     if (action === 'choice') {
       const provider = catalogs[0]?.id || 'codex'
-      role.choices.push({ provider, model: '', effort: '' })
+      choices.push({ provider, model: '', effort: '' })
     } else if (action === 'remove') {
-      if (j === undefined && !confirm('Remove ' + role.label + ' and its choices from this preset?'))
-        return
-      list.splice(index, 1)
+      choices.splice(index, 1)
     } else {
       const next = index + (action === 'up' ? -1 : 1)
-      list.splice(next, 0, list.splice(index, 1)[0])
+      choices.splice(next, 0, choices.splice(index, 1)[0])
     }
     changed()
   }
-  return load()
+  load()
+  return (next) => {
+    if (state && next && !dirty && next.revision !== state.revision && !el.hasAttribute('aria-busy'))
+      load()
+  }
 }
 
 export function mountSettings(el, options) {
-  return options.section === 'delegation' ? delegationEditor(el, options) : pluginManager(el, options)
+  if (options.section === 'delegation') return delegationEditor(el, options)
+  pluginManager(el, options)
 }

@@ -5,9 +5,9 @@ description: Set up a video workspace in Storybench.
 
 # Set up a video workspace
 
-Use the shell and check from `pipeline_skill`. Inspect the current profile
-when configured. Otherwise run the returned init command in the designated
-workspace, then inspect `channel.json` and `brand/brand.json`.
+Use the shell and check from `pipeline_skill`. Use the returned inspect
+command for an existing workspace. After running init in a new workspace,
+use `channel.py show --json` there to read the profile and brand.
 
 Confirm only missing choices with the creator. Check audience, language,
 glossary, audio track, facecam coordinates, sensitive text and delivery format.
