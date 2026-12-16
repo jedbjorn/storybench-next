@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { start } from '../lib/server.js'
 import { clientName } from './test-platform.js'
 
-const balanced = { preset: 'balanced', client: 'Codex', model: 'gpt-6.2-sol · low' }
+const balanced = { preset: 'balanced', client: 'Codex', model: 'gpt-6.2-sol · high' }
 const quality = { ...balanced, preset: 'quality' }
 const edited = { ...quality, model: 'gpt-6.3-astra · high' }
-const fallback = { ...balanced, client: 'Claude Code', model: 'claude-sonnet-5' }
+const fallback = { ...balanced, client: 'Claude Code', model: 'claude-sonnet-5 · high' }
 
 export async function checkChatLeads(browser, fixtures, output) {
   const home = join(fixtures, 'Lead choices')
@@ -138,8 +138,7 @@ export async function checkChatLeads(browser, fixtures, output) {
     const picker = first.pane.getByRole('group', { name: 'This chat' })
     assert.equal(await picker.getByLabel('Provider').inputValue(), 'codex')
     assert.equal(await picker.getByLabel('Model').inputValue(), 'gpt-6.2-sol')
-    // The preview shows low, but the preset requests the client's effort.
-    assert.equal(await picker.getByLabel('Effort').inputValue(), '')
+    assert.equal(await picker.getByLabel('Effort').inputValue(), 'high')
     await first.button('Close settings').click()
     assert.deepEqual(
       await first.page.evaluate(
@@ -153,7 +152,7 @@ export async function checkChatLeads(browser, fixtures, output) {
     await first.finished(1, {
       client: 'codex',
       model: 'gpt-6.2-sol',
-      effort: '',
+      effort: 'high',
       sessionId: undefined,
       cwd: join(store.root, project.folder)
     })
@@ -238,7 +237,7 @@ export async function checkChatLeads(browser, fixtures, output) {
     await second.finished(4, {
       client: 'claude',
       model: 'claude-sonnet-5',
-      effort: '',
+      effort: 'high',
       sessionId: undefined,
       cwd: join(store.root, other.folder)
     })
@@ -294,7 +293,7 @@ export async function checkChatLeads(browser, fixtures, output) {
     await second.ready(fallback)
     assert(await provider.evaluate((el) => document.activeElement === el))
     await second.send('Use my preset again')
-    await second.finished(6, { ...continued, model: 'claude-sonnet-5', effort: '' })
+    await second.finished(6, { ...continued, model: 'claude-sonnet-5', effort: 'high' })
     await second.page.reload()
     await second.button('Agent').click()
     await second.ready(fallback)
