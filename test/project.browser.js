@@ -79,6 +79,8 @@ try {
   await $('.ref-card').waitFor()
   await shot('references')
   await link('Shared assets')
+  // References has its own Add files button until the new view mounts.
+  await page.getByRole('heading', { name: /^Shared assets/ }).waitFor()
   await click('Add files')
   await field('files').setInputFiles({
     name: 'Chart.svg',

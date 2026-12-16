@@ -191,7 +191,8 @@ try {
       ? route.fulfill({ status: 409, json: { error: 'Could not save tool permissions.' } })
       : route.continue()
   )
-  await permissions.uncheck()
+  // A fast rejection can restore the checkbox before uncheck() verifies it.
+  await permissions.click()
   await page.getByText('Could not save tool permissions.').waitFor()
   assert.equal(await permissions.isChecked(), true)
   await page.unroute(endpoint)
