@@ -265,6 +265,7 @@ try {
   await text('Customized')
   await click('Edit presets')
   await page.waitForURL(/#agents\/delegation\/edit$/)
+  await $('.dg-role[data-role=lead]').waitFor()
   await page.reload()
   assert.equal(await page.getByLabel('Main chat choice 1 Model').inputValue(), 'claude-three')
   assert.equal(await page.getByLabel('Main chat choice 1 Effort').inputValue(), 'high')
