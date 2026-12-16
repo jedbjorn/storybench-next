@@ -1,3 +1,4 @@
+import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
 import { updatesDialog } from './updates.js'
@@ -71,6 +72,7 @@ async function api(url, body, signal) {
       ? { signal }
       : {
           method: 'POST',
+          signal,
           headers: { 'X-Storybench': '1' },
           body: body instanceof File || body instanceof FormData ? body : JSON.stringify(body)
         }
@@ -447,9 +449,9 @@ async function render() {
   refreshOptions = null
   data = state
   const outputs = new Map(data.projects.map((item) => [item.id, item]))
-  for (const { id: primary, production } of data.projects) {
+  for (const { id: primary, production, outputIds } of data.projects) {
     if (!production || primary !== production.id) continue
-    for (const { id } of production.outputs) {
+    for (const id of outputIds) {
       const item = outputs.get(id)
       if (item?.productionId === production.id) item.production = production
     }
@@ -461,6 +463,10 @@ async function render() {
   }
   p = route === 'p' ? outputs.get(id) : null
   let retired = route === 'home' && id === 'retired'
+  if (p?.retired && p.productionId && p.production && !p.production.retired) {
+    history.replaceState(null, '', '#p/' + p.productionId)
+    return render()
+  }
   if (p?.retired || p?.production?.retired) {
     // Old bookmarks, including links to a production, should lead to Restore.
     history.replaceState(null, '', '#home/retired')
@@ -814,6 +820,35 @@ document.addEventListener('click', async (e) => {
     case 'duplicate':
     case 'companion':
       return copyProduction(action === 'companion')
+    case 'project-storage':
+      return projectStorage(group.owner, { api, modal, show, promptForm, toast, render })
+    case 'retire-production':
+    case 'restore-production': {
+      const owner = group.owner.id
+      const item = id ? data.projects.find((row) => row.id === id) : p
+      const retired = action === 'retire-production'
+      const change = async () => {
+        await api('retire-production/' + item.id, { revision: item.revision, retired })
+        if (p?.id === item.id) location.hash = 'p/' + owner
+        else await render()
+        toast(
+          retired
+            ? 'Production retired · Restore within 3 days to cancel deletion'
+            : item.archived
+              ? 'Restored to Archived productions'
+              : 'Production restored'
+        )
+      }
+      if (!retired) return change()
+      return promptForm(
+        'Retire production?',
+        `<p><strong>${esc(item.name)}</strong> in ${esc(group.name)} will move to Retired productions.</p>
+        <p class="warning">In 3 days, Storybench will permanently delete the folder <strong>${esc(item.folder)}</strong>, including original media, releases, pinned and hidden files, and this production’s local chat and inbox.</p>
+        <p>Shared project files and other productions stay in place. Restore from the project overview before the deadline to cancel deletion. To keep everything, use Archive instead.</p>`,
+        'Retire production',
+        change
+      )
+    }
     case 'retire-project': {
       const { owner, name } = id ? groups.find((g) => g.owner.id === id) : group
       return promptForm(

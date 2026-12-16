@@ -1,6 +1,6 @@
 ---
 name: storybench-video
-description: Use Storybench on Arch Linux, macOS or Windows to plan, cut, revise or deliver videos, narrate decks, create and find interactive HTML assets, or manage, retire and restore video productions.
+description: Use Storybench on Arch Linux, macOS or Windows to plan, cut, revise or deliver videos, narrate decks, create and find interactive HTML assets, or manage, archive and restore video productions.
 ---
 
 For production management, use workspace_admin on the creator’s request.
@@ -9,10 +9,12 @@ use discover to find the production and its latest revision. Set includeArchived
 to true when restoring. Use create_productions for new videos or decks. Add
 sourceId for a duplicate (same mode) or companion (other mode) in that project.
 Use edit_production with productionId and revision to change name or brief,
-retire a production with archived=true, or restore it with archived=false.
+archive a production with archived=true, or restore it with archived=false.
 In a production chat, edit only the current production with edit_production.
 Omit productionId and get the latest revision from project_context.
-Archiving keeps all files. Never substitute whole-project retirement, which
+Archiving keeps all files. For deletion, direct the creator to Retire production
+in Storybench. It schedules permanent deletion after 72 hours.
+Never substitute whole-project retirement, which
 schedules deletion, or retire an individual draft to archive a production.
 
 For a work list use workspace_admin discover with section set to productions,

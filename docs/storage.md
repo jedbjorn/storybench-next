@@ -167,7 +167,68 @@ carry existing publishing details into Release. Edit copy in Storybench.
 If you edit a text file outside Storybench, move that copy aside before updating
 the corresponding text in the app. Consumed releases stay on disk.
 
+## Project storage
+
+Open the project overview and choose **Project storage**. Use **View by folder**
+to see which productions account for the most data. The totals include archived
+and retired productions, shared sources, hidden video pipeline work and other
+files such as manifests. These are logical file sizes. Compression, shared
+blocks and snapshots can all affect actual disk usage.
+
+Choose **Find duplicates** to compare same-size files using SHA-256 across
+Source, Assets, Drafts, Release, Work and `.pipeline`. The scan skips empty files,
+links and retired productions. Archived productions are included.
+
+On Linux with Btrfs and `/usr/bin/python3`, check the groups you want and
+choose **Deduplicate selected**. The filesystem verifies matching bytes and
+shares their storage. Each copy keeps its path and file ID. Editing or removing
+one copy leaves the others intact. Files that changed since the scan are
+skipped. A subsequent scan will still find identical files even when their
+blocks are already shared. Other systems support read-only duplicate review.
+
+### Review pipeline cleanup
+
+Choose **Project storage → Review pipeline cleanup**. Start with the files
+unchecked. Review the paths, sizes and retained recordings. **Delete selected
+caches** permanently removes the selected files immediately. Finish editing,
+privacy checks and exports first. Generating scans or rendering again can
+take time. The review covers two types of cache.
+
+- **Screen text scans** are generated OCR data in a dated episode’s hidden
+  `.pipeline/Video` privacy work folder. Storybench checks the scan header
+  and looks for a unique matching recording under Source or the matching
+  masked video beside the masked scan folder. Newer or missing inputs are
+  grounds to skip a scan. Keep any scans needed as evidence. Equivalent
+  names and timestamps cannot prove that a recording is identical.
+- **Render segments** in `.storybench-video/render-parts` must match their
+  recorded size and SHA-256. Cleanup removes a segment and its cache metadata
+  together. The next render can rebuild them from its inputs.
+
+This action never removes original media, masked videos, mask instructions,
+audit reports, transcripts, edit plans, drafts, approved outputs or folders.
+It excludes retired items and links. If a selected file or input changes,
+review the list again. Retirement has a separate scope and deadline.
+
 ## Cleanup
+
+### Retired productions
+
+Choose **Retire production** in the production menu or use the trash button
+beside a production in the project overview. Confirm the folder name. The
+overview lists the deadline under **Retired productions**. **Restore** cancels
+deletion and returns the production to its previous active or archived list.
+
+After **72 hours**, automatic cleanup permanently removes this production’s
+folder, including original media, releases, pins, hidden files, its local chat
+and inbox uploads. Back up anything you need outside that folder first. Other
+productions, shared files and the project brief stay in place. The name becomes
+available again after cleanup. Restore any individually retired productions
+before scheduling deletion of the entire project.
+
+The same startup and hourly checks, inventory safeguards and pause behavior
+described below apply even with file retention turned off. To keep a production
+indefinitely, choose **Archive production**. Retiring a draft in Review only
+hides that draft and silences feedback.
 
 ### Retired projects
 
@@ -258,12 +319,11 @@ The accepted path is exactly
 The filename must be one of the following.
 
 - `audio.wav` or `short.wav`
-- `cut.mp4`, `source-joined.mp4` or `source-masked.mp4`
+- `cut.mp4` or `source-joined.mp4`
 - `sheet.jpg`, `sheet-cut.jpg`, `sheet-short.jpg` or `still-<number>.jpg`
 
 Each registered file gets the **Work** retention period and the same protections
-as any other temporary file. Only opt in after you are done using it. In
-particular, keep the masked recording throughout all editing and review.
+as any other temporary file. Only opt in after you are done using it. Storybench protects `source-masked.mp4` from work retention, including older registrations.
 A missing masked copy must be regenerated before revising a privacy-sensitive
 cut. Never substitute unredacted footage. The store checks file location, type
 and identity. It cannot verify that the agent has retained the source or that

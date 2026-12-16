@@ -49,6 +49,7 @@ Change a beat in the deck, then choose the *Local models* tile. The original bea
 - Use **Review** to inspect a draft, mark a video frame or a slide reveal, and leave feedback. The agent can see feedback in the current production.
 - In **Release**, check the files prepared for delivery. **History** records activity in the current production.
 - Select the project name to see its overview. **Archive production** removes an item from the sidebar. Expand **Archived productions** in the overview to restore it.
+- **Retire production** schedules permanent deletion of one video or deck, its folder and local chat after three days. **Retired productions → Restore** in the project overview cancels it. **Project storage** shows shared and individual folder sizes and lets you [check for duplicates](storage.md#project-storage).
 
 ![Project overview showing one video and one slide deck](project-overview.png)
 

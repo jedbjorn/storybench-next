@@ -241,6 +241,7 @@ test('Only explicitly registered video pipeline intermediates can expire in plac
   assert.equal((await store.cleanup()).bytes, 0)
   for (const path of [
     prefix + 'unknown.mp4',
+    prefix + 'source-masked.mp4',
     prefix + 'transcript.txt',
     prefix + 'transcript.json',
     prefix + 'source-joined.mp4',

@@ -314,9 +314,9 @@ that is no longer needed, call `register_artifact` once with its exact path.
 ```
 
 Only `audio.wav`, `short.wav`, `cut.mp4`, `source-joined.mp4`,
-`source-masked.mp4`, `sheet.jpg`, `sheet-cut.jpg`, `sheet-short.jpg` and
+`sheet.jpg`, `sheet-cut.jpg`, `sheet-short.jpg` and
 `still-<digits>.jpg` directly inside this type of dated work folder qualify.
-Source directories, subdirectories, transcripts, scripts and edit data stay
+Masked recordings, source directories, subdirectories, transcripts, scripts and edit data stay
 outside this operation. Registration keeps the file in place and applies the
 work retention policy. The files scope reports its `managed` status. Avoid
 copying intermediates into `Work` or running a second cleanup using the plugin.

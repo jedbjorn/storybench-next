@@ -50,7 +50,8 @@ export function projectGroups(data, current, page, detail) {
         name: owner.production?.name ?? owner.name,
         updatedAt: row.updatedAt,
         active: [],
-        archived: []
+        archived: [],
+        retired: []
       })
     }
     const group = groups.get(owner.id)
@@ -60,7 +61,8 @@ export function projectGroups(data, current, page, detail) {
     const sub = tab === 'direction' && ['decisions', 'references'].includes(visit.sub) ? visit.sub : ''
     const href = ['#p', row.id, tab, sub].filter(Boolean).join('/')
     const item = { ...row, href, section: sections[tab || 'story'], rank: visit?.index ?? Infinity }
-    if (row.archived) group.archived.push(item)
+    if (row.retired && row.productionId) group.retired.push(item)
+    else if (row.archived) group.archived.push(item)
     else group.active.push(item)
   }
   for (const group of groups.values()) {
@@ -295,10 +297,19 @@ function productionRow(item) {
       <small>${when(item.updatedAt)}</small>${icon('arrow-right', 16)}
     </a>
     ${archived ? `<button class="btn" data-do="restore" data-id="${id}">${icon('archive-restore', 15)} Restore</button>` : ''}
+    <button class="icon-btn" data-do="retire-production" data-id="${id}" title="Retire production" aria-label="Retire ${esc(name)}">${icon('trash-2', 16)}</button>
   </div>`
 }
 
-export function overview({ owner, name, active, archived }, agentButton) {
+function retiredRow(item) {
+  const due = item.retirementDueAt
+  return `<div class="production-row">
+    <div><h3>${esc(item.name)}</h3><small>${modeName(item)} · ${due ? 'Deletes ' + when(due) : 'Cleanup paused · Restore and retire again to reschedule'}</small></div>
+    <button class="btn" data-do="restore-production" data-id="${item.id}">${icon('rotate-ccw', 15)} Restore</button>
+  </div>`
+}
+
+export function overview({ owner, name, active, archived, retired }, agentButton) {
   const base = '#p/' + owner.id
   return `<header class="heading project-heading"><div><div class="eyebrow">Project overview</div>
     <div class="title"><h1 title="${esc(name)}">${esc(name)}</h1>
@@ -311,7 +322,15 @@ export function overview({ owner, name, active, archived }, agentButton) {
       <a class="panel" href="${base}/direction">${icon('swatch-book', 21)}<h3>Style &amp; memory</h3><p>Manage preferences, decisions and references.</p></a>
       <a class="panel" href="${base}/assets">${icon('files', 21)}<h3>Shared assets</h3><p>Reuse ${owner.stats.files ? count(owner.stats.files, 'file') : 'files'} across videos and slide decks.</p></a>
     </div>
-    <div class="bar"><h2>Productions <small>${active.length}</small></h2></div>
+    <div class="bar"><h2>Productions <small>${active.length}</small></h2>
+      <button class="btn" data-do="project-storage">${icon('hard-drive', 16)} Project storage</button>
+    </div>
+    ${
+      retired.length
+        ? `<details open class="project-archive retired-productions"><summary>Retired productions (${retired.length})</summary>
+      <div class="panel production-list">${retired.map(retiredRow).join('')}</div></details>`
+        : ''
+    }
     ${
       active.length
         ? `<div class="panel production-list">${active.map(productionRow).join('')}</div>`

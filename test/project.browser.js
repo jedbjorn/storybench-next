@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { start } from '../lib/server.js'
@@ -159,6 +159,56 @@ try {
   await link('Practical AI')
   await heading('Practical AI')
   await shot('overview')
+  await click('Project storage')
+  await $('.storage-summary').waitFor()
+  await shot('storage')
+  await click('Find duplicates')
+  await $('.duplicate-list article').first().waitFor()
+  assert.match(await $('.duplicate-list').innerText(), /Chart.svg/)
+  await shot('duplicates')
+  if (await $('[data-select-all]').count()) {
+    await $('[data-select-all]').check()
+    await click('Deduplicate selected')
+    await $('.toast')
+      .filter({ hasText: /Deduplicated [1-9]/ })
+      .waitFor()
+  } else {
+    assert.match(await $('dialog').innerText(), /read-only/)
+    await click('Close dialog')
+  }
+  const work = join(
+    store.projectFolder(owner),
+    '.pipeline/Video/ai/content/2026-03-demo/privacy/work/recording'
+  )
+  await mkdir(join(work, 'masked'), { recursive: true })
+  const masked = join(work, 'source-masked.mp4')
+  const dump = join(work, 'masked', 'screen-text-source-masked.json')
+  await writeFile(masked, 'keep')
+  await writeFile(
+    dump,
+    JSON.stringify({
+      video: 'source-masked.mp4',
+      fps: 3,
+      width: 1920,
+      height: 1080,
+      duration: 1,
+      ignore: [],
+      stats: { sampled: 3 },
+      frames: [{ t: 0, words: [] }]
+    })
+  )
+  await click('Project storage')
+  await click('Review pipeline cleanup')
+  await $('[name=cache]').waitFor()
+  assert.ok(await $('dialog .primary').isDisabled())
+  await $('[name=cache]').check()
+  await shot('pipeline')
+  await click('Delete selected caches')
+  await $('.toast')
+    .filter({ hasText: /Removed .*pipeline caches/ })
+    .waitFor()
+  await assert.rejects(readFile(dump), { code: 'ENOENT' })
+  assert.equal(await readFile(masked, 'utf8'), 'keep')
   await link('All projects')
   await heading('Projects')
   await shot('library')
@@ -244,8 +294,21 @@ try {
   await heading('Next episode')
   await $('.story-project').getByText(shared).waitFor()
   assert.equal(await $('.beat').count(), 0)
-  await link('See all')
+  const episode = page.url()
+  await $('.production-menu summary').click()
+  await click('Retire production')
+  await $('dialog .warning')
+    .filter({ hasText: /3 days.*Next episode/ })
+    .waitFor()
+  await $('dialog button.primary').click()
   await heading('Practical AI')
+  await $('.retired-productions').filter({ hasText: 'Next episode' }).waitFor()
+  assert.match(await $('.retired-productions').innerText(), /Deletes/)
+  await shot('mobile-retired-production')
+  await page.goto(episode)
+  await page.waitForURL('**/#p/' + owner)
+  await click('Restore')
+  await $('.production-row a').filter({ hasText: 'Next episode' }).waitFor()
   await click('Open sidebar')
   await link('All projects')
   await click('New project')

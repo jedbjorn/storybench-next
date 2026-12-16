@@ -26,9 +26,10 @@ dependencies and local speech recognition. [Desktop setup](desktop.md)
 ## Manage productions
 
 Both plugins can organize videos and decks. Try “Make a companion deck
-from the Trail guide video” or “Retire the rehearsal video and keep its files.”
-Retiring a production archives it. You can restore it later. **Retire project**
-schedules deletion of the entire project and its productions.
+from the Trail guide video” or “Archive the rehearsal video and keep its files.”
+The creator can confirm **Retire production** in Storybench to schedule
+permanent deletion after 72 hours. **Retire project** schedules deletion
+of the entire project and all its productions.
 
 From a CLI, library or project session, the agent uses `workspace_admin`.
 
@@ -41,7 +42,7 @@ From a CLI, library or project session, the agent uses `workspace_admin`.
   Supply a `sourceId` within the same project to duplicate a production in
   its current mode or create a companion in the other mode.
 - `edit_production` takes the `productionId`, latest `revision` and requested
-  changes to `name`, `brief` or `archived`. Set `archived` to `true` to retire
+  changes to `name`, `brief` or `archived`. Set `archived` to `true` to archive
   the video or deck, or `false` to restore it.
 
 In a production chat, the agent can edit only that production. It uses

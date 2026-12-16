@@ -147,6 +147,15 @@
 .production-row button {
   margin-right: 12px;
 }
+.retired-productions {
+  margin-bottom: 18px;
+}
+.retired-productions .production-row > div {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
 .project-archive summary {
   font-size: 13px;
   color: var(--muted);
@@ -650,4 +659,38 @@ a.browse-status {
     flex: 1;
     padding-inline: 8px;
   }
+}
+
+.storage-summary > div,
+.storage-summary .filelist > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.storage-summary > div span {
+  width: 100px;
+}
+.storage-summary meter {
+  flex: 1;
+  min-width: 24px;
+}
+.storage-summary b {
+  flex: none;
+  min-width: 72px;
+  text-align: right;
+}
+.storage-summary details {
+  margin: 14px 0;
+}
+.duplicate-list article {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.duplicate-list small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }

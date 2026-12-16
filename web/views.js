@@ -43,7 +43,8 @@ export function productionHeading(p, modes) {
           p.fixedMode && p.production
             ? `<button data-do="duplicate">${icon('copy', 16)} Duplicate production</button>
         <button data-do="companion">${icon(p.mode === 'video' ? 'presentation' : 'clapperboard', 16)} Create companion ${companion}</button>
-        <button data-do="${p.archived ? 'restore' : 'archive'}">${icon(p.archived ? 'archive-restore' : 'archive', 16)} ${archive}</button>`
+        <button data-do="${p.archived ? 'restore' : 'archive'}">${icon(p.archived ? 'archive-restore' : 'archive', 16)} ${archive}</button>
+        <button data-do="retire-production">${icon('trash-2', 16)} Retire production</button>`
             : ''
         }
       </div>

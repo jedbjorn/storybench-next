@@ -383,3 +383,21 @@ test('discover filters productions and counts work within the requested format',
   assert.equal((await find('productions', 'published')).items[0].pending, true)
   await assert.rejects(find('other'))
 })
+
+test('Retired productions stay out of agent discovery even with archived items included', async (t) => {
+  const store = await setup(t)
+  const child = await store.create({
+    name: 'Guide',
+    projectOnly: true,
+    initial: { name: 'Tour', mode: 'video' }
+  })
+  const { admin } = await connect(t, store)
+  await store.retireProduction(child.id, true, child.revision)
+  const rows = await admin('discover', { includeArchived: true })
+  assert.equal(rows.total, 1)
+  assert.equal(rows.items[0].productions, 0)
+  await assert.rejects(
+    admin('edit_production', { productionId: child.id, revision: child.revision, archived: true }),
+    /Restore/
+  )
+})

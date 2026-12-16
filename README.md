@@ -1,4 +1,4 @@
-# Storybench 3.8.0
+# Storybench 3.9.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -53,6 +53,9 @@ Choose **New project**, give it a name and start with a video, a slide deck or a
 - Use **Shared assets** to keep reusable files. **Use in production** copies a file into a video or deck so you can edit it independently.
 - In **Story**, edit the shared brief and select a production tile to work on its beats. Tiles show the latest draft, most recently updated production first. Scroll sideways or use the arrows to wrap around. **See all** opens the project list of productions.
 - Switch productions under **Videos** and **Decks**. Choose the project name to see its overview and restore archived productions. **All projects** returns to the library. **Continue working** reopens the most recent production and tab.
+- Use **Archive production** to hide a video or deck and keep its folder. **Retire production** schedules permanent deletion of that production after **three days**. Cancel from **Project overview → Retired productions → Restore**. Shared files and sibling productions stay in place.
+- Open **Project storage** in the project overview to measure shared and production files, including hidden pipeline work. **Find duplicates** compares file contents. On Linux with Btrfs, you can [share disk space between exact copies](docs/storage.md#project-storage) while keeping them independently editable.
+- **Project storage → Review pipeline cleanup** lists rebuildable screen text scans and verified render segments. Deleting selected caches is immediate. Masked footage, originals and releases stay in place.
 - To delete a whole project, choose **Retire** on its card and confirm. **Projects → Retired → Restore** cancels deletion. After **three days**, automatic cleanup permanently removes the project, every production, local chats and all files in those folders, including pinned files and original media. [What gets deleted](docs/storage.md#retired-projects)
 
 ## Keep creative decisions across episodes

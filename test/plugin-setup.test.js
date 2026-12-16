@@ -207,7 +207,7 @@ test('incomplete bundled packages do not touch client profiles', async (t) => {
 function checkEntryGuide(file) {
   const guide = readFileSync(file, 'utf8')
   assert.match(guide, /^description: .*interactive HTML assets/m)
-  assert.match(guide, /^description: .*retire and restore/m)
+  assert.match(guide, /^description: .*archive and restore/m)
   assert.match(guide, /workspace_admin[\s\S]*discover[\s\S]*includeArchived/)
   assert.match(guide, /create_productions[\s\S]*sourceId/)
   assert.match(
@@ -308,7 +308,7 @@ for (const id of ['codex', 'claude']) {
       const manifest = read(join(catalog, name, '.' + id + '-plugin/plugin.json'))
       assert(!manifest.mcpServers)
       assert.match(manifest.description, /interactive HTML assets/)
-      assert.match(manifest.description, /retire and restore/)
+      assert.match(manifest.description, /archive and restore/)
       checkEntryGuide(
         join(profile, 'plugins/cache', nativeMarket, name, manifest.version, 'skills', name, 'SKILL.md')
       )
