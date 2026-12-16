@@ -1,6 +1,6 @@
 import { esc, icon } from './ui.js'
 import { mountAssets } from './views.js'
-import { assetDefaults } from './assets.js'
+import { assetDefaults, isHtmlAsset } from './assets.js'
 
 export async function mountBrief(view, { project, api, promptForm, render, toast }, inline = false) {
   const url = 'project-brief/' + project.id
@@ -70,11 +70,11 @@ export function mountProject(view, options) {
     (p) => !p.archived && p.id !== project.id
   )
   const destination = productions.find((p) => p.id === to)
-  const state = assetDefaults()
-  if (options.targetId) {
-    const file = project.files.find((f) => f.id === options.targetId)
-    if (file) state.query = file.path
-    else toast('That shared file is no longer available.')
+  const state = options.assetState
+  if (state.target !== options.targetId) {
+    const file = options.targetId && project.files.find((f) => f.id === options.targetId)
+    Object.assign(state, assetDefaults(), { target: options.targetId, query: file?.path || '' })
+    if (options.targetId && !file) toast('That shared file is no longer available.')
   }
   mountAssets(view, project, state, new Set(), media, poster)
   if (destination) {
@@ -102,6 +102,7 @@ export function mountProject(view, options) {
             file
           )
         }
+        Object.assign(state, assetDefaults())
         await render()
         toast('Shared assets added')
       }
@@ -113,9 +114,13 @@ export function mountProject(view, options) {
     if (!fileId) return
     if (!productions.length) return toast('Create a production in this project first.')
     const file = project.files.find((f) => f.id === fileId)
+    const folder = isHtmlAsset(file) && /^(Assets|Source)\/[^/]+\//.test(file.path)
+    const source = folder
+      ? 'the folder <b>' + esc(file.path.slice(0, file.path.lastIndexOf('/'))) + '</b> and all its files'
+      : '<b>' + esc(file.name) + '</b>'
     promptForm(
       'Use shared asset',
-      `<p>Copy <b>${esc(file.name)}</b> into Assets. Edits to the copy stay in that production.</p>
+      `<p>Copy ${source} into Assets. Edits to the copy stay in that production.</p>
        <label>Production<select name="production" required>${productions.map((p) => '<option value="' + esc(p.id) + '"' + (destination === p ? ' selected' : '') + '>' + (p.mode === 'video' ? 'Video' : 'Deck') + ' · ' + esc(p.name) + '</option>').join('')}</select></label>`,
       'Copy to production',
       async (values, form) => {

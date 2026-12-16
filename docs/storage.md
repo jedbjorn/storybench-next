@@ -122,6 +122,31 @@ to removed files are dropped and existing notes retain the previous ID.
 Renaming the entire production folder preserves the production ID. Keep one
 copy of a production per workspace.
 
+## Interactive HTML
+
+Use **Add files** for a self-contained `.html` or `.htm` file. For a page that
+loads other files, choose **Add HTML folder** in Assets or Shared assets.
+Storybench copies visible files and preserves their relative paths. The picker
+accepts up to 2,000 files and a 128 MiB request including upload overhead.
+For larger sites, copy the folder into `Assets/` on disk and choose **Refresh**.
+
+Give each site a separate folder. For example, `Assets/Map/index.html` can
+load `./theme.css`, `./js/map.mjs` and `./data/places.json`. A page in a
+subfolder of `Assets/` or `Source/` can read indexed files beside and below
+it, including other pages. Keep private files out of that folder. Pages
+directly under `Assets/` or `Source/` run as standalone files. Live slide
+drafts in `Drafts/Slides/` keep their existing Review workflow.
+
+**Preview** and **Open in browser** run scripts on a separate local server
+while Storybench is open. Use trusted pages and relative links. The sandbox
+blocks remote dependencies, form submission and persistent browser storage.
+Bundle libraries locally. Reopen a page after adding new files on disk.
+**Show folder** and **Copy file path** refer to the entry file on disk.
+
+**Use in production** copies the HTML page's folder and all indexed files
+inside it. A companion production also keeps the folder together when the
+page is attached to a beat. Consumed-video cleanup skips those folders.
+
 ## Review and release
 
 Retire hides a review without moving or deleting its media. Its notes become

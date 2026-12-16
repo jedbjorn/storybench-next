@@ -1,5 +1,5 @@
 import { draftName, isDeck, reviewFiles } from './deck.js'
-import { mountAssetGroups } from './assets.js'
+import { isHtmlAsset, mountAssetGroups } from './assets.js'
 import { libraryBytes, referenceBytes } from './library.js'
 import { canCompare } from './options.js'
 import { icon, esc, when, size } from './ui.js'
@@ -19,6 +19,7 @@ const isImage = (f) => /\.(jpg|jpeg|gif|png|svg|webp|avif)$/i.test(f.name)
 const isText = (f) =>
   /\.(txt|md|markdown|srt|vtt|csv|tsv|log|json|jsonl|ndjson|jsonc|json5)$/i.test(f.name)
 function thumb(f, media, poster) {
+  if (isHtmlAsset(f)) return icon('file-code', 27)
   return coverable(f)
     ? `<img alt="" loading="lazy" src="${isImage(f) ? media(f) : poster(f)}">`
     : icon(/\.pdf$/i.test(f.name) ? 'file-text' : 'file', 27)
@@ -140,17 +141,21 @@ export function uploadDialog(kind, { mode }, files) {
    .join('')}</select></label>
  ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files may expire under your storage settings. Retiring a draft keeps the file.</small><output></output>`
 }
+const htmlFolder = `<button class="btn" data-do="html-folder">${icon('folder-up', 16)} Add HTML folder</button>`
+const htmlLink = (projectId, file, style) =>
+  `<a class="${style}" href="/api/html/${projectId}/${file.id}?open" target="_blank" rel="noopener noreferrer">Open in browser ${icon('external-link', 15)}</a>`
+
 export function mountAssets(view, p, state, picked, media, poster) {
   const shared = p.projectOnly
   const files = shared ? p.files.filter((f) => f.kind === 'asset' || f.kind === 'source') : p.files
   view.innerHTML = `${
     shared
       ? `<div class="bar"><h1>Shared assets <small data-file-count>${files.length}</small></h1>
-  <button class="btn primary" data-shared-upload>${icon('upload', 16)} Add files</button></div>
+  <div class="actions">${htmlFolder}<button class="btn primary" data-shared-upload>${icon('upload', 16)} Add files</button></div></div>
   <p>Keep reusable files here. Copy them into a video or deck when you need them.</p>`
       : `<div class="bar"><h2>All files <small data-file-count>${p.files.length}</small></h2>
  <div class="actions">${p.fixedMode && p.productionId ? `<a class="btn" href="#p/${p.productionId}/assets?to=${p.id}">${icon('folders', 16)} Use shared assets</a>` : ''}<a class="btn" href="#p/${p.id}/options">${icon('columns-2', 16)} Compare images</a><button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
- <button class="btn primary" data-do="upload" data-id="asset">${icon('upload', 16)} Add files</button></div></div>`
+ ${htmlFolder}<button class="btn primary" data-do="upload" data-id="asset">${icon('upload', 16)} Add files</button></div></div>`
   }
  <div class="asset-controls">
   <label class="search file-search">${icon('search', 16)}<input type="search" aria-label="Find files" placeholder="Find by name, folder or tag"></label>
@@ -178,17 +183,46 @@ export function mountAssets(view, p, state, picked, media, poster) {
     const name = esc(folder(owner).split('/').at(-1))
     return `<a href="#p/${p.id}/release/${owner.id}" class="asset-owner" title="Open release · ${name}">Release · ${name} ${icon('arrow-right', 12)}</a>`
   }
-  mountAssetGroups(
-    view,
-    files,
-    state,
-    (f) => `<article class="card" data-path="${esc(f.path.toLowerCase())}">
- <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${esc(f.name)}">${thumb(f, media, poster)}</button>${shared ? '' : `<input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${esc(f.name)}" ${picked.has(f.id) ? 'checked' : ''}>`}</div>
- <div><b title="${esc(f.path)}"><button class="asset-name" data-do="preview" data-id="${f.id}">${esc(f.name)}</button></b><p>${locationLabel(f)} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
+  mountAssetGroups(view, files, state, (f) => {
+    const html = isHtmlAsset(f)
+    // Keep identically named pages such as index.html easy to distinguish.
+    const name = esc(
+      html
+        ? f.path.replace(/^(Assets|Source|Work|Drafts|Release)\//i, '').replaceAll('/', ' / ')
+        : f.name
+    )
+    return `<article class="card" data-path="${esc(f.path.toLowerCase())}">
+ <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${name}">${thumb(f, media, poster)}${html ? ' Preview' : ''}</button>${shared ? '' : `<input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${name}" ${picked.has(f.id) ? 'checked' : ''}>`}</div>
+ <div><b title="${esc(f.path)}"><button class="asset-name" data-do="preview" data-id="${f.id}">${name}</button></b><p>${locationLabel(f)} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
+ ${html ? htmlLink(p.id, f, 'textlink') : ''}
  <div class="tools">${shared ? `<button class="textlink" data-use-shared="${esc(f.id)}">Use in production ${icon('arrow-right', 14)}</button>` : `${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${isDeck(f) ? '<a class="icon-btn" href="#p/' + p.id + '/review/' + f.id + '" aria-label="Review presentation" title="Review presentation">' + icon('presentation', 16) + '</a>' : f.kind === 'draft' && f.mode && !f.retired ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}`}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
  <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
-  )
+  })
 }
+export async function previewHtml(projectId, file, { api, show, modal }) {
+  show(
+    `<header class="html-toolbar">
+    <h2 title="${esc(file.path)}">${esc(file.path)}</h2>
+    <div class="tools">${btn('folder', file.id, 'Show folder', 'folder-open')}${btn('path', file.id, 'Copy file path', 'link')}
+    ${htmlLink(projectId, file, 'btn primary')}</div>
+  </header><div class="html-preview"><p role="status">Opening preview…</p></div>`,
+    true
+  )
+  const preview = modal.querySelector('.html-preview')
+  try {
+    const { url } = await api('html/' + projectId + '/' + file.id)
+    if (!modal.open || !preview.isConnected) return
+    const frame = document.createElement('iframe')
+    frame.title = 'Preview ' + file.name
+    frame.sandbox = 'allow-scripts'
+    frame.referrerPolicy = 'no-referrer'
+    frame.src = url
+    preview.replaceChildren(frame)
+  } catch (error) {
+    preview.querySelector('p').textContent = 'Could not open preview. ' + error.message
+  }
+}
+
 export function preview(f, media) {
   const src = media(f)
   return `<h2>${esc(f.name)}</h2><p>${esc(f.path)} · ${size(f.size)}</p><div class="preview">${isText(f) && f.size <= 2 * 1024 ** 2 ? '<pre>Reading…</pre>' : isVideo(f) ? '<video controls src="' + src + '"></video>' : isImage(f) ? '<img alt="" src="' + src + '">' : /\.(wav|mp3|m4a|ogg)$/i.test(f.name) ? '<audio controls src="' + src + '"></audio>' : /\.pdf$/i.test(f.name) ? '<img alt="First page" src="' + src.replace('/media/', '/pdf/') + '/1">' : '<p>Open the file from its folder to view it.</p>'}</div>

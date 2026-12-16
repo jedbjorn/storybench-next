@@ -1,4 +1,5 @@
-import { assetDefaults } from './assets.js'
+import { assetDefaults, isHtmlAsset } from './assets.js'
+import { addHtmlFolder } from './html-folder.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
@@ -23,6 +24,7 @@ import { mountBrief, mountProject } from './project.js'
 import { templates } from './templates.js'
 import {
   mountAssets,
+  previewHtml,
   preview,
   uploadDialog,
   productionHeading,
@@ -70,7 +72,7 @@ async function api(url, body, signal) {
       : {
           method: 'POST',
           headers: { 'X-Storybench': '1' },
-          body: body instanceof File ? body : JSON.stringify(body)
+          body: body instanceof File || body instanceof FormData ? body : JSON.stringify(body)
         }
   )
   const value = await res.json()
@@ -574,6 +576,7 @@ async function render() {
     if (page !== 'overview')
       referenceDrop = mountProject(view, {
         project: p,
+        assetState,
         page,
         api,
         toast,
@@ -855,6 +858,8 @@ document.addEventListener('click', async (e) => {
       return api('open', {})
     case 'folder':
       return post('open', { fileId: id })
+    case 'html-folder':
+      return addHtmlFolder(p, { api, promptForm, render, toast, assetState })
     case 'option': {
       const fields = optionEditor(p, id)
       if (!fields) return toast('Add a new PNG, JPEG, WebP or SVG asset first.')
@@ -885,6 +890,7 @@ document.addEventListener('click', async (e) => {
         () => save({ options: p.options.filter((o) => o.fileId !== id) })
       )
     case 'preview': {
+      if (isHtmlAsset(file)) return previewHtml(p.id, file, { api, show, modal })
       show(preview(file, media), true)
       const el = $('.preview pre')
       if (el) {
@@ -1045,10 +1051,16 @@ document.addEventListener('click', async (e) => {
       await navigator.clipboard.writeText(data.connections.find((x) => x.id === id).config)
       toast('Setup copied')
       break
-    case 'path':
-      await navigator.clipboard.writeText([data.root, p.folder, file.path].join('/'))
-      toast('File path copied')
+    case 'path': {
+      const separator = data.root.startsWith('/') ? '/' : '\\'
+      const path = [data.root.replace(/[\\/]$/, ''), p.folder, ...file.path.split('/')].join(separator)
+      await navigator.clipboard.writeText(path)
+      if (modal.contains(b)) {
+        b.innerHTML = icon('check', 16)
+        setTimeout(() => (b.innerHTML = icon('link', 16)), 1800)
+      } else toast('File path copied')
       break
+    }
     case 'copytext': {
       if (file.size > 2 * 1024 ** 2) return toast('Open this large file in your text editor.')
       const res = await fetch(media(file))

@@ -43,6 +43,29 @@ async function localServer(t) {
   return { root, url, get, post, add, create, store: instance.store }
 }
 
+test('HTML folder uploads require the local app and keep multipart paths intact', async (t) => {
+  const { get, url, create, store } = await localServer(t)
+  const { id } = await create()
+  const upload = (body, origin = url) =>
+    get('/api/html-folder/' + id, {
+      method: 'POST',
+      headers: { 'X-Storybench': '1', Origin: origin },
+      body
+    })
+  const data = new FormData()
+  data.append('files', new Blob(['<h1>Tour</h1>']), 'Map #1/index.htm')
+  data.append('files', new Blob(['body {}']), 'Map #1/styles/base.css')
+  assert.equal((await upload(data, 'null')).status, 403)
+  assert.equal((await upload('index.html')).status, 400)
+  const response = await upload(data)
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).folder, 'Assets/Map #1')
+  assert.deepEqual((await store.get(id)).files.map((f) => f.path).sort(), [
+    'Assets/Map #1/index.htm',
+    'Assets/Map #1/styles/base.css'
+  ])
+})
+
 test('Loopback app restricts the host, origin, methods and mutation headers', async (t) => {
   const { get, post, url, store } = await localServer(t)
   assert.deepEqual(await (await get('/api/identity')).json(), {

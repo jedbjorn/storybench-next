@@ -142,6 +142,23 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
   }
 })
 
+test('agents register an interactive HTML entry in place with nested assets', async (t) => {
+  const root = temp(t)
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const { id: projectId, folder } = await call('create_project', { name: 'Guide', template: 'blank' })
+  const path = 'Assets/Guide/Tour.HTM'
+  const script = 'Assets/Guide/js/show.js'
+  mkdirSync(dirname(join(root, folder, script)), { recursive: true })
+  writeFileSync(join(root, folder, script), 'document.title = "Tour"')
+  writeFileSync(join(root, folder, path), '<script src="js/show.js"></script>')
+  const entry = await call('register_artifact', { projectId, path })
+  assert.equal(entry.path, path)
+  const files = await call('project_context', { projectId, scope: 'files', kind: 'asset' })
+  assert.deepEqual(files.items.map((f) => f.path).sort(), [path, script].sort())
+  await assert.rejects(call('register_artifact', { projectId, path: script }))
+})
+
 test('pipeline bridge ignores external overrides and resolves native plugin paths per production, checks steps', async (t) => {
   const root = temp(t)
   const checkout = temp(t)

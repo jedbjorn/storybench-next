@@ -1,4 +1,4 @@
-# Storybench 3.6.0
+# Storybench 3.7.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -138,7 +138,11 @@ The agent can reuse saved findings between sessions. For a changed website, use 
 
 Search **Projects** for project and production names, filenames, tags, publishing copy or open feedback across the library. Results take you to the matching review, release or asset. Use Back to return to your search.
 
-**Assets** groups clips, thumbnails, images, audio, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
+**Assets** groups clips, thumbnails, images, audio, HTML, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
+
+**Assets → HTML** and **Shared assets → HTML** keep interactive pages, prototypes and reports together. Choose **Add files** for a self-contained page or **Add HTML folder** for a page with dependencies. Choose **Preview** to interact with the page, **Open in browser** for a new tab, **Show folder** to find the original on disk, or **Copy file path**.
+
+Try asking your production agent to “Build an interactive map in `Assets/Trail map/index.html`. Keep its CSS, JavaScript and data in that folder, use relative links and register the page.” Both views run local scripts in a sandbox. Bundle remote libraries locally and keep Storybench running while using the browser tab. [Folder layout and preview limits](docs/storage.md#interactive-html)
 
 Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. Replacing the selected file on disk clears that choice.
 

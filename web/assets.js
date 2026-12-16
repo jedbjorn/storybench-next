@@ -5,6 +5,7 @@ const groups = {
   Thumbnails: ['panels-top-left'],
   Images: ['image', /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp|ico|psd|dng|jxl)$/i],
   Audio: ['audio-lines', /\.(wav|mp3|m4a|ogg|oga|aac|flac|aiff?|opus|wma)$/i],
+  HTML: ['app-window'],
   Text: ['file-text', /\.(txt|md|mdx|srt|vtt|ass|ssa|csv|tsv|log|rtf|text|markdown)$/i],
   JSON: ['braces', /\.(json|jsonl|ndjson|jsonc|json5)$/i],
   Documents: ['files', /\.(pdf|docx?|pptx?|xlsx?|key|pages|numbers|ods|odt|odp|html?)$/i],
@@ -12,6 +13,7 @@ const groups = {
 }
 
 export const assetDefaults = () => ({ kind: '', type: '', query: '', limit: 40 })
+export const isHtmlAsset = (file) => /\.html?$/i.test(file.name) && !/^Drafts\/Slides\//i.test(file.path)
 
 export function assetGroups(files) {
   const thumbs = new Set()
@@ -24,7 +26,9 @@ export function assetGroups(files) {
   }
   const buckets = new Map(Object.keys(groups).map((name) => [name, []]))
   for (const file of [...files].reverse()) {
-    const type = Object.keys(groups).find((key) => groups[key][1]?.test(file.name)) || 'Other'
+    const type = isHtmlAsset(file)
+      ? 'HTML'
+      : Object.keys(groups).find((key) => groups[key][1]?.test(file.name)) || 'Other'
     const thumbnail =
       type === 'Images' &&
       (thumbs.has(file.id) || /(?:^|[\/_. -])thumb(?:nail)?s?(?=\d|[\/_. -])/i.test(file.path))
