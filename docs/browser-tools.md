@@ -6,7 +6,7 @@ The launch keeps the CLI’s selected provider and account, native conversation,
 
 ## Agent administration
 
-Library and project chats expose only `workspace_admin` and `ask_creator` through Storybench. They have separate conversation histories. The desktop sets the scope before starting the agent. Normal production chats expose import, ingest and release operations for that production only. Workers and proposal discussions have no administration tool. [Walk through file import](projects.md#8-delegate-the-filing).
+Library and project chats expose only `workspace_admin` and `ask_creator` through Storybench. They have separate conversation histories. The desktop sets the scope before starting the agent. Normal production chats expose editing, archiving, import, ingest and release operations for that production only. Workers and proposal discussions have no administration tool. [Walk through file import](projects.md#8-delegate-the-filing).
 
 Call `workspace_admin` with an `operation` to see its input schema. Pass `parameters` to run it, using an empty object for defaults. In this tool, `projectId` is the parent and `productionId` identifies the individual video or deck. In older single-production tools, `projectId` still identifies the production.
 
@@ -20,6 +20,14 @@ Call `workspace_admin` with an `operation` to see its input schema. Pass `parame
 | `releases`, `edit_releases` | Inspect format, state and missing materials. Edit staged releases by production with its current revision. |
 
 ## Projects and productions
+
+To retire one video or deck, use `workspace_admin` operation `edit_production`
+with its `productionId`, current `revision` and `archived: true`. The production
+moves to **Archived productions** and keeps its files. Use `discover` with
+`includeArchived: true` in the project or library to find the current revision,
+then set `archived: false` to restore. A production chat can omit its own
+`productionId` and use the revision from `project_context`. Whole-project
+retirement schedules deletion and remains a separate action.
 
 The MCP parameter `projectId` identifies the individual production. The shared `projectBrief` comes from the parent project’s `PROJECT.md` and is included in chat and in the summary and story scopes of `project_context`. The style scope includes the project defaults and effective production profile. Use `style_references` with `shared: true` and the same production ID to read project references. The stored decision scope values are `production` for the whole project and `output` for one video or deck.
 

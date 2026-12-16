@@ -129,6 +129,30 @@ test('library → project → production administration respects membership, bat
   await inside('edit_production', edit)
   assert.equal((await inside('discover', {})).total, 3)
   await assert.rejects(inside('edit_production', { ...edit, archived: false }), /changed/)
+  const archived = await inside('discover', { includeArchived: true, search: 'Basil' })
+  const item = archived.items.find((row) => row.productionId === productionId)
+  assert.equal(item.archived, true)
+  const restored = await admin('edit_production', {
+    productionId,
+    revision: item.revision,
+    archived: false
+  })
+  assert.equal(restored.archived, false)
+  await assert.rejects(local('edit_production', { ...edit, productionId: copy.productionId }))
+  await assert.rejects(inside('edit_production', { ...edit, productionId: other.productionId }))
+  await assert.rejects(local('edit_production', { revision: restored.revision, retired: true }))
+  const current = await local('edit_production', { revision: restored.revision, archived: true })
+  assert.equal(current.archived, true)
+  assert.equal((await store.get(productionId)).files[0].id, p.files[0].id)
+  assert.equal((await store.get(projectId)).retired, undefined)
+  assert.equal((await store.get(copy.productionId)).archived, undefined)
+  const active = await local('edit_production', {
+    revision: current.revision,
+    archived: false,
+    name: 'Fresh basil'
+  })
+  assert.equal(active.name, 'Fresh basil')
+  assert.equal(active.archived, false)
 })
 
 test('project agents can find and copy shared HTML folders and production agents see the selection', async (t) => {
@@ -324,6 +348,10 @@ test('Retired projects disappear from agent discovery and release lists until re
   for (const projectsOnly of [true, false])
     assert.equal((await call('workspace_overview', { projectsOnly })).total, 0)
   assert.equal((await admin('discover', { includeArchived: true })).total, 0)
+  await assert.rejects(
+    admin('edit_production', { productionId: child.id, revision: child.revision, archived: true }),
+    /Restore the parent/
+  )
   assert.equal((await admin('releases', {})).total, 0)
   await store.retireProject(owner.id, false, retired.revision)
   assert.equal((await admin('discover', {})).total, 2)

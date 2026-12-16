@@ -1,10 +1,22 @@
 ---
 name: storybench-slides
-description: Use Storybench on Arch Linux, macOS or Windows to outline, build, review or export a deck, turn a video into slides, or create and find freeform interactive HTML assets.
+description: Use Storybench on Arch Linux, macOS or Windows to outline, build, review or export decks, turn videos into slides, create and find interactive HTML assets, or manage, retire and restore slide productions.
 ---
 
-When a project is already selected, start with project_context. Otherwise use
-workspace_overview to find it. Request only the scopes you need. Storybench
+For production management, use workspace_admin on the creator’s request.
+Omit parameters to inspect an operation’s schema. In library or project scope,
+use discover to find the production and its latest revision. Set includeArchived
+to true when restoring. Use create_productions for new videos or decks. Add
+sourceId for a duplicate (same mode) or companion (other mode) in that project.
+Use edit_production with productionId and revision to change name or brief,
+retire a production with archived=true, or restore it with archived=false.
+In a production chat, edit only the current production with edit_production.
+Omit productionId and get the latest revision from project_context.
+Archiving keeps all files. Never substitute whole-project retirement, which
+schedules deletion, or retire an individual draft to archive a production.
+
+For creative work in a selected production, start with project_context.
+Otherwise use workspace_overview to find it. Request only the scopes you need. Storybench
 ships the production tools. The sidebar loads steps on demand and restricts
 other connectors. Use an external client only when the creator requests it.
 On macOS, use the bundled tools and Homebrew PATH from pipeline_skill for

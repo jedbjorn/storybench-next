@@ -23,6 +23,28 @@ Plugin setup uses the files packaged with the app and runs without a Git
 checkout or a download. The Storybench installer handles optional production
 dependencies and local speech recognition. [Desktop setup](desktop.md)
 
+## Manage productions
+
+Both plugins can organize videos and decks. Try “Make a companion deck
+from the Trail guide video” or “Retire the rehearsal video and keep its files.”
+Retiring a production archives it. You can restore it later. **Retire project**
+schedules deletion of the entire project and its productions.
+
+From a CLI, library or project session, the agent uses `workspace_admin`.
+
+- `discover` returns the production ID and revision. Set `includeArchived` to
+  `true` to find productions to restore.
+- `create_productions` takes the project ID and a list of new productions.
+  Supply a `sourceId` within the same project to duplicate a production in
+  its current mode or create a companion in the other mode.
+- `edit_production` takes the `productionId`, latest `revision` and requested
+  changes to `name`, `brief` or `archived`. Set `archived` to `true` to retire
+  the video or deck, or `false` to restore it.
+
+In a production chat, the agent can edit only that production. It uses
+`edit_production` without `productionId` and reads the latest revision from
+`project_context`. Use the project or library to manage sibling productions.
+
 ## Upgrade an earlier installation
 
 Choose **Install both** for each CLI. After Storybench verifies that both new

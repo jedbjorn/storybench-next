@@ -204,15 +204,24 @@ test('incomplete bundled packages do not touch client profiles', async (t) => {
   assert.equal(existsSync(join(fixture.root, '.opencode')), false)
 })
 
-function checkHtmlGuide(file) {
+function checkEntryGuide(file) {
   const guide = readFileSync(file, 'utf8')
   assert.match(guide, /^description: .*interactive HTML assets/m)
+  assert.match(guide, /^description: .*retire and restore/m)
+  assert.match(guide, /workspace_admin[\s\S]*discover[\s\S]*includeArchived/)
+  assert.match(guide, /create_productions[\s\S]*sourceId/)
+  assert.match(
+    guide,
+    /edit_production with productionId and revision[\s\S]*archived=true.*archived=false/
+  )
+  assert.match(guide, /Omit productionId.*revision from project_context/)
+  assert.match(guide, /whole-project retirement[\s\S]*schedules deletion/)
   assert.match(guide, /project_context scope html/)
   assert.match(guide, /relative URLs for offline/)
   assert.match(guide, /register_artifact once for Assets\/<name>\/index\.html/)
 }
 
-test('OpenCode upgrades managed entry skills to include interactive HTML assets', async (t) => {
+test('OpenCode upgrades managed entry skills for HTML assets and production management', async (t) => {
   const { root, base, run } = make(t)
   const file = (name) => join(root, '.opencode/skills', name, 'SKILL.md')
   const owned = {}
@@ -224,7 +233,7 @@ test('OpenCode upgrades managed entry skills to include interactive HTML assets'
   write(join(base, 'opencode-' + sha(root) + '.json'), JSON.stringify({ owned }))
   assert((await run('status')).providers[0].updateAvailable)
   assert((await run('install')).providers[0].installed)
-  for (const name of names) checkHtmlGuide(file(name))
+  for (const name of names) checkEntryGuide(file(name))
   assert(!(await run('status')).providers[0].updateAvailable)
 })
 
@@ -299,7 +308,8 @@ for (const id of ['codex', 'claude']) {
       const manifest = read(join(catalog, name, '.' + id + '-plugin/plugin.json'))
       assert(!manifest.mcpServers)
       assert.match(manifest.description, /interactive HTML assets/)
-      checkHtmlGuide(
+      assert.match(manifest.description, /retire and restore/)
+      checkEntryGuide(
         join(profile, 'plugins/cache', nativeMarket, name, manifest.version, 'skills', name, 'SKILL.md')
       )
     }

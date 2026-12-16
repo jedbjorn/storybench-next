@@ -17,6 +17,10 @@ test('both native plugins initialize, resolve every step and respect the browser
     for (const name of ['NOTICE', 'LICENSE', 'SKILL.md', 'delegation.md'])
       assert(existsSync(join(base, name)), name)
     const plan = pipeline(mode, 'setup', root)
+    assert.match(
+      plan.handoff.join(' '),
+      /workspace_admin discover.*includeArchived=true.*create_productions.*edit_production.*archived=true.*archived=false/
+    )
     const draft = pipeline(mode, mode === 'slides' ? 'build' : 'draft', root)
     assert.match(
       draft.handoff.join(' '),
