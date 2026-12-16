@@ -412,3 +412,242 @@
     flex-wrap: wrap;
   }
 }
+
+/* Search across the library, then narrow the same query by format. */
+.browse-scopes,
+.browse-controls,
+.browse-filters,
+.browse-scopes button,
+.library-sibling,
+.browse-status,
+.browse-format span,
+.browse-next > * {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.browse-scopes {
+  gap: clamp(16px, 3cqw, 35px);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.browse-scopes button {
+  color: var(--muted);
+  font-weight: 550;
+  padding: 0 0 12px;
+  border-bottom: 2px solid transparent;
+}
+.browse-scopes button:hover,
+.browse-scopes button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.browse-scopes small {
+  color: inherit;
+  background: #eaeae5;
+  border-radius: 6px;
+  padding: 0 5px;
+  font-weight: 550;
+}
+.browse-scopes [aria-pressed='true'] small {
+  background: #ffe6dc;
+  color: #aa3714;
+}
+.browse-controls {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+#library .browse-controls .search {
+  width: auto;
+  flex: 1 1 235px;
+  min-width: 0;
+  min-height: 41px;
+}
+.browse-filters select {
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 41px;
+}
+#library .resume {
+  margin-bottom: 22px;
+}
+.library-sibling {
+  margin: 0 18px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#none button {
+  margin-top: 12px;
+}
+@container (min-width: 801px) {
+  #library
+    .library-sections:has(.library-projects:not([hidden]) .browse-list):has(
+      .library-results:not([hidden])
+    ) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+.browse-list {
+  padding: 0;
+  container-type: inline-size;
+}
+.browse-row,
+.browse-heading {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 100px 132px 128px 110px;
+  gap: 14px;
+  padding: 15px 20px;
+  font-size: 13px;
+}
+.browse-heading {
+  padding-block: 11px;
+  background: #f0f0eb;
+  color: #66655e;
+  font-weight: 600;
+  font-size: 12px;
+}
+.browse-row {
+  border-top: 1px solid var(--line);
+}
+.browse-row:hover {
+  background: #fbfbf8;
+}
+.browse-title > * {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.browse-title small {
+  margin-top: 3px;
+}
+.browse-name {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+}
+.browse-format,
+.browse-row time,
+.browse-next span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.browse-format,
+.browse-next {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.browse-status {
+  justify-self: start;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #635f59;
+  background: #f1f0eb;
+}
+a.browse-status {
+  background: #e4f2eb;
+  color: #246746;
+}
+.browse-next > a {
+  font-weight: 550;
+}
+.browse-action .icon {
+  color: var(--accent);
+}
+.browse-row time,
+.browse-heading span:last-child {
+  text-align: right;
+}
+.library-sibling:hover,
+.browse-row a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 740px) {
+  .browse-scopes {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .browse-scopes button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .browse-heading {
+    display: none;
+  }
+  .browse-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 14px;
+  }
+  .browse-heading + .browse-row {
+    border: 0;
+  }
+  .browse-format,
+  .browse-next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .browse-format {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .browse-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+  }
+  .browse-row time {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .browse-next {
+    grid-column: 1/-1;
+    padding-top: 5px;
+  }
+}
+@container (max-width: 570px) {
+  .browse-scopes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+  }
+  .browse-scopes button {
+    border: 0;
+    border-radius: 7px;
+    padding: 9px 0;
+    justify-content: center;
+  }
+  .browse-scopes button[aria-pressed='true'] {
+    background: #292a28;
+    color: white;
+  }
+  .browse-scopes small,
+  .browse-scopes [aria-pressed='true'] small {
+    color: inherit;
+    background: none;
+    padding: 0;
+  }
+  .browse-filters {
+    width: 100%;
+  }
+  .browse-filters select {
+    flex: 1;
+    padding-inline: 8px;
+  }
+}

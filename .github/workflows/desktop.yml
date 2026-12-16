@@ -29,6 +29,7 @@ jobs:
           node test/assets.browser.js
           node test/html.browser.js
           node test/library.browser.js
+          node test/browse.browser.js
           node test/production.browser.js
           node test/project.browser.js
           node test/admin.browser.js
@@ -64,7 +65,7 @@ jobs:
           node --test "test/*.test.js"
           $failed = @()
           if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
+          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','browse.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
             node "test/$script.js"
             if ($LASTEXITCODE) { $failed += $script }
           }

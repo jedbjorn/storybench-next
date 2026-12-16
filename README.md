@@ -1,4 +1,4 @@
-# Storybench 3.7.0
+# Storybench 3.8.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -136,7 +136,9 @@ The agent can reuse saved findings between sessions. For a changed website, use 
 
 ## Compare options without leaving the library
 
-Search **Projects** for project and production names, filenames, tags, publishing copy or open feedback across the library. Results take you to the matching review, release or asset. Use Back to return to your search.
+On **Projects**, choose **All** to search project and production names, filenames, tags, publishing copy and open feedback across the library. Narrow the same search to **Projects**, **Productions**, **Videos**, **Shorts** or **Decks**. Use Back to return to your search.
+
+Try **Productions → Pending** to see what needs attention. Sort by latest update or put unpublished work first. **Published** means you marked a release **Consumed** in Storybench. [How sections and status work](docs/projects.md#find-your-next-task)
 
 **Assets** groups clips, thumbnails, images, audio, HTML, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
 

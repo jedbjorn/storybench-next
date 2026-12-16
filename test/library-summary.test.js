@@ -70,6 +70,10 @@ test('library summaries match the Home galleries and omit detailed project field
   const releases = releaseFiles(project, null)
   const consumed = releases.filter((f) => f.consumed).length
   assert.deepEqual(summary.stats, {
+    browse: {
+      videos: { active: 1, staged: 1, consumed: 1, open: 2, updatedAt: createdAt, pending: true },
+      decks: { active: 1, staged: 1, consumed: 0, open: 0, updatedAt: createdAt, pending: true }
+    },
     bytes: 130,
     byKind: {
       asset: { bytes: 10, count: 1 },
@@ -136,6 +140,7 @@ test('file rows target the containing artifact and index only file-specific meta
     name: 'Review.mp4',
     path: 'Drafts/Video/Review.mp4',
     title: 'The Draft',
+    category: 'videos',
     kind: 'draft',
     mode: 'video',
     view: 'review',
@@ -165,4 +170,79 @@ test('file rows target the containing artifact and index only file-specific meta
   }
   assert.equal(rows.get('image').title, '')
   assert.equal(rows.get('image').mode, null)
+})
+
+test('Browse classifies linked shorts once, leaves other video drafts independent and skips sidecars', () => {
+  const project = production()
+  const draft = project.files.find((f) => f.id === 'draft')
+  const release = project.files.find((f) => f.id === 'older-package')
+  const browse = () => summarizeLibraryProject(project).stats.browse
+  release.format = 'short'
+  assert.deepEqual(browse().shorts, {
+    active: 1,
+    staged: 1,
+    consumed: 0,
+    open: 2,
+    updatedAt: createdAt,
+    pending: true
+  })
+  assert.deepEqual(browse().videos, {
+    active: 0,
+    staged: 0,
+    consumed: 1,
+    open: 0,
+    updatedAt: createdAt,
+    pending: false
+  })
+  const categories = new Map([...indexFiles(project)].map((f) => [f.id, f.category]))
+  assert.equal(categories.get('draft'), 'shorts')
+  assert.equal(categories.get('old-draft'), null)
+  assert.equal(categories.get('package-image'), 'shorts')
+  assert.equal(categories.get('package-text'), 'videos')
+  assert.equal(categories.get('deck-asset'), 'decks')
+  draft.format = 'long'
+  assert.equal(browse().videos.active, 1)
+  assert.equal(browse().shorts.active, 0)
+  draft.format = 'short'
+  delete release.format
+  assert.equal(browse().shorts.staged, 1)
+})
+
+test('Empty productions and pending work are derived separately for each category', () => {
+  const project = { ...production(), files: [], notes: [] }
+  const browse = () => summarizeLibraryProject(project).stats.browse
+  assert.deepEqual(browse(), {
+    videos: { active: 0, staged: 0, consumed: 0, open: 0, updatedAt: createdAt, pending: true }
+  })
+  project.mode = 'slides'
+  assert.deepEqual(Object.keys(browse()), ['decks'])
+  project.projectOnly = true
+  assert.deepEqual(browse(), {})
+  delete project.projectOnly
+  const draft = file('news', 'Drafts/Video/Shorts.mp4', 'draft', 'video')
+  const release = file('copy', 'Release/Video/Final.mp4', 'release', 'video', {
+    consumed: true,
+    consumedAt: '2026-01-02'
+  })
+  project.files.push(draft, release)
+  assert.deepEqual(Object.keys(browse()), ['videos'])
+  assert.equal(browse().videos.pending, false)
+  assert.equal(browse().videos.updatedAt, '2026-01-02T00:00:00.000Z')
+  draft.changedAt = '2026-01-02T16:00:00.000Z'
+  assert.equal(browse().videos.pending, false)
+  draft.changedAt = '2026-01-03T16:00:00.000Z'
+  assert.equal(browse().videos.pending, true)
+  assert.equal(browse().videos.updatedAt, draft.changedAt)
+  release.consumedAt = '2026-01-03T16:01:00.000Z'
+  assert.equal(browse().videos.pending, false)
+  project.notes.push({
+    fileId: draft.id,
+    text: 'Change the ending',
+    createdAt: '2026-01-03T17:00:00.000Z'
+  })
+  assert.equal(browse().videos.pending, true)
+  assert.equal(browse().videos.updatedAt, project.notes[0].createdAt)
+  draft.retired = true
+  assert.equal(browse().videos.pending, false)
+  assert.equal(browse().videos.open, 0)
 })

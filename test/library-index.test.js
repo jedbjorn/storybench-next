@@ -277,3 +277,76 @@ test('Restart rebuilds a discarded SQLite index and tolerates invalid cache byte
   await writeFile(index, 'not a database')
   await verify()
 })
+
+for (const indexed of [true, false]) {
+  test(
+    'Scope, production status and file format apply before the result cap ' +
+      (indexed ? 'with SQLite' : 'without SQLite'),
+    async (t) => {
+      const { store, root, add, open, get, api, state, search } = await library(t)
+      const project = await store.create({ name: 'Field guide', projectOnly: true })
+      const child = (name, mode = 'video') => store.createOutput(project.id, { name, mode })
+      const short = await child('Brief')
+      const shortDraft = await add(short.id, 'River.mp4', 'draft')
+      const release = await store.release(short.id, shortDraft.id, { title: 'The current' })
+      const img = await add(short.id, 'River.png')
+      await add(project.id, 'River.txt')
+      const deck = await child('Talk', 'slides')
+      const pdf = await store.addFile(
+        deck.id,
+        { name: 'River.pdf', kind: 'draft', mode: 'slides' },
+        Readable.from('pdf')
+      )
+      const archive = await child('Archive')
+      await add(archive.id, 'River.md')
+      await store.update(archive.id, { archived: true })
+      const other = await child('Long')
+      for (let i = 0; i < 35; i++)
+        await writeFile(join(root, other.folder, 'Assets', 'River-' + i + '.log'), 'other')
+      if (!indexed) await mkdir(join(root, '.storybench', 'index.sqlite'))
+      await open()
+      const find = (scope, status = 'all', query = 'river') =>
+        api('search?q=' + query + '&scope=' + scope + '&status=' + status)
+      assert.equal((await search('River')).total, 41)
+      assert.equal((await find('productions')).total, 39)
+      assert.equal((await find('videos')).total, 38)
+      assert.equal((await find('shorts')).total, 0)
+      assert.equal((await find('decks')).items[0].id, pdf.id)
+      const update = (patch) => store.deliverable(short.id, release.id, patch)
+      await update({ format: 'short' })
+      const rows = await state()
+      const stats = rows.projects.find((p) => p.id === short.id).stats
+      assert.deepEqual(Object.keys(stats.browse), ['shorts'])
+      assert.equal(stats.browse.shorts.active, 1)
+      assert.equal(stats.browse.shorts.staged, 1)
+      assert.deepEqual((await state(short.id)).projects.find((p) => p.id === short.id).stats, stats)
+      const result = await find('shorts', 'unpublished')
+      assert.deepEqual(
+        result.items.map((row) => row.id).sort(),
+        [shortDraft.id, release.id, img.id].sort()
+      )
+      assert.equal((await find('shorts', 'pending', 'iv')).total, 3)
+      assert.equal((await find('videos')).total, 35)
+      assert.equal((await find('shorts', 'published')).total, 0)
+      await update({ consumed: true })
+      assert.equal((await find('shorts', 'pending')).total, 0)
+      assert.equal((await find('productions', 'done')).total, 3)
+      assert.equal((await find('shorts', 'done')).total, 3)
+      assert.equal((await find('shorts', 'unpublished')).total, 0)
+      const long = await add(short.id, 'Riverbank.mp4', 'draft')
+      await store.release(short.id, long.id, { format: 'long', title: 'Upstream' })
+      assert.equal((await find('productions', 'published')).total, 5)
+      assert.equal((await find('productions', 'done')).total, 0)
+      assert.equal((await find('videos', 'published')).total, 0)
+      assert.equal((await find('shorts', 'done')).total, 3)
+      assert.equal((await find('shorts', 'done', 'titles.txt')).items[0].targetId, release.id)
+      assert.equal((await find('videos', 'pending', 'titles.txt')).total, 1)
+      await store.deliverable(short.id, shortDraft.id, { retired: true })
+      assert.equal((await find('shorts')).total, 2)
+      assert.equal((await get('/api/search?q=river&scope=unknown')).status, 400)
+      assert.equal((await get('/api/search?q=river&scope=videos&status=unknown')).status, 400)
+      await store.retireProject(project.id, true, (await store.get(project.id)).revision)
+      assert.equal((await find('productions')).total, 0)
+    }
+  )
+}

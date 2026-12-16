@@ -15,6 +15,11 @@ Omit productionId and get the latest revision from project_context.
 Archiving keeps all files. Never substitute whole-project retirement, which
 schedules deletion, or retire an individual draft to archive a production.
 
+For a work list use workspace_admin discover with section set to productions,
+videos, shorts or decks and status set to pending, unpublished, published or done.
+Published means marked consumed in Storybench. A newer draft, open note or
+staged release can make a published production pending again.
+
 For creative work in a selected production, start with project_context.
 Otherwise use workspace_overview to find it. Request only the scopes you need. Storybench
 ships the production tools. The sidebar loads steps on demand and restricts

@@ -52,9 +52,24 @@ Change a beat in the deck, then choose the *Local models* tile. The original bea
 
 ![Project overview showing one video and one slide deck](project-overview.png)
 
-Choose **All projects** to return to the library. **Continue working** reopens your last production and tab in this browser. Search for other projects, productions or files here. A project card takes you straight to the most recent production in that project. Select the project name in the sidebar for the overview.
+## Find your next task
 
-![The library with a shortcut back to the video's History tab](project-library.png)
+Choose **All projects** to return to the library. **All** searches project and production names, files, tags, publishing copy and open feedback. **Continue working** reopens your last production and tab in this browser.
+
+![Projects with global search and section counts](browse-home.png)
+
+Keep your search text and pick a section to narrow the results. **Projects** searches project names and opens the overview. **Productions** lists each active production once. **Videos**, **Shorts** and **Decks** show work in the selected format. Set the format to **Short Form** on the draft or release to put a cut in Shorts. Unclassified videos appear in Videos.
+
+![Productions with publication status, next steps and pending and done counts](browse-productions.png)
+
+- **Pending** shows unfinished work. Follow a link in **Next step** to plan a story, review a draft, check notes or open a staged release.
+- **Unpublished** means no release in this section has been marked consumed. Use **Unpublished first** to group these items at the top.
+- **Published** means at least one release has been marked consumed. Choose **Mark consumed** in **Release** to record this yourself. Storybench does not check publishing platforms.
+- **Done** means published with no staged release, newer active draft or open review note. A published production can become pending again.
+
+For example, a published Short can be done while the full video is still staged. The same production appears in both sections with a separate status in each. Use Back to return to your search. Archived productions stay out of the work lists. Restore them from **Archived productions** in the project overview.
+
+Ask the library agent “Which Shorts still need my attention?” to check the same pending work across projects.
 
 ## 7. Switch productions on a small screen
 

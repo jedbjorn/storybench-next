@@ -475,7 +475,12 @@ async function render() {
           (f) => f.id === detail && f.kind === (tab === 'review' ? 'draft' : 'release') && f.mode
         )
       : null
-  if (sample && !p.fixedMode) p = { ...p, mode: sample.mode }
+  // Legacy productions can contain both videos and decks. Library links
+  // may open the matching gallery without changing the saved default.
+  if (p && !p.fixedMode && ['review', 'release'].includes(tab)) {
+    const mode = sample?.mode || new URLSearchParams(query).get('mode')
+    if (mode === 'slides' || mode === 'video') p = { ...p, mode }
+  }
   if (p && tab === 'arcs') history.replaceState(null, '', location.hash.replace('/arcs', '/story'))
   if (p && tab === 'release') {
     // Switching between Staged and Consumed should never ZIP hidden cards.
