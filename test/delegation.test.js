@@ -177,10 +177,11 @@ test('Balanced routes editorial work immediately and Eco and Quality retain thei
       ['vendor/claude-opus-5-5', 'high']
     ]
   )
-  assert.deepEqual(choices(initial, 'review'), choices(initial, 'design'))
+  assert.equal(choices(initial, 'review')[0].effort, 'medium')
   assert.deepEqual(
     choices(initial, 'bulk').map((x) => [x.model, x.effort]),
     [
+      ['vendor/claude-opus-5-5', 'medium'],
       ['vendor/claude-sonnet-5', 'high'],
       ['gpt-6.2-sol', 'high']
     ]
@@ -191,25 +192,25 @@ test('Balanced routes editorial work immediately and Eco and Quality retain thei
   assert.deepEqual(
     eco.recommendations.design.map((x) => [x.family, x.effort, x.unavailable]),
     [
+      ['Opus', 'medium', undefined],
       ['Astra', 'medium', undefined],
-      ['Fable', 'medium', 'Effort unavailable'],
-      ['Opus', 'medium', undefined]
+      ['Fable', 'medium', 'Effort unavailable']
     ]
   )
   assert.deepEqual(
     choices(eco, 'review').map((x) => [x.model, x.effort]),
     [
-      ['vendor/claude-opus-5-5', 'low'],
-      ['gpt-6.2-sol', 'medium']
+      ['vendor/claude-sonnet-5', 'high'],
+      ['gpt-6.2-sol', 'high']
     ]
   )
+  for (const role of ['research', 'bulk']) assert.deepEqual(choices(eco, role), choices(eco, 'review'))
   const quality = await api.action({ action: 'select', preset: 'quality' })
   assert.deepEqual(
     choices(quality, 'review').map((x) => [x.model, x.effort]),
     [
       ['vendor/claude-opus-5-5', 'high'],
-      ['gpt-6.10-astra', 'high'],
-      ['vendor/claude-fable-5-2', 'high']
+      ['gpt-6.10-astra', 'medium']
     ]
   )
   assert.deepEqual(await api.resolve({ role: 'review' }), choices(quality, 'review')[0])
@@ -235,13 +236,17 @@ test('built-in worker roles skip unavailable models and keep their own fallback 
   const sonnet = model('claude-sonnet-5', 'Claude Sonnet 5')
   catalogs.alpha = [astra, sol]
   catalogs.beta = [fable, opus, sonnet]
+  assert.equal((await api.resolve({ role: 'review' })).model, opus.id)
+  catalogs.beta = [fable, sonnet]
   assert.equal((await api.resolve({ role: 'review' })).model, astra.id)
   catalogs.alpha = [sol]
   assert.equal((await api.resolve({ role: 'review' })).model, fable.id)
   catalogs.beta = [opus, sonnet]
   assert.equal((await api.resolve({ role: 'review' })).model, opus.id)
+  assert.equal((await api.resolve({ role: 'bulk' })).model, opus.id)
+  catalogs.beta = [sonnet]
   assert.equal((await api.resolve({ role: 'bulk' })).model, sonnet.id)
-  catalogs.beta = [opus]
+  catalogs.beta = []
   assert.equal((await api.resolve({ role: 'bulk' })).model, sol.id)
   catalogs.alpha = []
   await assert.rejects(api.resolve({ role: 'bulk' }), /No eligible choices/)
@@ -334,6 +339,31 @@ function leadFixture(service) {
   return { api, catalogs, inspected, signedOut }
 }
 
+test('Quality routes story to Fable, design to Astra and assembly and review to Opus', async (t) => {
+  const { service } = await fixture(t)
+  const { api, catalogs, signedOut } = leadFixture(service)
+  catalogs.claude.push(model('opus', 'Opus'), model('fable', 'Fable'))
+  catalogs.codex.push(model('gpt-6.3-astra', 'Astra'))
+  const plan = await api.action({ action: 'select', preset: 'quality' })
+  assert.equal(choices(plan, 'lead')[0].effort, 'high')
+  assert.equal((await api.lead()).effort, 'high')
+  const astra = { provider: 'codex', model: 'gpt-6.3-astra', effort: 'high' }
+  assert.deepEqual(await api.resolve({ role: 'design' }), astra)
+  assert.deepEqual(await api.resolve({ role: 'research' }), {
+    provider: 'claude',
+    model: 'fable',
+    effort: 'medium'
+  })
+  for (const role of ['review', 'bulk'])
+    assert.deepEqual(await api.resolve({ role }), { provider: 'claude', model: 'opus', effort: 'high' })
+  signedOut.add('claude')
+  assert.deepEqual(await api.resolve({ role: 'research' }), astra)
+  for (const role of ['review', 'bulk'])
+    assert.deepEqual(await api.resolve({ role }), { ...astra, effort: 'medium' })
+  catalogs.codex[0].efforts = []
+  assert.equal((await api.lead()).effort, '')
+})
+
 test('Main chat prefers supported provider defaults in order and skips sign-in requirements', async (t) => {
   const { service } = await fixture(t)
   const { api, catalogs, inspected, signedOut } = leadFixture(service)
@@ -341,7 +371,7 @@ test('Main chat prefers supported provider defaults in order and skips sign-in r
     preset: 'balanced',
     provider,
     model,
-    effort: '',
+    effort: model ? 'high' : '',
     automatic: true
   })
   assert.deepEqual(await api.lead(true), lead('codex', 'gpt-6.2-sol'))

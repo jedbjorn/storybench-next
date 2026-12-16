@@ -153,6 +153,11 @@ try {
         choices: [{ provider: 'codex', model: 'test-astra', effort: 'medium' }]
       },
       {
+        id: 'bulk',
+        label: 'Edit assembly and technical checks',
+        choices: [{ provider: 'opencode', model: 'local/sol', effort: 'high' }]
+      },
+      {
         id: 'review',
         label: 'Output QA',
         choices: [{ provider: 'claude', model: 'opus', effort: 'high' }]
@@ -240,6 +245,10 @@ try {
   await chatUsage.getByText('214 tokens reported', { exact: true }).waitFor()
   await chatUsage.locator('summary').click()
   await chatUsage.getByText('Workers · 94 tokens reported', { exact: true }).waitFor()
+  await chatUsage.getByText('Mark acceptable cut').click()
+  await chatUsage.getByText('Through acceptable cut · 214 tokens reported').waitFor()
+  await chatUsage.getByText('Clear cut marker').click()
+  await chatUsage.getByText('Mark acceptable cut').waitFor()
   const download = page.waitForEvent('download')
   await chatUsage.getByText('Download production usage').click()
   assert.equal((await download).suggestedFilename(), 'storybench-usage-' + projectId + '.json')

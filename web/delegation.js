@@ -3,9 +3,9 @@ import { esc, icon } from './ui.js'
 const tabs = { plugins: 'Plugins', delegation: 'Delegation', setup: 'MCP setup' }
 const clients = { codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode' }
 const presets = [
-  ['balanced', 'Balanced', 'Premium design and output review', 'scale'],
-  ['eco', 'Eco', 'Lower effort across roles', 'leaf'],
-  ['quality', 'Quality', 'High effort across roles', 'sparkles']
+  ['balanced', 'Balanced', 'Astra design and Opus editing', 'scale'],
+  ['eco', 'Eco', 'Opus design and Sonnet editing', 'leaf'],
+  ['quality', 'Quality', 'Premium story, design and assembly', 'sparkles']
 ]
 const option = (id, name, value) =>
   `<option value="${esc(id)}" ${id === value ? 'selected' : ''}>${esc(name)}</option>`

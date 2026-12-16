@@ -222,16 +222,17 @@ try {
   assert.deepEqual(await summaryIds(), roleIds)
   assert.equal(await $('#view select').count(), 0)
   await shot('delegation')
-  for (const role of ['design', 'review']) {
-    assert.match(await $(`.dg-route[data-role=${role}]`).innerText(), /Astra[\s\S]+Fable[\s\S]+Opus/)
-  }
+  assert.match(await $('.dg-route[data-role=design]').innerText(), /Astra[\s\S]+Fable[\s\S]+Opus/)
+  assert.match(await $('.dg-route[data-role=review]').innerText(), /Opus[\s\S]+Astra/)
   for (const role of ['bulk', 'research']) {
-    assert.match(await $(`.dg-route[data-role=${role}]`).innerText(), /Sonnet[\s\S]+Sol/)
+    assert.match(await $(`.dg-route[data-role=${role}]`).innerText(), /Opus[\s\S]+Sonnet[\s\S]+Sol/)
   }
 
   await $('.dg-presets [data-preset=quality]').click()
   await $('.dg-presets [data-preset=quality][aria-pressed=true]').waitFor()
-  assert.match(await $('.dg-route[data-role=review]').innerText(), /Opus[\s\S]+Astra/)
+  assert.match(await $('.dg-route[data-role=research]').innerText(), /Fable[\s\S]+Astra/)
+  for (const role of ['bulk', 'review'])
+    assert.match(await $(`.dg-route[data-role=${role}]`).innerText(), /Opus[\s\S]+Astra/)
   await click('Edit presets')
   await page.waitForURL(/#agents\/delegation\/edit$/)
   await $('.dg-role[data-role=lead]').waitFor()

@@ -48,11 +48,13 @@ The bundled Windows video tools support individual thumbnails. Use **Assets → 
 
 | Role | Balanced | Eco | Quality |
 | --- | --- | --- | --- |
-| Main chat | Sol or Sonnet · Client effort | Same defaults | Same defaults |
-| Creative design (`design`) | Astra, Fable, Opus · High | Same order · Medium | Same order · High |
-| Briefs and story options (`research`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
-| Edit assembly and technical checks (`bulk`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
-| Output QA (`review`) | Astra, Fable, Opus · High | Opus · Low, Sol · Medium | Opus, Astra, Fable · High |
+| Main chat | Sol or Sonnet · High where supported | Same defaults | Same defaults |
+| Creative design (`design`) | Astra, Fable, Opus · High | Opus, Astra, Fable · Medium | Same as Balanced |
+| Briefs and story options (`research`) | Opus · Medium, Sonnet or Sol · High | Sonnet or Sol · High | Fable · Medium, Astra · High |
+| Edit assembly and technical checks (`bulk`) | Opus · Medium, Sonnet or Sol · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
+| Output QA (`review`) | Opus · Medium, Astra or Fable · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
+
+When you start an agent in a terminal, its CLI controls the main model and effort. The active preset applies to workers launched through Storybench. Ask the agent to call `delegation_plan` to check the available routes.
 
 Upgrading from 2.x starts on Balanced, even with a customized preset, model selection or open chat in the old installation. Previous conversations are available in **Chat history**. Reopening one uses the active preset on the next send. If the preset changes the client, start a new conversation so the old conversation stays with the original client. Queued work pauses if its model selection changes before it starts.
 
@@ -111,7 +113,7 @@ Codex requests workspace write access for ordinary production work when the clie
 
 ### Models and client updates
 
-The active preset’s **Main chat** role provides the defaults for new conversations. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It uses the client's settings for effort by default. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
+The active preset’s **Main chat** role provides the defaults for new conversations. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It requests high effort when supported and otherwise uses the client’s setting. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
 
 To choose a different setup for one conversation, click the provider or model beside Send. Under **This chat**, choose **Provider**, **Model** and **Effort**. **Client setting** uses that provider’s default. Select **Follow preset** to clear your choice. Sending saves the selection with the chat on this desktop. Other chats and workers keep their settings. If a selected model becomes unavailable, choose another or follow the preset.
 

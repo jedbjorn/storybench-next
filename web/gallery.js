@@ -59,13 +59,14 @@ function card(file, ctx, count) {
   const feedback = count
     ? `<span class="ga-count">${icon('message-square', 13)} ${count} open</span>`
     : ''
-  const status = draft
-    ? file.retired
-      ? 'Restore'
-      : 'Retire'
-    : file.consumed
-      ? 'Move to staged'
-      : 'Mark consumed'
+  const status =
+    draft || file.retired
+      ? file.retired
+        ? 'Restore'
+        : 'Retire'
+      : file.consumed
+        ? 'Move to staged'
+        : 'Mark consumed'
   return `<article class="ga-card card" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
     <a class="ga-open" href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
       <div class="ga-cover">
@@ -83,6 +84,7 @@ function card(file, ctx, count) {
     <div class="ga-foot">
       <button class="textlink" data-state-file="${id}">${icon(file.retired || file.consumed ? 'rotate-ccw' : draft ? 'archive' : 'check-check', 15)} ${status}</button>
       <div class="tools">
+        ${!draft && !file.retired && !file.consumed ? `<button class="icon-btn" data-state-file="${id}" data-retire title="Retire release" aria-label="Retire release">${icon('archive', 15)}</button>` : ''}
         <button class="icon-btn" data-do="edit-file" data-id="${id}" title="Edit details" aria-label="Edit details">${icon('pencil', 15)}</button>
         ${!draft ? `<a class="icon-btn" download href="${media(file)}?download" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : file.retired ? '' : isDeck(file) ? `<button class="icon-btn" data-do="publish-deck" data-id="${id}" title="Publish deck" aria-label="Publish deck">${icon('package-plus', 16)}</button>` : `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>`}
       </div>
@@ -92,13 +94,14 @@ function card(file, ctx, count) {
 
 // Only retain the last gallery position for the return trip from its viewer.
 let lastGallery
-function gallery(el, ctx, active, past) {
+function gallery(el, ctx, active, past, retired) {
   const { project, page, fileId, picked } = ctx
   const draft = page === 'review'
   const slides = project.mode === 'slides'
   const archive = draft ? 'retired' : 'consumed'
-  const old = fileId === archive
-  const files = old ? past : active
+  const retiredTab = !draft && fileId === 'retired'
+  const old = fileId === archive || retiredTab
+  const files = retiredTab ? retired : old ? past : active
   const notes = new Map()
   if (draft)
     for (const n of openNotes(project, project.mode)) notes.set(n.fileId, (notes.get(n.fileId) || 0) + 1)
@@ -122,24 +125,28 @@ function gallery(el, ctx, active, past) {
   const tab = (label, current, n, suffix = '') =>
     `<a href="#p/${project.id}/${page}${suffix}" ${current ? 'aria-current="page"' : ''}>${label} <small>${n}</small></a>`
   const upload = `<button class="btn primary" data-do="upload" data-id="${draft ? 'draft' : 'release'}">${icon('upload', 16)} ${draft ? 'Upload draft' : 'Add files'}</button>`
-  const emptyTitle = old
-    ? draft
-      ? 'No retired drafts'
-      : 'No consumed releases'
-    : draft
-      ? 'Review a ' + (slides ? 'slide deck' : 'video cut')
-      : 'Stage your first release'
-  const hint = old
-    ? draft
-      ? 'Retire a draft to keep a read-only copy of its feedback here.'
-      : 'Mark a release consumed after you use it.'
-    : draft
-      ? slides
-        ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
-        : 'Upload an MP4 or WebM, then mark a frame and leave feedback for your agent.'
-      : 'Copy a draft from Review or add a finished file here.'
+  const emptyTitle = retiredTab
+    ? 'No retired releases'
+    : old
+      ? draft
+        ? 'No retired drafts'
+        : 'No consumed releases'
+      : draft
+        ? 'Review a ' + (slides ? 'slide deck' : 'video cut')
+        : 'Stage your first release'
+  const hint = retiredTab
+    ? 'Retire a staged release to keep it here. You can restore it at any time.'
+    : old
+      ? draft
+        ? 'Retire a draft to keep a read-only copy of its feedback here.'
+        : 'Mark a release consumed after you use it.'
+      : draft
+        ? slides
+          ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
+          : 'Upload an MP4 or WebM, then mark a frame and leave feedback for your agent.'
+        : 'Copy a draft from Review or add a finished file here.'
   el.innerHTML = `<div class="bar ga-bar">
-    <nav class="ga-status">${tab(draft ? 'Active' : 'Staged', !old, active.length)}${tab(draft ? 'Retired' : 'Consumed', old, past.length, '/' + archive)}</nav>
+    <nav class="ga-status">${tab(draft ? 'Active' : 'Staged', !old, active.length)}${tab(draft ? 'Retired' : 'Consumed', fileId === archive, past.length, '/' + archive)}${draft ? '' : tab('Retired', retiredTab, retired.length, '/retired')}</nav>
     <div class="actions">
       ${files.length ? `<label class="search">${icon('search', 15)}<input type="search" aria-label="Find files" placeholder="Find by title or tag"></label>` : ''}
       ${!draft && files.length ? `<button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>` : ''}
@@ -150,7 +157,7 @@ function gallery(el, ctx, active, past) {
   <p class="ga-none" hidden>No matching files.</p>`
   for (const img of el.querySelectorAll('.ga-cover img')) img.onerror = () => img.remove()
   const search = el.querySelector('input[type=search]')
-  const key = [project.id, project.mode, page, old].join('/')
+  const key = [project.id, project.mode, page, retiredTab ? 'retired' : old].join('/')
   for (const link of el.querySelectorAll('.ga-open'))
     link.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -236,12 +243,15 @@ export function mountGallery(el, ctx) {
   const { project, page, fileId, post, render, toast } = ctx
   const draft = page === 'review'
   const releases = draft ? [] : releaseFiles(project)
-  const active = draft ? reviewFiles(project, project.mode) : releases.filter((f) => !f.consumed)
+  const active = draft
+    ? reviewFiles(project, project.mode)
+    : releases.filter((f) => !f.retired && !f.consumed)
   const past = draft ? reviewFiles(project, project.mode, true) : releases.filter((f) => f.consumed)
-  const current = [...active, ...past].find((f) => f.id === fileId)
+  const retired = releases.filter((f) => f.retired)
+  const current = [...active, ...past, ...retired].find((f) => f.id === fileId)
   let dispose
   if (current) dispose = draft ? viewer(el, ctx, current) : mountRelease(el, ctx, current)
-  else gallery(el, ctx, active, past)
+  else gallery(el, ctx, active, past, retired)
   for (const button of el.querySelectorAll('[data-usage]'))
     button.onclick = () =>
       recordUse(
@@ -252,13 +262,22 @@ export function mountGallery(el, ctx) {
   for (const button of el.querySelectorAll('[data-state-file]'))
     button.onclick = async () => {
       const file = project.files.find((f) => f.id === button.dataset.stateFile)
-      if (!draft && !file.consumed) return recordUse(file, ctx, button)
-      const patch = draft ? { retired: !file.retired } : { consumed: false }
+      const retirement = draft || file.retired || button.hasAttribute('data-retire')
+      if (!retirement && !file.consumed) return recordUse(file, ctx, button)
+      const patch = retirement ? { retired: !file.retired } : { consumed: false }
       await post('deliverable', { fileId: file.id, patch, revision: project.revision })
       ctx.picked.delete(file.id)
       if (current) history.replaceState(null, '', '#p/' + project.id + '/' + page)
       await render()
-      toast(draft ? (file.retired ? 'Draft restored' : 'Draft retired') : 'Moved to staged')
+      toast(
+        draft
+          ? file.retired
+            ? 'Draft restored'
+            : 'Draft retired'
+          : retirement && !file.retired
+            ? 'Release retired · Restore it from Retired'
+            : 'Moved to staged'
+      )
     }
   return dispose
 }

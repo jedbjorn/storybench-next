@@ -8,6 +8,12 @@ Storybench stores these counts with completed chat and worker records in its loc
 
 To compare production revisions or editing approaches, use a fresh chat for each run and compare the reported totals and their coverage. Dollar cost is unavailable because token counts alone do not describe the billing terms for the connected CLI.
 
+## Tokens through an acceptable cut
+
+Use a fresh chat for each cut and keep revisions in that chat. When you are satisfied, expand **Chat usage** and choose **Mark acceptable cut**. This saves the reported totals through the latest completed turn, including earlier attempts and worker runs. Later messages do not change the saved count. Use **Clear cut marker** to remove it before marking a later revision. This measurement is independent of staging and publishing.
+
+The production export includes `acceptedCutTotals` on the marked turn and the starting `preset` on newly recorded turns. Check the actual models and efforts when comparing custom presets. A marker covers one chat only. Separate conversations and external CLI leads are outside that count. Deleting the chat removes its marker.
+
 ## Compare a production
 
 Expand **Chat usage** and choose **Download production usage**. The JSON file covers saved turns from all remaining chats in this production and library. It excludes the current unfinished turn, chat text, assignments, worker reports, paths and native session IDs. It includes local turn and worker IDs, the production revision at the start of the turn, start time in Unix milliseconds, model and role details, available counters and production totals. The production revision is independent of each video timeline's revision. Older records can have missing counters, times or revisions. Multiple lead calls for the same sidebar turn count as one combined lead entry.

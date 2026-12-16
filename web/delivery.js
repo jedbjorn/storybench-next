@@ -234,7 +234,7 @@ function publishingCopy(file) {
   const title = draftName(file)
   return `<form class="panel ga-copy">
     ${
-      !file.consumed
+      !file.retired && !file.consumed
         ? `<div class="ga-assist">
       <button type="button" class="btn" data-launch-publishing aria-describedby="publish-hint">${icon('sparkles', 16)} <span>Generate Publish Info</span></button>
       <small id="publish-hint" role="status"><span data-publish-hint></span><span data-other-chat hidden>Open Chat history in Agent to resume or remove this request.</span></small>
@@ -389,7 +389,7 @@ export function mountRelease(el, ctx, file) {
     `<button class="icon-btn" title="${label}" aria-label="${label}" data-do="${op}" data-id="${id}">${icon(symbol, 16)}</button>`
   el.innerHTML = `<div class="ga-workspace">
     <header class="ga-head">
-      <a class="btn" data-back href="#p/${project.id}/release${file.consumed ? '/consumed' : ''}">${icon('arrow-left', 16)} Back to Release</a>
+      <a class="btn" data-back href="#p/${project.id}/release${file.retired ? '/retired' : file.consumed ? '/consumed' : ''}">${icon('arrow-left', 16)} Back to Release</a>
       <b>${esc(project.name)}</b>
     </header>
     <div class="ga-body">
@@ -400,10 +400,13 @@ export function mountRelease(el, ctx, file) {
           file.consumed
             ? `${usage}
           ${file.url ? `<a class="textlink" href="${esc(file.url)}" target="_blank" rel="noopener noreferrer">Published link ${icon('external-link', 13)}</a>` : ''}`
-            : '<span class="ga-staged">Staged</span>'
+            : file.retired
+              ? '<span class="ga-staged">Retired</span>'
+              : '<span class="ga-staged">Staged</span>'
         }
         <button class="btn" data-do="edit-file" data-id="${id}">${icon('pencil', 15)} Edit details</button>
-        <button class="btn primary" data-state-file="${id}">${icon(file.consumed ? 'rotate-ccw' : 'check-check', 16)} ${file.consumed ? 'Move to staged' : 'Mark consumed'}</button>
+        ${!file.retired && !file.consumed ? `<button class="btn" data-state-file="${id}" data-retire>${icon('archive', 16)} Retire release</button>` : ''}
+        <button class="btn primary" data-state-file="${id}">${icon(file.retired || file.consumed ? 'rotate-ccw' : 'check-check', 16)} ${file.retired ? 'Restore to staged' : file.consumed ? 'Move to staged' : 'Mark consumed'}</button>
       </div>
       ${file.assetCleanup ? `<div class="ga-pending">${icon('clock', 16)} <span>Unused files scheduled for deletion on ${cleanupDeadline(file)}</span><button class="textlink" data-usage="${id}">Edit usage</button></div>` : ''}
       <div class="ga-release">

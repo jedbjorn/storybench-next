@@ -125,3 +125,23 @@ test('waits for other releases and independent drafts in either mode', () => {
   assert.deepEqual(cleanupCandidates(project, release), { files: [spare], blocked: '' })
   assert.match(cleanupCandidates(project, deckRelease).blocked, /Choose a video release/)
 })
+
+test('retired packages do not block cleanup or count as delivered and keep their attachments', () => {
+  const { project, release } = production()
+  const retired = {
+    ...release,
+    id: 'old',
+    path: 'Release/Video/Old/Cut.mp4',
+    retired: true,
+    thumbnailIds: ['image']
+  }
+  project.files.push(
+    retired,
+    asset('image', 'png'),
+    file('copy', 'Release/Video/Old/thumb.png', 'release', { mode: 'video' })
+  )
+  assert.deepEqual(cleanupCandidates(project, release), { blocked: '', files: [] })
+  assert.match(cleanupCandidates(project, retired).blocked, /Choose a video release/)
+  release.sourceId = 'other'
+  assert.match(cleanupCandidates(project, release).blocked, /active drafts/)
+})

@@ -1,4 +1,4 @@
-# Storybench 3.9.0
+# Storybench 3.10.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -70,7 +70,7 @@ Start with footage alone or add notes and beats in **Story**. Ask the video agen
 
 ![Comparing two proposals in Story](docs/story-options.png)
 
-Sonnet or Sol proposes options by default. After your decision, a designer plans the cut, an assembly worker builds it and a reviewer checks the actual output. Precise fixes reuse the timeline and unchanged shots. For [silent footage](docs/video-scout.md), Storybench can sample scenes or make numbered grids locally and ask before sharing frames for proposals.
+Balanced prefers Opus Medium for story options. After your decision, a designer plans the cut, an assembly worker builds it and a reviewer checks the actual output. Precise fixes reuse the timeline and unchanged shots. For [silent footage](docs/video-scout.md), Storybench can sample scenes or make numbered grids locally and ask before sharing frames for proposals.
 
 ## Delegate setup and filing
 
@@ -83,6 +83,8 @@ Try “Create a video for each recording and a companion deck for each video. Tr
 ## Talk to your agent beside the draft
 
 Open **Agent** and click the provider or model beside the send button. Under **This chat**, choose a provider, model and effort. A different provider needs a new conversation. Choose **Follow preset** to use the preset again. Workers keep their preset choices.
+
+To compare first cuts and their revisions, start a fresh chat for each approach. When the cut works, choose **Chat usage → Mark acceptable cut** to [save the token count](docs/usage.md).
 
 Switch between **Balanced**, **Eco** and **Quality** beside the message box. **Edit presets** changes the client, model and effort for Main chat and each worker role. One selection applies across all your projects and libraries on this desktop account. [Compare the three presets](docs/agents.md#choose-who-does-the-work).
 
@@ -158,6 +160,8 @@ For editable Canva thumbnails, open **Connect agents → MCP setup → Connect C
 ## Keeping your work
 
 Choose **Production actions → Open folder** beside the title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
+
+Use **Retire release** on a staged card or in its preview to take it out of staging. The original draft, release files and publishing details stay intact. Open **Release → Retired** to restore it. For a consumed release, first choose **Move to staged** to undo usage and cancel scheduled cleanup.
 
 **Mark consumed** shows the unused files Storybench can remove and their total size. The three-day cleanup option starts checked when eligible files exist. Clear it to keep everything. To cancel later, open **Edit usage** or move the release back to Staged. Deletion is permanent. Pin anything an external editor still uses.
 

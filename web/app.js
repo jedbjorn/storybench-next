@@ -489,10 +489,13 @@ async function render() {
   }
   if (p && tab === 'arcs') history.replaceState(null, '', location.hash.replace('/arcs', '/story'))
   if (p && tab === 'release') {
-    // Switching between Staged and Consumed should never ZIP hidden cards.
+    // Switching release tabs should never ZIP hidden cards.
+    const retired = sample ? !!sample.retired : detail === 'retired'
     const consumed = sample ? !!sample.consumed : detail === 'consumed'
     const visible = new Set(
-      p.files.filter((f) => f.mode === p.mode && !!f.consumed === consumed).map((f) => f.id)
+      p.files
+        .filter((f) => f.mode === p.mode && !!f.retired === retired && !!f.consumed === consumed)
+        .map((f) => f.id)
     )
     for (const id of picked) if (!visible.has(id)) picked.delete(id)
   }
@@ -716,7 +719,12 @@ function offerPublishing(staged) {
   const videos = [staged]
     .flat()
     .filter(
-      (file) => file.kind === 'release' && !file.consumed && videoPackage(file) && needsPublishing(file)
+      (file) =>
+        file.kind === 'release' &&
+        !file.retired &&
+        !file.consumed &&
+        videoPackage(file) &&
+        needsPublishing(file)
     )
   if (!videos.length || !p || !videos.every((file) => p.files.some((f) => f.id === file.id))) return
   const projectId = pid

@@ -295,6 +295,18 @@ try {
   assert.equal(release.consumed, false)
   assert.equal(release.title, titles[1])
   assert.equal(release.thumbnailId, release.thumbnailIds[1])
+  await click('Retire release')
+  await $('.ga-status a[href$="/retired"]').filter({ hasText: '1' }).click()
+  await $('.ga-card .ga-open').click()
+  await page.reload()
+  await $('.ga-workspace').waitFor()
+  assert.equal(await $('[data-launch-publishing]').count(), 0)
+  await click('Restore to staged')
+  await $('.ga-card').first().waitFor()
+  assert.equal(
+    (await store.get(id)).files.find((f) => f.id === staged.id).thumbnailId,
+    release.thumbnailId
+  )
   // Once all the other drafts are retired the cleanup plan can be reviewed.
   for (const draft of (await store.get(id)).files.filter(
     (f) => f.kind === 'draft' && f.id !== staged.sourceId

@@ -115,6 +115,9 @@ test('lead and worker usage survive restart and chat totals include turns outsid
   assert.equal(state.turns[1].workers[0].task, 'Review timeline')
   assert.equal(state.turns[1].usageTotals.total, 50)
   assert.equal(state.usageTotals.complete, false)
+  const last = state.turns.at(-1).id
+  await assert.rejects(call({ action: 'mark-cut', id, last: randomUUID() }), /latest turn/)
+  await call({ action: 'mark-cut', id, last })
   for (let i = 0; i < 40; i++) {
     state = await call({ ...input, id, last: state.turns.at(-1).id, text: 'Follow-up ' + i })
   }
@@ -131,6 +134,11 @@ test('lead and worker usage survive restart and chat totals include turns outsid
   const report = await read({ action: 'usage-report' })
   assert.deepEqual(report.totals, state.usageTotals)
   assert.equal(report.turns.length, 42)
+  assert.equal(report.turns[1].preset, 'balanced')
+  assert.equal(report.turns[1].acceptedCutTotals.total, 50)
+  assert.deepEqual((await read({ action: 'read' })).acceptedCut, report.turns[1].acceptedCutTotals)
+  await read({ action: 'clear-cut', last: state.turns.at(-1).id })
+  assert.equal((await read({ action: 'read' })).acceptedCut, undefined)
   assert.equal(report.turns[1].revision, project.revision)
   assert.equal(report.turns[1].workers[0].role, 'design')
   assert.doesNotMatch(

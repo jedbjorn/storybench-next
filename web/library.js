@@ -355,12 +355,12 @@ function fileMatch(item, production) {
   const location = [production !== projectName && production, projectName, path]
     .filter(Boolean)
     .join(' · ')
-  const state = release
-    ? item.consumed
-      ? 'Consumed'
-      : 'Staged'
-    : item.retired
-      ? 'Retired'
+  const state = item.retired
+    ? 'Retired'
+    : release
+      ? item.consumed
+        ? 'Consumed'
+        : 'Staged'
       : item.open
         ? item.open + ' open'
         : ''

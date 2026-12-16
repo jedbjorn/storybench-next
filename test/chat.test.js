@@ -334,21 +334,21 @@ test('a Main chat override needs its own current preview and an available model 
   assert.deepEqual((await call({ action: 'read' })).threads, [])
 })
 
-test('changing a client default invalidates a preview before any turn runs', async (t) => {
+test('changing a client default when high effort is unavailable invalidates a preview before any turn runs', async (t) => {
   const { store, p, input, options, cleanup } = await setup(t)
   let effort = 'low'
   const service = chatService(store, {
     ...options,
     listModels: async () => [
-      { id: 'gpt-6-sol', default: true, efforts: ['low', 'high'], defaultEffort: effort }
+      { id: 'gpt-6-sol', default: true, efforts: ['low', 'medium'], defaultEffort: effort }
     ]
   })
   cleanup.push(() => service.close())
   const catalog = () => service.action(p.id, { action: 'catalog', discoverLead: true, refresh: true })
   const preview = await catalog()
-  effort = 'high'
+  effort = 'medium'
   const changed = await catalog()
-  assert.equal(changed.effort, 'high')
+  assert.equal(changed.effort, 'medium')
   assert.notEqual(changed.selection, preview.selection)
   await assert.rejects(service.action(p.id, { ...input, expected: preview.selection }), { status: 409 })
   assert.deepEqual((await service.action(p.id, { action: 'read' })).threads, [])

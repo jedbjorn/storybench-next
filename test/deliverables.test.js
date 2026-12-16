@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
+import { summarizeLibraryProject } from '../lib/library-summary.js'
 import { Store } from '../lib/store.js'
 
 async function workspace(t) {
@@ -147,7 +148,7 @@ test('Invalid edits stay out of manifests and packages', async (t) => {
   for (const patch of [
     { url: 'javascript:alert(1)' },
     { url: 'https://user:pass@example.org/' },
-    { retired: true },
+    { retired: true, consumed: true },
     { consumed: true, consumedAt: '2025-02-29' }
   ])
     await assert.rejects(store.deliverable(id, release.id, patch), { status: 400 })
@@ -247,4 +248,27 @@ test('Legacy draft publishing data survives and the release keeps its Canva desi
   assert.equal(edited.canvaUrl, 'https://canva.link/Abc_123')
   assert.equal((await store.deliverable(id, staged.id, { canvaUrl: '' })).canvaUrl, '')
   assert.ok(!fs.readFileSync(manifest, 'utf8').includes('token=private'))
+})
+
+test('retiring a release preserves its draft and package and removes it from staging until restored', async (t) => {
+  const { store, id, add, read } = await workspace(t)
+  const draft = await add('intro.mp4')
+  const release = await store.release(id, draft.id, { description: 'Final copy' })
+  const toggle = (retired, actor) => store.deliverable(id, release.id, { retired }, actor)
+  await assert.rejects(toggle(true, 'agent'), /creator/)
+  await toggle(true)
+  const project = await store.get(id)
+  const { stats } = summarizeLibraryProject(project)
+  assert.deepEqual([stats.active, stats.staged, stats.consumed], [1, 0, 0])
+  assert.equal(await read(release.id), 'intro.mp4')
+  await assert.rejects(
+    store.updateRelease(id, release.id, { description: 'New' }, project.revision),
+    /staged/
+  )
+  await assert.rejects(store.deliverable(id, release.id, { consumed: true }), /staged/)
+  const restored = await toggle(false)
+  assert.equal(restored.description, 'Final copy')
+  assert.equal(summarizeLibraryProject(await store.get(id)).stats.staged, 1)
+  await store.deliverable(id, release.id, { consumed: true })
+  await assert.rejects(toggle(true), /staged/)
 })

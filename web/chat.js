@@ -568,7 +568,9 @@ export function createChat({ api, toast, refresh }) {
       renderUsage(usage, result.usageTotals, {
         label: 'Chat usage',
         external: thread?.provider === 'external',
-        chat: true
+        chat: true,
+        acceptedCut: result.acceptedCut,
+        busy: !!live
       })
     cursor = result.key
     if (reset) configure(result)
@@ -884,6 +886,12 @@ export function createChat({ api, toast, refresh }) {
         remember()
         controls()
         field.focus()
+        return
+      }
+      if (action === 'mark-cut' || action === 'clear-cut') {
+        const id = thread.id
+        await send(action, { id, last: feed.lastElementChild?.dataset.turn })
+        if (thread?.id === id) await read(id, false)
         return
       }
       if (action === 'usage-report') {
