@@ -131,6 +131,37 @@ test('library → project → production administration respects membership, bat
   await assert.rejects(inside('edit_production', { ...edit, archived: false }), /changed/)
 })
 
+test('project agents can find and copy shared HTML folders and production agents see the selection', async (t) => {
+  const store = await setup(t)
+  const { id: productionId, productionId: projectId } = await store.create({
+    name: 'Guides',
+    projectOnly: true,
+    initial: { name: 'Walkthrough', mode: 'slides' }
+  })
+  await store.addHtmlFolder(projectId, [
+    new File(['<script src="map.js"></script>'], 'Tour/index.html'),
+    new File(['// map'], 'Tour/map.js')
+  ])
+  const { admin } = await connect(t, store, projectId, 'project')
+  const { assets } = await admin('project', { htmlOnly: true })
+  assert.equal(assets.total, 1)
+  const [page] = assets.items
+  assert.equal(page.html.folder, 'Assets/Tour')
+  const result = await admin('copy_shared', { items: [{ productionId, fileId: page.fileId }] })
+  const list = await admin('production', { productionId, scope: 'html' })
+  assert.equal(list.items.length, 1)
+  assert.equal(list.items[0].id, result.items[0].fileId)
+  const project = await store.get(productionId)
+  assert.equal(project.files.length, 2)
+  const { brief } = handoff(project, store.projectFolder(productionId), {
+    mode: 'slides',
+    page: 'assets',
+    files: [list.items[0].id]
+  })
+  assert.match(brief, /project_context scope html/)
+  assert.match(brief, /"html":\{"folder":"Assets\/Tour"\}/)
+})
+
 test('cross-production staged inventory and single item MCP handoff agree on format', async (t) => {
   const store = await setup(t)
   const video = await store.create({

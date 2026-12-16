@@ -17,6 +17,13 @@ test('both native plugins initialize, resolve every step and respect the browser
     for (const name of ['NOTICE', 'LICENSE', 'SKILL.md', 'delegation.md'])
       assert(existsSync(join(base, name)), name)
     const plan = pipeline(mode, 'setup', root)
+    const draft = pipeline(mode, mode === 'slides' ? 'build' : 'draft', root)
+    assert.match(
+      draft.handoff.join(' '),
+      /project_context scope html.*Assets\/<name>\/index\.html.*register_artifact/
+    )
+    if (mode === 'slides')
+      assert.match(draft.handoff.join(' '), /Drafts\/Slides\/<version>\/index\.html/)
     for (const step of plan.steps) {
       const { skill } = pipeline(mode, step, root)
       assert.equal(skill, join(base, 'skills', step, 'SKILL.md'))

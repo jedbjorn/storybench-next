@@ -204,6 +204,30 @@ test('incomplete bundled packages do not touch client profiles', async (t) => {
   assert.equal(existsSync(join(fixture.root, '.opencode')), false)
 })
 
+function checkHtmlGuide(file) {
+  const guide = readFileSync(file, 'utf8')
+  assert.match(guide, /^description: .*interactive HTML assets/m)
+  assert.match(guide, /project_context scope html/)
+  assert.match(guide, /relative URLs for offline/)
+  assert.match(guide, /register_artifact once for Assets\/<name>\/index\.html/)
+}
+
+test('OpenCode upgrades managed entry skills to include interactive HTML assets', async (t) => {
+  const { root, base, run } = make(t)
+  const file = (name) => join(root, '.opencode/skills', name, 'SKILL.md')
+  const owned = {}
+  for (const name of names) {
+    const previous = 'Earlier managed ' + name
+    write(file(name), previous)
+    owned[name] = sha(previous)
+  }
+  write(join(base, 'opencode-' + sha(root) + '.json'), JSON.stringify({ owned }))
+  assert((await run('status')).providers[0].updateAvailable)
+  assert((await run('install')).providers[0].installed)
+  for (const name of names) checkHtmlGuide(file(name))
+  assert(!(await run('status')).providers[0].updateAvailable)
+})
+
 test('OpenCode repairs managed guides and preserves customized or linked paths', async (t) => {
   const { home, root, run } = make(t)
   const external = join(home, 'external')
@@ -272,7 +296,12 @@ for (const id of ['codex', 'claude']) {
       assert(existsSync(join(catalog, name, 'resources/steps/setup/SKILL.md')))
       assert(existsSync(join(catalog, name, 'NOTICE')))
       assert(existsSync(join(catalog, name, 'LICENSE')))
-      assert(!read(join(catalog, name, '.' + id + '-plugin/plugin.json')).mcpServers)
+      const manifest = read(join(catalog, name, '.' + id + '-plugin/plugin.json'))
+      assert(!manifest.mcpServers)
+      assert.match(manifest.description, /interactive HTML assets/)
+      checkHtmlGuide(
+        join(profile, 'plugins/cache', nativeMarket, name, manifest.version, 'skills', name, 'SKILL.md')
+      )
     }
     const removed = (await run('remove')).providers[0]
     assert(!removed.installed && !removed.managed && !removed.error, JSON.stringify(removed))

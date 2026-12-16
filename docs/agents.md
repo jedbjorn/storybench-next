@@ -275,6 +275,10 @@ For organizing work across a project, use [workspace administration](browser-too
   modules, fonts, media and data. Register `Assets/Trail map/index.html` once
   with `register_artifact`. Storybench discovers the other files automatically.
   Any `.html` or `.htm` filename works. Open **Assets → HTML** to test the page.
+  Use `project_context` with scope `html` to list pages. Each `html.folder`
+  identifies the folder available to that page. A null folder means standalone.
+  For shared pages, use `workspace_admin` operation `project` with `htmlOnly: true`.
+  Use `copy_shared` with a page ID to bring its folder into a production.
 * After registering a draft, use `update_review` with projectId, fileId, the
   latest revision and a patch. Set format to `long`, `short` or `presentation`.
   Include tags and title. Only set previousId to retire a verified predecessor.

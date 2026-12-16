@@ -1,6 +1,6 @@
 ---
 name: storybench-slides
-description: Use Storybench and the presentation pipeline on Arch Linux, macOS or Windows to outline, build, review or export a deck. Use also for turning an existing Storybench video into slides.
+description: Use Storybench on Arch Linux, macOS or Windows to outline, build, review or export a deck, turn a video into slides, or create and find freeform interactive HTML assets.
 ---
 
 When a project is already selected, start with project_context. Otherwise use
@@ -14,6 +14,13 @@ PowerShell.
 Use the production’s current Story and assets. Read style and unresolved feedback for slide work.
 When converting a video, reuse the transcript for speaker notes and preserve footage.
 Use video_ingest with transcribe:true for offline speech when needed. Keep audio local.
+
+For freeform pages and interactive demos, use project_context scope html to
+find existing assets. Build each new page in a fresh Assets/<name>/ folder.
+Use relative URLs for offline CSS, JavaScript, media and data inside it.
+Call register_artifact once for Assets/<name>/index.html. The creator can
+preview it in Assets → HTML or open it in a browser. Skip the slide engine
+for these pages. Reserve Drafts/Slides for presentations.
 
 For requested story options, propose two or three deck structures from the
 brief and current beats. No video evidence is required. If `story_options` is

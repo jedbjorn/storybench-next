@@ -122,7 +122,11 @@ try {
     })
   })
   await card.getByLabel('Copy file path').click()
-  assert.equal(await page.evaluate(() => window.copied), join(root, 'Assets', 'Trail map', 'index.html'))
+  // The UI uses the configured root. On macOS /var is an alias of /private/var.
+  assert.equal(
+    await page.evaluate(() => window.copied),
+    join(home, 'Library', folder, 'Assets', 'Trail map', 'index.html')
+  )
   const opened = page.waitForEvent('popup')
   await card.getByRole('link', { name: 'Open in browser' }).click()
   const tab = await opened

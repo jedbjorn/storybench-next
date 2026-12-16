@@ -12,6 +12,13 @@ provides one entry skill. The step guides are resources used by
 `.opencode/skills/` inside the library. Connect the CLI to the same Storybench
 library to use its MCP tools. [Agent connections](agents.md)
 
+Both entry skills can find and create interactive HTML assets. Try asking
+“Find the trail map in this project and build an interactive elevation chart
+beside it in Assets.” The agent can list pages with `project_context` scope
+`html`, put the new page in `Assets/<name>/index.html` with relative links to
+local files inside that folder, and call `register_artifact` once for the page.
+Open **Assets → HTML** to preview it. Live slide decks still use `Drafts/Slides`.
+
 Plugin setup uses the files packaged with the app and runs without a Git
 checkout or a download. The Storybench installer handles optional production
 dependencies and local speech recognition. [Desktop setup](desktop.md)

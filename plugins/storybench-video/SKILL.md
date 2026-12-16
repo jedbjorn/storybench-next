@@ -1,6 +1,6 @@
 ---
 name: storybench-video
-description: Use Storybench and the video pipeline on Arch Linux, macOS or Windows to plan, cut, revise or deliver a video. Use also for turning an existing Storybench deck into a narrated video.
+description: Use Storybench on Arch Linux, macOS or Windows to plan, cut, revise or deliver a video, narrate a deck, or create and find interactive HTML assets for a video project.
 ---
 
 When a project is already selected, start with project_context. Otherwise use
@@ -13,6 +13,13 @@ On Windows, use the Windows tools from pipeline_skill and run `python` in
 PowerShell. The Windows thumbnail guide renders individual local JPG proofs.
 Use the production’s current Story and assets. Read style and unresolved feedback for video work.
 When converting from slides, consult approved deck material and retain slide files.
+
+For freeform pages and interactive demos, use project_context scope html to
+find existing assets. Build each new page in a fresh Assets/<name>/ folder.
+Use relative URLs for offline CSS, JavaScript, media and data inside it.
+Call register_artifact once for Assets/<name>/index.html. The creator can
+preview it in Assets → HTML or open it in a browser. Skip video production
+steps when the request is only for a page.
 
 For an open story, use video_ingest for local metadata and transcribe:true
 for missing speech evidence. If delegate_iteration is available, request scope arcs.
