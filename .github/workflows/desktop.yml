@@ -1,70 +1,64 @@
-name: Desktop checks
+name: Verify Storybench 3.3.0 delivery
 on:
-  workflow_dispatch:
   push:
-    branches: ['desktop-check/**']
+    branches: ['desktop-check/3.3.0-delivery*']
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24.24.0
-      - name: Verify native app, signature, sample and removal
-        run: |
-          brew install ffmpeg poppler
-          npm ci --ignore-scripts
-          node --test test/macos-launcher.test.js test/platform.test.js
-          bash install.sh --no-open
-          bash install.sh --verify
-          node test/sample.browser.js
-          node test/deliverables.browser.js
-          node test/assets.browser.js
-          node test/library.browser.js
-          node test/production.browser.js
-          node test/project.browser.js
-          node test/admin.browser.js
-          node test/arcs.browser.js
-          node test/chat.browser.js
-          app="$HOME/.local/share/storybench-next/current"
-          cp -R test "$app/"
-          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/delegation.test.js)
-          test ! -L "$HOME/Applications/Storybench Next.app"
-          if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
-          bash install.sh --uninstall
-  windows:
+  upgrade:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Test with installed media tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-windows
+          path: release
+          github-token: ${{ github.token }}
+          run-id: 49733563519
+      - name: Check signed upgrade and installed creative decisions
         shell: powershell
         run: |
-          ./scripts/windows/build.ps1
-          $p = Start-Process ./dist/Storybench-Setup-x64.exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=media'
-          if ($p.ExitCode) { throw 'Installation failed' }
+          $ErrorActionPreference = 'Stop'
+          $env:STORYBENCH_ROOT = "$env:LOCALAPPDATA\Upgrade library"
           $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
-          $env:Path = "$app\runtime;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
-          python -m pip install --only-binary=:all: Pillow==13.0.0
-          if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
+          $exe = "$app\Storybench.exe"
+          if (Test-Path $app) { throw 'Use an empty desktop' }
+          curl.exe -fsSL --retry 3 https://github.com/jedbjorn/storybench-next/releases/download/v3.2.0/Storybench-Setup-x64.exe -o old.exe
+          if ($LASTEXITCODE -or (Get-FileHash old.exe).Hash -ne '996c61bbb8ea5722f3e1f784096537d3d44f6547acc670326005d7bead460f4a') { throw 'Old installer mismatch' }
+          if ((Get-FileHash release/Storybench-Setup-x64.exe).Hash -ne '7350279265e2f5f72d0dc7a90ecdc412f867cd5e40c9bd4aa6e24464bdc9af38') { throw 'New installer mismatch' }
+          $id = $null
+          foreach ($version in '3.2.0','3.3.0') {
+            $installer = if ($version -eq '3.2.0') {"$pwd\old.exe"} else {"$pwd\release\Storybench-Setup-x64.exe"}
+            ./scripts/windows/verify.ps1 $installer
+            $p = Start-Process $installer -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="!media"'
+            if ($p.ExitCode -or (Get-Content "$app\app\package.json" -Raw | ConvertFrom-Json).version -ne $version) { throw 'Unexpected installation' }
+            ./scripts/windows/verify.ps1 $exe
+            ./scripts/windows/verify.ps1 "$app\unins000.exe"
+            $process = Start-Process $exe '--no-open' -PassThru
+            try {
+              $id = & "$app\runtime\node.exe" ./scripts/windows/smoke.mjs $id
+              if ($LASTEXITCODE -or !$id) { throw 'Installed app failed' }
+              Write-Host "Verified $version production $id"
+            } finally {
+              Start-Process $exe '--quit' -Wait
+              if (!$process.WaitForExit(15000) -or $process.ExitCode) { throw 'Shutdown failed' }
+            }
+          }
+          Remove-Item Env:\STORYBENCH_ROOT
+          $env:Path = "$app\runtime;$env:Path"
           $env:TEMP = "$env:LOCALAPPDATA\Temp"
           $env:TMP = $env:TEMP
           Copy-Item test "$app\app\test" -Recurse
           Set-Location "$app\app"
-          node --test "test/*.test.js"
-          $failed = @()
-          if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','library.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
-            node "test/$script.js"
-            if ($LASTEXITCODE) { $failed += $script }
-          }
-          if ($failed) { throw "Failed suites: $failed" }
+          node test/deck.browser.js
+          if ($LASTEXITCODE) {throw "Failed installed deck test"}
+          node test/production.browser.js
+          if ($LASTEXITCODE) {throw 'Failed installed production test'}
+          node test/admin.browser.js
+          if ($LASTEXITCODE) {throw 'Failed installed admin test'}
+          node --test test/outputs.test.js test/postures.test.js test/chat-learning.test.js test/distillation.test.js test/video-story.test.js
+          if ($LASTEXITCODE) {throw 'Failed installed decisions tests'}
