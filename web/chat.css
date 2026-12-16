@@ -616,9 +616,20 @@ body {
 .agent-selected {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
+  padding: 8px 6px;
+  border-radius: 8px;
   font-size: 12px;
+  background: var(--paper);
+}
+.agent-selected.custom,
+.agent-selected:is(:hover:not(:disabled), [aria-expanded='true']) {
+  color: #892e10;
+  background: #fff2ec;
+}
+.agent-selected:is(:hover:not(:disabled), [aria-expanded='true']) {
+  box-shadow: inset 0 0 0 1px #ec865e;
 }
 .agent-selected b {
   white-space: nowrap;
@@ -737,9 +748,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.agent-controls [data-chat='model'] {
-  flex: none;
-}
 .agent-controls .btn {
   flex: none;
 }
@@ -750,6 +758,33 @@ body {
   max-height: min(400px, 46vh);
   overflow: auto;
 }
+.agent-model .bar {
+  margin-bottom: 6px;
+  align-items: center;
+}
+.agent-choice {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  font-size: 13px;
+}
+.agent-choice .bar small {
+  margin: 0;
+}
+.agent-choice label {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: center;
+  margin: 5px 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.agent-choice select {
+  margin: 0;
+  padding: 7px;
+  min-width: 0;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
 .agent-access {
   margin: 8px 0;
 }
@@ -758,6 +793,7 @@ body {
   align-items: center;
   gap: 8px;
   font-size: 13px;
+  margin: 0;
 }
 .agent-access input {
   width: 16px;

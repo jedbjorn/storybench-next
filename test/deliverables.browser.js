@@ -134,19 +134,14 @@ try {
   const staged = (await store.get(id)).files.find((f) => f.sourceId)
   assert.equal(staged.description, undefined)
   await shot('release-offer')
-  const gallery = page
-  async function newTab(open) {
-    const popup = gallery.context().waitForEvent('page', { timeout: 7500 })
-    await open()
-    page = await popup
-    page.on('pageerror', (err) => errors.push(err.message))
-    page.setDefaultTimeout(7500)
+  async function expectRelease() {
     await $('.ga-workspace').waitFor()
     assert.equal(await $('.ga-viewer,dialog[open]').count(), 0)
-    assert.equal(await page.evaluate(() => window.opener), null)
+    assert.equal(page.context().pages().length, 1)
     assert.ok(page.url().endsWith('/release/' + staged.id))
   }
-  await newTab(() => click('Launch agent'))
+  await click('Launch agent')
+  await expectRelease()
   await page.getByText('Finished request 1').waitFor()
   await $('[data-thumb]').first().waitFor()
   assert.equal(calls.length, 1)
@@ -163,12 +158,21 @@ try {
   await click('Send message')
   await page.getByText('Finished request 2').waitFor()
   assert.deepEqual(calls[1].context.selected, calls[0].context.selected)
-  await page.close()
-  page = gallery
-  await gallery.reload()
+  await click('Agent')
+  await page.goBack()
   await film.waitFor()
+  assert(page.url().endsWith('/release'))
   assert.equal(await $('.ga-card .ga-canva a').getAttribute('href'), design)
-  await newTab(() => film.click())
+  assert.equal(await $('.ga-card .ga-canva a').getAttribute('target'), '_blank')
+  await search.fill(titles[0])
+  await film.click()
+  await expectRelease()
+  await page.goBack()
+  await film.waitFor()
+  assert.equal(await search.inputValue(), titles[0])
+  assert(await film.evaluate((link) => document.activeElement === link))
+  await film.click()
+  await expectRelease()
   assert.equal(await $('.ga-thumbs .ga-canva a').getAttribute('href'), design)
   assert.equal(calls.length, 2)
   await $('[data-thumb]').nth(1).click()
@@ -342,7 +346,7 @@ try {
   assert.equal(calls[2].context.selected[0].id, direct.id)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS 1280×720 grouped reviews, retirement, dedicated release tab, agent launch, Canva, manual thumbnails, packaging, consumption and scheduled cleanup'
+    'PASS 1280×720 grouped reviews, retirement, same-tab releases, agent launch, Canva, manual thumbnails, packaging, consumption and scheduled cleanup'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'gallery-failure.png') })

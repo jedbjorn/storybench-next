@@ -103,27 +103,44 @@ export async function checkChatLeads(browser, fixtures, output) {
     }, oldKeys)
     const endpoint = '**/api/chat/' + project.id
     await first.page.route(endpoint, async (route) => {
-      if (route.request().postDataJSON().action === 'catalog') {
-        firstCatalog.resolve()
+      const request = route.request()
+      const data = request.postDataJSON()
+      if (data.action === 'catalog' && !data.override) {
+        firstCatalog.resolve(request)
         await releaseCatalog.promise
       }
       await route.continue()
     })
 
     await first.open(project)
-    await firstCatalog.promise
+    const request = await firstCatalog.promise
     await first.field.fill('Default chat')
     assert(await first.button('Send message').isDisabled())
     assert.equal(calls.length, 0)
+    // Let a newer provider choice finish before the original preset preview.
+    await first.button('Chat settings').click()
+    await first.pane.getByLabel('Provider', { exact: true }).selectOption('claude')
+    await first.ready({ ...fallback, model: 'claude-opus-5' })
     releaseCatalog.resolve()
-    await first.ready(balanced)
+    await (await request.response()).finished()
     await first.page.unroute(endpoint)
+    await first.ready({ ...fallback, model: 'claude-opus-5' })
+    await first.button('Follow preset').click()
+    await first.ready(balanced)
+    await first.button('Close settings').click()
     assert.deepEqual(await first.pane.locator('.agent-presets [data-preset]').allTextContents(), [
       'Balanced',
       'Eco',
       'Quality'
     ])
-    assert.equal(await first.pane.locator('select').count(), 0)
+    assert.equal(await first.pane.getByRole('combobox').count(), 0)
+    await first.pane.locator('[data-chat=selection]').click()
+    const picker = first.pane.getByRole('group', { name: 'This chat' })
+    assert.equal(await picker.getByLabel('Provider').inputValue(), 'codex')
+    assert.equal(await picker.getByLabel('Model').inputValue(), 'gpt-6.2-sol')
+    // The preview shows low, but the preset requests the client's effort.
+    assert.equal(await picker.getByLabel('Effort').inputValue(), '')
+    await first.button('Close settings').click()
     assert.deepEqual(
       await first.page.evaluate(
         (keys) => keys.map((key) => localStorage.getItem(key)),
@@ -236,15 +253,103 @@ export async function checkChatLeads(browser, fixtures, output) {
     assert.equal(await permission.isChecked(), false)
     await permission.check()
     await second.pane.getByText(/You review each tool permission request/).waitFor()
-    assert.equal(await second.pane.locator('select').count(), 0)
+    const provider = second.pane.getByLabel('Provider', { exact: true })
+    const model = second.pane.getByLabel('Model', { exact: true })
+    const effort = second.pane.getByLabel('Effort', { exact: true })
+    assert.equal(await provider.inputValue(), 'claude')
+    assert.equal(await model.inputValue(), 'claude-sonnet-5')
     assert(await second.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await second.page.screenshot({ path: join(output, 'chat-recommended-mobile.png') })
+
+    await model.focus()
+    await model.selectOption('claude-opus-5')
+    await second.ready({ ...fallback, model: 'claude-opus-5' })
+    assert(await model.evaluate((el) => document.activeElement === el))
+    await effort.focus()
+    await effort.selectOption('high')
+    const custom = { ...fallback, model: 'claude-opus-5 · high' }
+    await second.ready(custom)
+    assert(await effort.evaluate((el) => document.activeElement === el))
+    await second.page.screenshot({ path: join(output, 'chat-custom-mobile.png') })
+    await second.page.setViewportSize({ width: 1380, height: 910 })
+    await second.button('Eco').click()
+    await second.ready({ ...custom, preset: 'eco' })
+    await first.ready({ ...fallback, preset: 'eco' })
+    await second.send('Only change this conversation')
+    const continued = {
+      client: 'claude',
+      model: 'claude-opus-5',
+      effort: 'high',
+      sessionId: 'lead-4',
+      cwd: join(store.root, other.folder)
+    }
+    await second.finished(5, continued)
+    await second.page.reload()
+    await second.button('Agent').click()
+    await second.ready({ ...custom, preset: 'eco' })
+    await second.button('Balanced').click()
+    await second.ready(custom)
+    await second.button('Chat settings').click()
+    await second.button('Follow preset').click()
+    await second.ready(fallback)
+    assert(await provider.evaluate((el) => document.activeElement === el))
+    await second.send('Use my preset again')
+    await second.finished(6, { ...continued, model: 'claude-sonnet-5', effort: '' })
+    await second.page.reload()
+    await second.button('Agent').click()
+    await second.ready(fallback)
+
+    await second.field.fill('Keep this draft when switching providers')
+    await second.button('Chat settings').click()
+    await provider.selectOption('codex')
+    await second.pane.getByText(/is signed out/).waitFor()
+    assert(await second.button('Send message').isDisabled())
+    await provider.selectOption('opencode')
+    const local = { ...balanced, client: 'OpenCode', model: 'local/offline' }
+    await second.ready(local)
+    assert(await effort.isDisabled())
+    assert.equal(await model.inputValue(), '')
+    assert(await second.field.isDisabled())
+    await model.selectOption('other/sonnet')
+    await second.ready({ ...local, model: 'other/sonnet' })
+    await second.button('Start a new chat').click()
+    await second.pane.getByText('Shape the story').waitFor()
+    await second.ready({ ...local, model: 'other/sonnet' })
+    assert.equal(await second.field.inputValue(), 'Keep this draft when switching providers')
+    await second.button('Chat history').click()
+    await second.pane.locator('[data-chat=resume]').filter({ hasText: 'Use the available lead' }).click()
+    await second.ready(fallback)
+    assert.equal(await second.field.inputValue(), '')
+    await second.button('New chat').click()
+    await second.ready({ ...local, model: 'other/sonnet' })
+    assert.equal(await second.field.inputValue(), 'Keep this draft when switching providers')
+    await second.button('Send message').click()
+    await second.finished(7, {
+      ...continued,
+      client: 'opencode',
+      model: 'other/sonnet',
+      effort: '',
+      sessionId: undefined
+    })
+    await second.button('New chat').click()
+    await second.ready(fallback)
+    await second.button('Chat history').click()
+    await second.pane
+      .locator('[data-chat=resume]')
+      .filter({ hasText: 'Keep this draft when switching providers' })
+      .click()
+    await second.ready({ ...local, model: 'other/sonnet' })
 
     assert.equal(await readFile(legacyPresetPath, 'utf8'), legacy)
     assert.deepEqual(errors, [])
     console.log(
-      'PASS legacy settings, Balanced Sol and signed-out Sonnet, app-wide presets, stale tabs, mobile and Ask each time'
+      'PASS app-wide presets, per-chat model choices, signed-out provider, stale tabs, history, mobile and Ask each time'
     )
+  } catch (error) {
+    console.error(errors)
+    for (const page of context.pages())
+      console.error(page.url(), (await page.locator('body').innerText()).slice(-1200))
+    throw error
   } finally {
     releaseCatalog.resolve()
     await context.close()

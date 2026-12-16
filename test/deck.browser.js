@@ -1,7 +1,7 @@
 import { launchBrowser } from './browser-driver.js'
 import { runtimeEnv } from '../lib/platform.js'
 import { existsSync } from 'node:fs'
-import { mkdtemp, mkdir, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, readFile, appendFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -286,6 +286,31 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])
   console.log('PASS publish deck to Slides Release and download the complete original ZIP')
+
+  // The thumbnail renderer must not run draft JS or reach the main app.
+  const probes = []
+  server.on('request', (req) => {
+    if (req.url === '/poster-probe') probes.push(req.url)
+  })
+  await appendFile(
+    join(root, folder, version, 'index.html'),
+    `<script>document.getElementById('title').remove()</script><img src="${url}/poster-probe" hidden>`
+  )
+  async function thumbnail() {
+    const response = await fetch(url + '/poster/' + projectId + '/' + fileId)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'image/png')
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(bytes.readUInt32BE(16), 683)
+    assert.equal(bytes.readUInt32BE(20), 384)
+    return bytes
+  }
+  const [cover, duplicate] = await Promise.all([thumbnail(), thumbnail()])
+  assert.deepEqual(duplicate, cover)
+  await appendFile(join(root, folder, version, 'deck.css'), '\n#title.is-active {background:lime}')
+  assert.notDeepEqual(await thumbnail(), cover)
+  assert.deepEqual(probes, [])
+  console.log('PASS isolated first-slide thumbnails and cache invalidation after a stylesheet edit')
 } catch (error) {
   if (page) {
     await page.screenshot({ path: join(out, 'deck-failure.png'), fullPage: true })

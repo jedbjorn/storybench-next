@@ -1,6 +1,9 @@
 #arcs {
   margin-bottom: 24px;
 }
+.arc-loading {
+  margin: 0;
+}
 .arc-empty,
 .arc-workspace {
   min-width: 0;

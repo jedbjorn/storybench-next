@@ -11,13 +11,15 @@ import { editDetails, packageIds, videoPackage } from './delivery.js'
 import { isDeck, publishDeckDialog } from './deck.js'
 import {
   mountLibrary,
+  mountProductionPicker,
+  observePosters,
   libraryBytes,
   projectGroups,
   modeIcon,
   productionTabs,
   overview
 } from './library.js'
-import { mountProject } from './project.js'
+import { mountBrief, mountProject } from './project.js'
 import { templates } from './templates.js'
 import {
   mountAssets,
@@ -76,6 +78,15 @@ async function api(url, body, signal) {
     throw Object.assign(Error(value.error || 'Could not complete the request'), { status: res.status })
   return value
 }
+// A missing desktop renderer shouldn't leave broken images on project cards.
+app.addEventListener(
+  'error',
+  (event) => {
+    const img = event.target
+    if (img.matches('img[data-art]')) img.outerHTML = art(img.dataset.art)
+  },
+  true
+)
 window.addEventListener('unhandledrejection', (e) => {
   toast(e.reason.message)
   if (!data) app.textContent = e.reason.message
@@ -349,6 +360,7 @@ function create(template, initialMode) {
     newProject ? 'New project' : 'Add production',
     `${newProject ? '' : `<p>In <strong>${esc(group.name)}</strong> · Shares the project brief, style and memory.</p>`}
     <label>${newProject ? 'Project' : 'Production'} name<input name="name" maxlength="140" placeholder="${newProject ? 'Give your project a name' : 'Give your production a name'}" required autofocus></label>
+    ${newProject ? '<label>Project brief <small>Optional</small><textarea name="projectBrief" maxlength="16000" rows="2" placeholder="What should every production in this project share?"></textarea></label>' : ''}
     <fieldset class="format-picker"><legend>${newProject ? 'Start with' : 'Format'}</legend><div>${options}</div></fieldset>
     <details class="production-options" ${template ? 'open' : ''}>
       <summary>Production details <small>Optional</small></summary>
@@ -359,14 +371,19 @@ function create(template, initialMode) {
             `<option value="${id}" ${id === (template || 'blank') ? 'selected' : ''}>${esc(entry.name)}</option>`
         )
         .join('')}</select></label>
-      <label>Production brief<textarea name="brief" rows="3" placeholder="What should your audience take away?"></textarea></label>
+      <label>Production notes<textarea name="brief" rows="3" placeholder="What’s specific to this production?"></textarea></label>
     </details>`,
     newProject ? 'Create project' : 'Create production',
     async (values) => {
-      const { name, mode, initialName, template, brief } = Object.fromEntries(values)
+      const { name, mode, initialName, template, brief, projectBrief } = Object.fromEntries(values)
       const initial = { name: initialName?.trim() || name, mode, template, brief }
       const result = newProject
-        ? await api('create', { name, projectOnly: true, ...(mode !== 'empty' && { initial }) })
+        ? await api('create', {
+            name,
+            projectOnly: true,
+            brief: projectBrief,
+            ...(mode !== 'empty' && { initial })
+          })
         : await api('output/' + parent.id, initial)
       if (parent?.id === group?.owner.id) {
         location.hash = 'p/' + result.id
@@ -383,7 +400,7 @@ function copyProduction(companion) {
   const suffix = companion ? ' · ' + modes[mode] : ' · Copy'
   promptForm(
     companion ? 'Create companion ' + modes[mode].toLowerCase() : 'Duplicate production',
-    `<p>Copy the brief, beats, attached assets and sources from <strong>${esc(p.name)}</strong>. Privacy requirements carry over. Each production keeps its own edits, drafts, feedback and chat.</p>
+    `<p>Copy the production notes, beats, attached assets and sources from <strong>${esc(p.name)}</strong>. Privacy requirements carry over. Each production keeps its own edits, drafts, feedback and chat.</p>
     <label>Production name<input name="name" required autofocus maxlength="140" value="${esc(p.name.slice(0, 140 - suffix.length) + suffix)}"></label>`,
     companion ? 'Create companion' : 'Duplicate',
     async (values) => {
@@ -412,7 +429,13 @@ async function render() {
   const [route, id, tab, detail] = path.split('/')
   const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
   if (seq !== renderId) return
-  const previous = { pid, page, top: window.scrollY, optionsHeight: $('#arcs')?.offsetHeight }
+  const previous = {
+    pid,
+    page,
+    top: window.scrollY,
+    briefHeight: $('.story-project')?.getBoundingClientRect().height,
+    optionsHeight: $('#arcs')?.getBoundingClientRect().height
+  }
   teardown?.()
   teardown = null
   syncEditor = null
@@ -555,7 +578,18 @@ async function render() {
       })
   } else if (p) {
     if (page === 'story') {
-      view.innerHTML = story(p, media, poster)
+      const parent = group.owner.projectOnly ? group.owner : null
+      view.innerHTML = story(p, media, poster, parent)
+      let closePicker
+      if (parent) {
+        const brief = view.querySelector('.story-project')
+        if (previous.pid === pid && previous.top && previous.briefHeight)
+          brief.style.minHeight = previous.briefHeight + 'px'
+        void mountBrief(brief, { project: parent, api, promptForm, render, toast }, true).finally(() => {
+          brief.style.minHeight = ''
+        })
+        closePicker = mountProductionPicker(view.querySelector('.story-productions'), group, p)
+      }
       const options = view.querySelector('#arcs')
       // Retain the space above the beats while proposals reload asynchronously.
       if (previous.pid === pid && previous.optionsHeight && previous.top)
@@ -579,7 +613,10 @@ async function render() {
       })
       viewContext = arcs.context
       refreshOptions = arcs.refresh
-      teardown = arcs.close
+      teardown = () => {
+        closePicker?.()
+        arcs.close()
+      }
     } else if (['review', 'release'].includes(page)) {
       teardown = mountGallery(view, {
         page,
@@ -633,6 +670,7 @@ async function render() {
   }
   // Measuring the shell while #view is empty clamps a long document to the top.
   if (seq !== renderId) return
+  observePosters()
   $('.rail [aria-current]')?.scrollIntoView({ block: 'nearest' })
   const tabs = $('.production-heading + .tabs')
   if (tabs && tabs.scrollWidth > tabs.clientWidth)
@@ -681,18 +719,12 @@ function offerPublishing(staged) {
     if (projectId !== pid) return
     const ids = batch.map((file) => file.id)
     const target = '#p/' + pid + '/release' + (ids.length === 1 ? '/' + ids[0] : '')
-    // A one-shot request belongs to this tab alone. Opening a copied link or
-    // reloading the workspace can never trigger a new agent turn.
-    const tab = window.open('about:blank', '_blank')
-    if (tab) {
-      tab.opener = null
-      tab.sessionStorage.setItem('prepare-release', JSON.stringify({ target, ids }))
-      tab.location.replace(location.origin + '/' + target)
-    } else {
+    if (location.hash !== target) {
       history.pushState(null, '', target)
+      window.scrollTo(0, 0)
       await render()
-      if (pid === projectId) await chat.publish(ids)
     }
+    if (pid === projectId && location.hash === target) await chat.publish(ids)
   }
 }
 
@@ -881,9 +913,13 @@ document.addEventListener('click', async (e) => {
       return toast('Brief copied')
     case 'brief':
       return promptForm(
-        'Edit brief',
-        '<label>Brief<textarea rows="9" name="brief">' + esc(p.brief) + '</textarea></label>',
-        'Save brief',
+        'Production notes',
+        '<label>Only for ' +
+          esc(p.name) +
+          '<textarea rows="9" name="brief">' +
+          esc(p.brief) +
+          '</textarea></label>',
+        'Save production notes',
         (v) => save({ brief: v.get('brief') })
       )
     case 'beat':
@@ -1126,12 +1162,4 @@ setInterval(async () => {
     pending = false
   }
 }, 6000)
-async function start() {
-  const pendingLaunch = sessionStorage.getItem('prepare-release')
-  sessionStorage.removeItem('prepare-release')
-  await render()
-  if (!pendingLaunch || !p) return
-  const { target, ids } = JSON.parse(pendingLaunch)
-  if (target === location.hash && page === 'release') await chat.publish(ids)
-}
-start()
+render()

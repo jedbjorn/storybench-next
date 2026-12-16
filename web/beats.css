@@ -5,6 +5,96 @@
 .story-editor .brief {
   margin-bottom: 16px;
 }
+.story-project small {
+  overflow-wrap: anywhere;
+}
+.story-project .prose {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.story-project .textlink {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.story-project .bare {
+  display: block;
+  color: var(--accent);
+}
+.production-notes {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.story-productions {
+  margin-bottom: 18px;
+}
+.story-productions .bar {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.story-productions .textlink {
+  margin-left: auto;
+  font-size: 13px;
+}
+.story-productions .icon-btn {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  border-radius: 50%;
+}
+.story-productions .tools {
+  gap: 4px;
+}
+.story-tiles {
+  display: flex;
+  position: relative;
+  gap: 12px;
+  padding: 3px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: 3px;
+  scrollbar-width: thin;
+}
+.story-tiles a {
+  flex: 0 0 min(230px, 78%);
+  min-width: 0;
+  scroll-snap-align: start;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.story-tiles a:hover {
+  border-color: var(--accent);
+}
+.story-tiles a[aria-current] {
+  outline: 2px solid var(--accent);
+  background: #fff7f2;
+}
+.story-tiles a:focus-visible {
+  outline: 3px solid var(--ink);
+}
+.story-tiles .cover span {
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+.story-tiles b,
+.story-tiles small {
+  display: block;
+  margin: 0 12px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-tiles b {
+  margin: 9px 12px 2px;
+  font-size: 14px;
+}
 .story-editor > .bar {
   flex-wrap: wrap;
   gap: 12px;

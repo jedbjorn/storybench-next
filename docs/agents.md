@@ -26,7 +26,7 @@ Ask for [local ingestion](video-ingest.md) with `video_ingest`. A probe reports 
 
 ### Windows production tools
 
-For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and check the client shown above the composer. To change it, choose **Edit presets** and update **Main chat**. The in-app connection is automatic. **MCP setup** is for external clients.
+For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and click the provider and model beside Send to choose a client for this conversation. The in-app connection is automatic. **MCP setup** is for external clients.
 
 The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
 
@@ -111,7 +111,11 @@ Codex requests workspace write access for ordinary production work when the clie
 
 ### Models and client updates
 
-The active preset’s **Main chat** role determines the client, model and effort for each send. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It uses the client's settings for effort by default. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
+The active preset’s **Main chat** role provides the defaults for new conversations. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It uses the client's settings for effort by default. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
+
+To choose a different setup for one conversation, click the provider or model beside Send. Under **This chat**, choose **Provider**, **Model** and **Effort**. **Client setting** uses that provider’s default. Select **Follow preset** to clear your choice. Sending saves the selection with the chat on this desktop. Other chats and workers keep their settings. If a selected model becomes unavailable, choose another or follow the preset.
+
+You can change models within a provider. Switching providers requires **Start a new chat** because the original session belongs to its provider. You can reopen it from **Chat history**.
 
 Use **Chat settings → Refresh client and models** after changing an account, provider or installation. Storybench rechecks the launcher and caches results for up to one minute. Refresh bypasses the cache. An available **Update CLI** action runs the installed client's own updater once you confirm the displayed command. Finish other work in that client first. If your installation requires an interactive terminal or administrator, use its normal package manager and refresh here. To update Storybench itself, use [Updates](desktop.md#in-app-updates).
 
@@ -309,7 +313,7 @@ your connected agent for three title options, a description and three thumbnail
 variations in one editable Canva design per video. Choose **Not now** to skip
 the request. You can use **Ask agent for details** later in the release tab.
 
-Click a release card to work in a separate tab. Edit and save the copy beside
+Click a release card to open it in the current tab. Use Back to return to the filtered list. Edit and save the copy beside
 the player. Select a title and thumbnail for that release. The **Agent** sidebar
 includes this release's ID with every follow-up. The production-wide Compare
 choice is independent.

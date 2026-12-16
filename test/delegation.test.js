@@ -381,6 +381,21 @@ test('Main chat prefers supported provider defaults in order and skips sign-in r
   await assert.rejects(service({ discover: () => [] }).lead(), /No coding CLI found/)
 })
 
+test('a chat override inspects only its provider and leaves preset and worker routes intact', async (t) => {
+  const { service } = await fixture(t)
+  const { api, inspected } = leadFixture(service)
+  const override = { provider: 'opencode', model: 'other/gpt-6.10-sol', effort: 'medium' }
+  const before = api.state()
+  const worker = await api.resolve({ role: 'bulk' })
+  inspected.length = 0
+  assert.deepEqual(await api.lead(true, override), { preset: 'balanced', ...override, automatic: false })
+  assert.deepEqual(inspected, [['opencode', true]])
+  assert.deepEqual(api.state(), before)
+  assert.equal((await api.lead()).provider, 'codex')
+  assert.deepEqual(await api.resolve({ role: 'bulk' }), worker)
+  await assert.rejects(api.resolve({ role: 'bulk', override }), /only a worker role/)
+})
+
 test('custom Main chat follows exact saved choices without falling back to automatic routing', async (t) => {
   const { service } = await fixture(t)
   const { api, catalogs, signedOut } = leadFixture(service)

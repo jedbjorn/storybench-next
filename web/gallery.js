@@ -67,7 +67,7 @@ function card(file, ctx, count) {
       ? 'Move to staged'
       : 'Mark consumed'
   return `<article class="ga-card card" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
-    <a class="ga-open" ${draft ? '' : 'target="_blank" rel="noopener"'} href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
+    <a class="ga-open" href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
       <div class="ga-cover">
         ${src ? `${icon(isVideo(file) ? 'film' : 'image', 28)}<img alt="" loading="lazy" src="${src}">` : isDeck(file) ? art('presentation') : icon('file', 32)}
         <span>${icon(isVideo(file) ? 'play' : isDeck(file) ? 'presentation' : 'file', 13)} ${esc(label)}</span>
@@ -151,11 +151,11 @@ function gallery(el, ctx, active, past) {
   for (const img of el.querySelectorAll('.ga-cover img')) img.onerror = () => img.remove()
   const search = el.querySelector('input[type=search]')
   const key = [project.id, project.mode, page, old].join('/')
-  if (draft)
-    for (const link of el.querySelectorAll('.ga-open'))
-      link.onclick = () => {
-        lastGallery = { key, query: search.value, top: window.scrollY, href: link.hash }
-      }
+  for (const link of el.querySelectorAll('.ga-open'))
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      lastGallery = { key, query: search.value, top: window.scrollY, href: link.hash }
+    }
   if (search)
     search.oninput = () => {
       let found = false

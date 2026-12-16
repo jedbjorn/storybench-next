@@ -22,9 +22,19 @@ export const presetHTML = `
  </div>`
 
 export const settingsHTML = `
- <div class="agent-model" hidden>
+ <div class="agent-model" id="chat-settings" hidden>
    <div class="bar"><strong>Chat settings</strong>
     <button class="icon-btn" type="button" data-settings="close" aria-label="Close settings">${icon('x', 16)}</button>
+   </div>
+   <div class="agent-choice" role="group" aria-label="This chat" hidden>
+     <div class="bar"><b>This chat</b>
+       <small>Following preset</small>
+       <button class="textlink" type="button" data-settings="follow" hidden>Follow preset</button>
+     </div>
+     <label>Provider<select data-settings="provider" aria-label="Provider"></select></label>
+     <label>Model<select data-settings="model" aria-label="Model"></select></label>
+     <label>Effort<select data-settings="effort" aria-label="Effort"></select></label>
+     <small>Workers keep using the app-wide preset.</small>
    </div>
    <div class="agent-access">
      <label><input type="checkbox" aria-describedby="tool-access-hint">Ask each time</label>
@@ -42,6 +52,7 @@ export function clientSettings({
   report,
   savePermissions,
   onProvider,
+  onChoice,
   selectPreset,
   reload
 }) {
@@ -68,8 +79,14 @@ export function clientSettings({
   const toggle = $('[data-chat=model]')
   const client = $('[data-chat=client]')
   const label = $('[data-chat=selection]')
+  const choice = $('.agent-choice')
+  const provider = $('[data-settings=provider]')
+  const model = $('[data-settings=model]')
+  const effort = $('[data-settings=effort]')
+  const follow = $('[data-settings=follow]')
   const buttons = [...panel.querySelectorAll('.agent-presets [data-preset]')]
   let catalog,
+    override,
     serial = 0,
     checking = false,
     locked = false,
@@ -79,6 +96,9 @@ export function clientSettings({
   function lock(value) {
     locked = value
     permissions.disabled = toggle.disabled = edit.disabled = value || changing
+    provider.disabled = follow.disabled = locked || changing
+    model.disabled = locked || changing || checking || model.length <= 1
+    effort.disabled = locked || changing || checking || effort.length <= 1
     refresh.disabled = update.disabled = checking || locked || changing
     for (const b of buttons) {
       b.disabled = value || changing
@@ -97,23 +117,91 @@ export function clientSettings({
   toggle.onclick = () => {
     area.hidden = !area.hidden
     toggle.setAttribute('aria-expanded', String(!area.hidden))
+    if (!area.hidden) {
+      area.scrollTop = 0
+      if (!choice.hidden) provider.focus({ preventScroll: true })
+      else permissions.focus({ preventScroll: true })
+    }
   }
-  $('[data-settings=close]').onclick = close
-  function reset(next, installed, force = false) {
+  $('[data-settings=close]').onclick = () => {
+    close()
+    toggle.focus()
+  }
+  function options(field, list, selected, loading) {
+    field.replaceChildren(...list.map(([value, name]) => new Option(name, value)))
+    field.value = selected
+    if (selected && field.selectedIndex < 0)
+      field.add(new Option(selected + (loading ? '' : ' · unavailable'), selected, false, true))
+    field.title = field.selectedOptions[0]?.text || ''
+  }
+  function renderChoices(loading = false) {
+    const selected = catalog?.choice || override
+    provider.value = selected?.provider || ''
+    const models = catalog?.models || []
+    const current = models.find((m) => (selected.model ? m.id === selected.model : m.default))
+    const inherit = ['', 'Client setting']
+    options(
+      model,
+      [
+        inherit,
+        ...models.map((m) => [
+          m.id,
+          selected.provider === 'opencode' && !m.name.includes(m.id) ? m.name + ' · ' + m.id : m.name
+        ])
+      ],
+      selected?.model || '',
+      loading
+    )
+    options(
+      effort,
+      [inherit, ...(current?.efforts || []).map((e) => [e, e])],
+      selected?.effort || '',
+      loading
+    )
+    follow.hidden = !override
+    choice.querySelector('small').hidden = !!override
+    toggle.classList.toggle('custom', !!override)
+    toggle.title =
+      (override ? 'This chat' : 'Following preset') +
+      ' · ' +
+      [client.textContent, label.textContent].filter(Boolean).join(' · ')
+  }
+  function reset(next, providers, selection) {
+    override = selection
+    const installed = providers.filter((p) => p.executable)
+    choice.hidden = !installed.length
+    provider.replaceChildren(...installed.map((p) => new Option(p.name, p.id)))
+    return preview(next)
+  }
+  function preview(next, force = false) {
     const token = ++serial
+    const focused = document.activeElement
     state = next
     catalog = undefined
     update.hidden = true
+    const installed = !choice.hidden
     client.textContent = ''
     label.textContent = status.textContent = installed ? 'Choosing model…' : 'No client installed'
     label.title = status.title = ''
+    renderChoices(installed)
     busy(installed)
-    lookup = installed ? load(force, token) : undefined
+    lookup = installed ? load(force, token, focused) : undefined
     return lookup
   }
-  async function load(force, token) {
+  function choose(value) {
+    if (locked || changing) return
+    report()
+    onChoice(value)
+    override = value
+    preview(state)
+  }
+  provider.onchange = () => choose({ provider: provider.value, model: '', effort: '' })
+  model.onchange = () => choose({ provider: provider.value, model: model.value, effort: '' })
+  effort.onchange = () => choose({ provider: provider.value, model: model.value, effort: effort.value })
+  follow.onclick = () => choose(undefined)
+  async function load(force, token, focused) {
     try {
-      const data = await send('catalog', { refresh: force, discoverLead: true })
+      const data = await send('catalog', { refresh: force, discoverLead: true, override })
       if (token !== serial) return
       catalog = data
       state = data.state
@@ -128,7 +216,14 @@ export function clientSettings({
       label.textContent = status.textContent = 'Client unavailable'
       report(error.message)
     } finally {
-      if (token === serial) busy(false)
+      if (token === serial) {
+        renderChoices()
+        busy(false)
+        if (!area.hidden && document.activeElement === document.body && choice.contains(focused)) {
+          const target = focused === follow || focused.disabled ? provider : focused
+          target.focus({ preventScroll: true })
+        }
+      }
     }
   }
   for (const b of buttons)
@@ -155,7 +250,7 @@ export function clientSettings({
     }
   refresh.onclick = () => {
     report()
-    reset(state, true, true)
+    preview(state, true)
   }
   update.onclick = async () => {
     const info = catalog
@@ -172,7 +267,7 @@ export function clientSettings({
     status.textContent = 'Updating CLI…'
     try {
       await send('update-client', { provider: info.id, stamp: info.stamp, confirm: true })
-      if (token === serial) await reset(state, true, true)
+      if (token === serial) await preview(state, true)
     } catch (error) {
       if (token !== serial) return
       status.textContent = 'Update failed'
@@ -183,17 +278,19 @@ export function clientSettings({
   permissions.onchange = () => savePermissions(permissions.checked ? 'ask' : 'allow')
   return {
     selection: () => catalog?.selection,
+    override: () => override,
     provider: () => catalog?.id,
     checking: () => checking || changing,
     revision: () => state?.revision,
     ready: () => lookup,
     cancel() {
       serial++
-      catalog = state = lookup = undefined
+      catalog = state = lookup = override = undefined
       checking = false
       close()
     },
     reset,
+    preview,
     lock,
     close,
     setPermissions(value) {

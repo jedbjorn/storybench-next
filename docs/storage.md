@@ -51,7 +51,7 @@ text or Markdown. Storybench checks for outside changes before saving and
 includes this text in requests to the agent across the project. Keep credentials
 and sensitive material out of this file.
 
-Each production has a fixed format and a separate Story, brief, chat, reviews
+Each production has a fixed format and a separate Story, production notes, chat, reviews
 and releases. A video and a deck can share a name. Choose a unique name within
 each format, including archived productions. **Archive production** moves it
 out of the active list and leaves its folder in place. Use **Restore** under
@@ -59,7 +59,7 @@ out of the active list and leaves its folder in place. Use **Restore** under
 cleanup settings and scheduled cleanups still apply.
 
 **Duplicate production** keeps the format. **Create companion** starts in the
-other format. Both use the source template and copy the production brief and
+other format. Both use the source template and copy the production notes and
 beats, including speaker notes and visual ideas. Storybench copies each attached
 asset or source file once, gives it a new file ID and updates the new beats to
 use that copy. Allow enough disk space for recordings. The new production keeps

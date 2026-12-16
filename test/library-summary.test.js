@@ -99,6 +99,34 @@ test('library summaries match the Home galleries and omit detailed project field
   assert.equal(summary.stats.staged, 3)
 })
 
+test('covers follow the latest active Review entry, never another draft or a deck dependency', () => {
+  const project = production()
+  const cover = () => summarizeLibraryProject(project).stats.cover
+  for (const ext of ['m4v', 'ogv', 'mov', 'webm', 'gif', 'svg', 'avif', 'png', 'PDF']) {
+    // Files discovered together share a timestamp. Review takes the last one.
+    const name = 'Latest.' + ext
+    project.files.push(file(ext, 'Drafts/Video/' + name, 'draft', 'video'))
+    assert.deepEqual(cover(), { id: reviewFiles(project, 'video')[0].id, name })
+  }
+  const newer = { createdAt: '2026-01-03T10:00:00.000Z' }
+  project.files.push(file('text', 'Drafts/Video/latest.txt', 'draft', 'video', newer))
+  assert.equal(cover(), undefined)
+
+  project.mode = 'slides'
+  project.files.unshift(file('pdf', 'Drafts/Slides/Older.pdf', 'draft', 'slides'))
+  const deck = project.files.find((f) => f.id === 'deck')
+  Object.assign(deck, newer)
+  project.files.push(file('member', 'Drafts/Slides/Live/clip.mp4', 'draft', 'slides', newer))
+  project.files.push(
+    file('missing', 'Drafts/Slides/Gone.jpg', 'draft', 'slides', { ...newer, missing: true })
+  )
+  assert.deepEqual(cover(), { id: deck.id, name: 'index.html' })
+  deck.retired = true
+  assert.equal(cover(), undefined) // The orphan CSS entry is now the latest.
+  project.files.find((f) => f.id === 'orphan').retired = true
+  assert.deepEqual(cover(), { id: 'pdf', name: 'Older.pdf' })
+})
+
 test('file rows target the containing artifact and index only file-specific metadata', () => {
   const project = production()
   const rows = new Map([...indexFiles(project)].map((row) => [row.id, row]))

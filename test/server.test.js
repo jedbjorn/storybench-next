@@ -320,6 +320,7 @@ test('Sample deck playback has its own origin, exact runtime and only the draft 
   assert.equal(raw.headers.get('content-type'), 'application/octet-stream')
   await fs.writeFile(dir + 'deck.js', '// modified engine')
   assert.equal((await get(endpoint)).status, 400)
+  assert.equal((await get('/poster/' + p.id + '/' + f.id)).status, 400)
   const prior = await (await fetch(new URL('deck.js', view.url))).text()
   assert.match(prior, /window.Deck/)
 })

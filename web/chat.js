@@ -57,6 +57,7 @@ export function createChat({ api, toast, refresh }) {
     expanded = false,
     providers = [],
     thread,
+    pending,
     live,
     threads = [],
     cursor,
@@ -95,7 +96,7 @@ export function createChat({ api, toast, refresh }) {
     <div class="agent-base">
       <div class="agent-source"><span>${icon('scan', 15)}<b></b></span>${button('clear', 'Clear beat selection', 'x')}${button('copy', 'Copy project context', 'copy')}</div>
       ${presetHTML}
-      <div class="agent-switch" hidden>Another client owns this conversation. <button class="textlink" data-chat="fresh">Start a new chat</button></div>
+      <div class="agent-switch" role="status" hidden>This conversation uses another provider. <button class="textlink" data-chat="fresh">Start a new chat</button></div>
       <form class="agent-composer">
         <div class="agent-files" hidden></div>
         <small class="agent-file-warning" hidden>Story options cannot use attachments. Remove the files or return to editing the story.</small>
@@ -104,8 +105,10 @@ export function createChat({ api, toast, refresh }) {
         <div class="agent-controls">
           ${button('attach', 'Attach files', 'paperclip')}
           ${'webkitdirectory' in document.createElement('input') ? button('folder', 'Attach folder', 'folder-plus') : ''}
-          <span class="agent-selected"><b data-chat="client"></b><span data-chat="selection"></span></span>
-          ${button('model', 'Chat settings', 'sliders-horizontal')}
+          <button type="button" class="agent-selected" data-chat="model" aria-label="Chat settings"
+            aria-controls="chat-settings" aria-expanded="false" aria-describedby="chat-provider chat-model">
+            <b id="chat-provider" data-chat="client"></b><span id="chat-model" data-chat="selection"></span>${icon('sliders-horizontal', 15)}
+          </button>
           <button type="submit" class="btn primary" aria-label="Send message" title="Send message">${icon('arrow-up')}</button>
         </div>
       </form>
@@ -129,19 +132,24 @@ export function createChat({ api, toast, refresh }) {
     send,
     report: showError,
     onProvider: controls,
+    onChoice: (override) => {
+      // An explicit return to the preset is a pending change too.
+      pending = { override }
+    },
     selectPreset: (preset) => api('delegation', { action: 'select', preset, compact: true }),
     reload: () => read(thread?.id ?? null),
     savePermissions: (value) => mutate('set-permissions', { toolPermissions: value })
   })
-  const draftKey = () => project?.id + '/' + (thread?.id || 'new')
+  const draftKey = (id = thread?.id) => library + '/' + project?.id + '/' + (id || 'new')
   function remember() {
     if (!project) return
-    if (field.value || attachments.length)
-      drafts.set(draftKey(), { text: field.value, storySurface, attachments })
+    if (field.value || attachments.length || pending)
+      drafts.set(draftKey(), { text: field.value, storySurface, attachments, pending })
     else drafts.delete(draftKey())
   }
   function restoreDraft() {
     const draft = drafts.get(draftKey())
+    pending = draft?.pending
     field.value = draft?.text ?? ''
     attachments = draft?.attachments || []
     renderFiles(fileList, attachments)
@@ -240,13 +248,13 @@ export function createChat({ api, toast, refresh }) {
     submitButton.title = choosing ? 'Choosing an agent…' : full ? 'Queue full · 12 messages' : action
     submitButton.hidden = thread?.provider === 'external'
     stopButton.title = queued.length ? 'Stop agent and pause queue' : 'Stop agent'
-    $('[data-chat=new]').disabled = !!live || submitting || !!upload
+    $('[data-chat=new]').disabled = $('[data-chat=fresh]').disabled = !!live || submitting || !!upload
     $('[data-chat=history]').disabled = submitting || !!upload
     if (submitting || upload) history.hidden = true
     $('[data-chat=resume-queue]').disabled = submitting || !available
     for (const remove of items.querySelectorAll('button')) remove.disabled = submitting
     field.placeholder = mismatch
-      ? 'Start a new chat to use this preset'
+      ? 'Start a new chat to use this provider'
       : choosing
         ? 'Choosing an agent…'
         : !available
@@ -332,13 +340,11 @@ export function createChat({ api, toast, refresh }) {
       .join('')
     items.scrollTop = queued.length > previous.length && !reset ? items.scrollHeight : 0
   }
-  function configure(state) {
+  function configure(result) {
     settings.close()
-    settings.reset(
-      state,
-      providers.some((x) => x.executable)
-    )
     restoreDraft()
+    if (result.live) pending = undefined
+    settings.reset(result.presetState, providers, pending ? pending.override : result.override)
     controls()
   }
   function intro() {
@@ -555,7 +561,7 @@ export function createChat({ api, toast, refresh }) {
         chat: true
       })
     cursor = result.key
-    if (reset) configure(result.presetState)
+    if (reset) configure(result)
     if (result.delta && feed.lastElementChild?.dataset.turn === result.delta.id) {
       reply(feed.lastElementChild, result.delta)
     }
@@ -594,7 +600,7 @@ export function createChat({ api, toast, refresh }) {
     if (live) poll = setTimeout(() => read(live.chat, false), 400)
     context()
   }
-  async function read(id, reset = true) {
+  async function read(id, reset = true, fresh = false) {
     const token = ++epoch
     clearTimeout(poll)
     if (reset) {
@@ -608,6 +614,17 @@ export function createChat({ api, toast, refresh }) {
       const data = await send('read', { id, since: reset ? undefined : cursor })
       if (token !== epoch) return
       if (data.live && id !== undefined && id !== data.live.chat) return read(data.live.chat)
+      if (fresh) {
+        const source = drafts.get(draftKey())
+        const target = drafts.get(draftKey(null))
+        if (source && !target) {
+          drafts.set(draftKey(null), source)
+          drafts.delete(draftKey())
+        } else if (target) {
+          target.pending = { override: settings.override() }
+          if (source) source.pending = undefined
+        }
+      }
       showError()
       draw(data, reset)
       return true
@@ -622,7 +639,8 @@ export function createChat({ api, toast, refresh }) {
     document.body.classList.add('with-agent')
     panel.hidden = false
     context()
-    if (!submitting) return read(thread?.id ?? (field.value || attachments.length ? null : undefined))
+    if (!submitting)
+      return read(thread?.id ?? (field.value || attachments.length || pending ? null : undefined))
   }
   function hide() {
     expanded = false
@@ -637,7 +655,7 @@ export function createChat({ api, toast, refresh }) {
       epoch++
       clearTimeout(poll)
       settings.cancel()
-      thread = live = cursor = undefined
+      thread = live = cursor = pending = undefined
       question(null)
       queued = []
       answering = false
@@ -678,7 +696,7 @@ export function createChat({ api, toast, refresh }) {
       context()
       return
     }
-    if (switched) read(field.value || attachments.length ? null : undefined)
+    if (switched) read(field.value || attachments.length || pending ? null : undefined)
     else if (!thread && !live) feed.innerHTML = intro()
     context()
   }
@@ -696,8 +714,9 @@ export function createChat({ api, toast, refresh }) {
         await settings.ready()
         if (token !== epoch) return
         if (!settings.selection() || settings.checking())
-          throw Error('Check the active preset before sending.')
+          throw Error('Check the provider and model in Chat settings before sending.')
         body.expected = settings.selection()
+        body.override = settings.override()
       }
       const result = await send(action, body)
       if (token !== epoch) return
@@ -706,6 +725,7 @@ export function createChat({ api, toast, refresh }) {
         if (!thread && !live) feed.innerHTML = intro()
         return
       }
+      if (action === 'send' || action === 'resume-queue') pending = undefined
       success?.()
       draw(result)
     } catch (e) {
@@ -883,7 +903,11 @@ export function createChat({ api, toast, refresh }) {
       if (action === 'fold') foldQueue(!items.hidden)
       if (action === 'dequeue')
         return mutate('dequeue', { id: thread.id, queueId: el.closest('li').dataset.id })
-      if (action === 'resume-queue') return mutate('resume-queue', { id: thread.id })
+      if (action === 'resume-queue')
+        return mutate('resume-queue', {
+          id: thread.id,
+          last: feed.lastElementChild?.dataset.turn
+        })
       if (action === 'hide') hide()
       if (action === 'clear') {
         beat = null
@@ -904,7 +928,7 @@ export function createChat({ api, toast, refresh }) {
       }
       if (action === 'new' || action === 'fresh') {
         beat = null
-        await read(null)
+        await read(null, true, action === 'fresh')
       }
       if (action === 'history') {
         history.hidden = !history.hidden
@@ -925,7 +949,7 @@ export function createChat({ api, toast, refresh }) {
         const token = epoch
         await send('delete', { id })
         if (token === epoch) {
-          drafts.delete(project.id + '/' + id)
+          drafts.delete(draftKey(id))
           await read()
         }
       }
@@ -1037,10 +1061,7 @@ export function createChat({ api, toast, refresh }) {
         state.revision !== settings.revision()
       ) {
         showError()
-        settings.reset(
-          state,
-          providers.some((x) => x.executable)
-        )
+        settings.preview(state)
       }
     },
     activity(ids, projects, questions = []) {
@@ -1059,6 +1080,7 @@ export function createChat({ api, toast, refresh }) {
         if (project?.id === match.id) {
           remember()
           thread = undefined
+          pending = undefined
           field.value = ''
           attachments = []
           open()

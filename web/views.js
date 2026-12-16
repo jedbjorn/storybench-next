@@ -48,13 +48,18 @@ export function productionHeading(p, modes) {
     </details>
   </header>`
 }
-export function story(p, media, poster) {
+export function story(p, media, poster, parent) {
   const latest = reviewFiles(p, p.mode)[0]
   const review = '#p/' + p.id + '/review' + (latest ? '/' + latest.id : '')
   const t = templates[p.template]
   return `<div class="columns"><div class="story-editor">
- <div class="panel brief"><div class="bar"><h3>${icon('notebook-pen', 18)} Production brief</h3>${btn('brief', '', 'Edit brief', 'pencil')}</div>
- ${p.brief ? '<div class="prose">' + esc(p.brief) + '</div>' : '<button class="bare" data-do="brief">Add a brief for you and your agent…</button>'}</div>
+ ${parent ? '<section class="panel brief story-project" aria-label="Shared project brief"></section><nav class="story-productions" aria-label="Production stories"></nav>' : ''}
+ ${
+   p.brief
+     ? `<div class="panel brief"><div class="bar"><h3>Production notes</h3>${btn('brief', '', 'Edit production notes', 'pencil')}</div>
+       <div class="prose">${esc(p.brief)}</div></div>`
+     : `<button class="textlink production-notes" data-do="brief">${icon('plus', 15)} Add production notes</button>`
+ }
  <div id="arcs"></div>
  <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><div class="actions">
  <button class="btn" data-do="beat">${icon('plus', 16)} Add beat</button>
@@ -170,7 +175,7 @@ export function mountAssets(view, p, state, picked, media, poster) {
     const owner = file.kind === 'release' && packages.get(folder(file))
     if (!owner) return kinds[file.kind] + (file.mode ? ' · ' + file.mode : '')
     const name = esc(folder(owner).split('/').at(-1))
-    return `<a href="#p/${p.id}/release/${owner.id}" class="asset-owner" target="_blank" rel="noopener" title="Open release · ${name}">Release · ${name} ${icon('arrow-up-right', 12)}</a>`
+    return `<a href="#p/${p.id}/release/${owner.id}" class="asset-owner" title="Open release · ${name}">Release · ${name} ${icon('arrow-right', 12)}</a>`
   }
   mountAssetGroups(
     view,

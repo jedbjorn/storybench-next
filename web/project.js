@@ -2,14 +2,24 @@ import { esc, icon } from './ui.js'
 import { mountAssets } from './views.js'
 import { assetDefaults } from './assets.js'
 
-async function briefPage(view, { project, api, promptForm, render, toast }) {
+export async function mountBrief(view, { project, api, promptForm, render, toast }, inline = false) {
   const url = 'project-brief/' + project.id
   view.innerHTML = '<p role="status">Opening the project brief…</p>'
   try {
     const { brief } = await api(url)
     if (!view.isConnected) return
     const hasText = !!brief.trim()
-    view.innerHTML = `<header class="bar"><h1>Project brief</h1>
+    view.innerHTML = inline
+      ? `<div class="bar"><h3>${icon('notebook-pen', 18)} Project brief</h3>
+        <button type="button" class="icon-btn" data-brief aria-label="Edit project brief" title="Edit project brief">${icon('pencil', 16)}</button></div>
+        <small>Shared by all productions in ${esc(project.name)}</small>
+        ${
+          hasText
+            ? `<div class="prose">${esc(brief.replace(/^#{1,6} /gm, ''))}</div>
+              <a class="textlink" href="#p/${project.id}/brief">Open full brief ${icon('arrow-up-right', 14)}</a>`
+            : '<button type="button" class="bare" data-brief>Write project brief</button>'
+        }`
+      : `<header class="bar"><h1>Project brief</h1>
       <button class="btn primary" data-brief>${icon('pencil', 16)} ${hasText ? 'Edit' : 'Write'} project brief</button></header>
       <p>Your agent reads this at the start of every request across all videos and decks in this project.</p>
       <div class="columns"><article class="panel project-document">
@@ -26,21 +36,22 @@ async function briefPage(view, { project, api, promptForm, render, toast }) {
         <p>You control this brief. Your agent saves preferences separately as you work. You can edit or retire them at any time.</p>
         <a class="textlink" href="#p/${project.id}/direction/decisions">Review project memory ${icon('arrow-right', 14)}</a></article>
         <article class="panel"><h3>For just one production</h3>
-        <p>Use the brief in Story for a specific video or deck. Its beats and chat stay with that production.</p></article>
+        <p>Use Production notes in Story for a specific video or deck. Its beats and chat stay with that production.</p></article>
       </div></div>`
-    view.querySelector('[data-brief]').onclick = () =>
-      promptForm(
-        'Project brief',
-        `<label>Creative direction for this project<textarea name="brief" autofocus maxlength="16000" rows="14" placeholder="Who are you making this for? What should every production have in common?">${esc(brief)}</textarea></label>
-       <small>Saved to PROJECT.md. You can use plain text or Markdown.</small>`,
-        'Save project brief',
-        async (values) => {
-          await api(url, { brief: values.get('brief'), previous: brief })
-          await render()
-          toast('Project brief saved')
-        },
-        true
-      )
+    for (const button of view.querySelectorAll('[data-brief]'))
+      button.onclick = () =>
+        promptForm(
+          'Project brief',
+          `<label>Creative direction for this project<textarea name="brief" autofocus maxlength="16000" rows="14" placeholder="Who are you making this for? What should every production have in common?">${esc(brief)}</textarea></label>
+       <small>Saved to PROJECT.md for all productions in ${esc(project.name)}. You can use plain text or Markdown.</small>`,
+          'Save project brief',
+          async (values) => {
+            await api(url, { brief: values.get('brief'), previous: brief })
+            await render()
+            toast('Project brief saved')
+          },
+          true
+        )
   } catch (error) {
     view.innerHTML =
       '<p class="warning">' +
@@ -52,7 +63,7 @@ async function briefPage(view, { project, api, promptForm, render, toast }) {
 export function mountProject(view, options) {
   const { project, page, api, render, toast, promptForm, media, poster, to } = options
   if (page === 'brief') {
-    void briefPage(view, options)
+    void mountBrief(view, options)
     return
   }
   const productions = (project.production?.outputs || []).filter(

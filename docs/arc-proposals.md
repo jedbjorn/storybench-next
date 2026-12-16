@@ -1,6 +1,6 @@
 # Explore story options
 
-Open a video or slide deck and go to **Story**. The production brief and **Story beats** are your working outline. You can write it yourself, ask the agent for options, or combine both approaches.
+Open a video or slide deck and go to **Story**. The **Project brief** sets shared direction. **Production notes** and **Story beats** belong to the selected video or deck. You can write it yourself, ask the agent for options, or combine both approaches.
 
 ## Ask for options
 

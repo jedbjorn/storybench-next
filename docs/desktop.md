@@ -69,7 +69,7 @@ The desktop default is `~/Storybench`. Closing the browser tab leaves the deskto
 
 Open **Connect agents** in the correct library. Copy a command for Codex, Claude Code or OpenCode, or use the JSON with a desktop client that supports local stdio MCP. Check the root with `workspace_overview`. Each example uses the name `storybench`. Choose a distinct client profile or registration name to keep two libraries available. See [agent setup](agents.md).
 
-For in-app chats, choose **Balanced**, **Eco** or **Quality** beside the composer. Use **Edit presets** to change the choices for Main chat and workers. The selection applies across libraries for this desktop account. Upgrading to 3.0 keeps your productions and chat history and starts routing with the new Balanced defaults. [Delegation settings](agents.md#choose-who-does-the-work)
+For in-app chats, choose **Balanced**, **Eco** or **Quality** beside the composer. Click the model to change it for one conversation. Use **Edit presets** to change the default choices for Main chat and workers. The selection applies across libraries for this desktop account. Upgrading to 3.0 keeps your productions and chat history and starts routing with the new Balanced defaults. [Delegation settings](agents.md#choose-who-does-the-work)
 
 ## Updates and removal on macOS or Arch
 

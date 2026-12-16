@@ -123,6 +123,11 @@ try {
   await present.close()
   await click('Close review')
   await tab('Story')
+  await page.waitForFunction(
+    () => document.querySelector('.story-tiles [aria-current] img')?.naturalWidth === 683,
+    null,
+    { timeout: 25000 }
+  )
   await click('Agent brief')
   const prompt = await page.locator('#handoff').inputValue()
   assert.match(prompt, /bespoke SVG/)

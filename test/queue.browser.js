@@ -17,9 +17,9 @@ const { url, store, server } = await start(join(home, 'Library'), 0, {
   env: { PATH: home, HOME: home },
   home,
   listModels: async () => [{ id: 'studio', name: 'Studio', efforts: ['high'], default: true }],
-  async runAgent({ prompt, onText, signal }) {
+  async runAgent({ prompt, onText, signal, effort }) {
     const text = prompt.split('Creator request:\n').at(-1)
-    calls.push({ text, prompt })
+    calls.push({ text, prompt, effort })
     if (text === 'Review the route map.') await delay(60000, null, { signal })
     if (text === 'Write speaker notes.') await finish.promise
     onText(text === 'Draft the closing slide.' ? 'Which caption should I use?' : 'Ready.')
@@ -52,6 +52,8 @@ try {
   }
   await page.goto(url + '/#p/' + sample.id)
   await askBeat(0)
+  await click('Chat settings')
+  await page.getByLabel('Effort', { exact: true }).selectOption('high')
   await send('Review the route map.', false)
   await wait('Thinking')
   await askBeat(2)
@@ -61,7 +63,7 @@ try {
   await send('Discard this request.')
   await click('Remove queued message 3')
   await wait('Up next · 2')
-  for (const name of ['Balanced', 'Eco', 'Quality'])
+  for (const name of ['Balanced', 'Eco', 'Quality', 'Chat settings'])
     assert(await page.getByRole('button', { name, exact: true }).isDisabled())
   await shot('chat-queue')
   await page.setViewportSize({ width: 375, height: 720 })
@@ -91,6 +93,7 @@ try {
   )
   assert(calls[1].prompt.includes(sample.beats[2].id))
   assert(calls[3].prompt.includes(sample.beats[1].id))
+  assert(calls.every((turn) => turn.effort === 'high'))
   assert.equal(await $('.agent-user').count(), 4)
   // Removing the original beat should pause rather than silently retarget a queued request.
   await page.setViewportSize({ width: 1366, height: 900 })

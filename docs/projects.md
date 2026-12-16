@@ -4,7 +4,7 @@ Use a project for work that shares an audience or creative direction. A producti
 
 ## 1. Start a project
 
-In **Projects**, choose **New project** and enter *Practical AI*. Choose **Video**. Open **Production details** to name the video *Local models* and add a short production brief such as “Show a live test.” Choose **Create project**. You land in the video’s **Story**.
+In **Projects**, choose **New project** and enter *Practical AI*. Choose **Video**. Open **Production details** to name the video *Local models* and add **Production notes** such as “Show a live test.” Choose **Create project**. You land in the video’s **Story**.
 
 You can also start with **Slide deck** or **Empty project**. An empty project opens its overview. Choose **Add production** when you’re ready. No agent setup or brief is required to start.
 
@@ -26,7 +26,9 @@ Add footage directly in the video’s **Assets**. To compare thumbnails, use **C
 
 ## 4. Shape the Story
 
-Open **Story**, choose **Add beat**, and give it a title such as “Run the benchmark.” Expand **Attach resources** and select the chart. Add a visual idea or speaker notes if helpful.
+Open **Story**. The project brief at the top is shared. Edit it here or in **Project brief**. The **Productions** row shows the newest work first. Each tile shows the latest active draft when available. Choose a tile to open its Story. Swipe or scroll sideways, use the circular arrow buttons to wrap from either end, or use the arrow keys and press Enter. **See all** opens the project overview.
+
+Only the selected production uses the notes, proposed options and beats below the tiles. Choose **Add beat**, and give it a title such as “Run the benchmark.” Expand **Attach resources** and select the chart. Add a visual idea or speaker notes if helpful.
 
 For alternatives, choose **Suggest story options**. Review the request and send it in **Agent**. A deck can start from a brief alone. For video, supply a recording, timed transcript or prior cut. Compare the proposals and ask for refinements before choosing **Use these beats**. You can [restore previous beats](arc-proposals.md#restore-previous-beats) after replacing them.
 
@@ -36,11 +38,11 @@ Edit the chosen beats as needed. **Make draft** prepares a message using the cur
 
 ## 5. Adapt the video into a deck
 
-Open the **…** menu beside the production title and choose **Create companion slide deck**. Name it *Benchmark workshop*. The deck starts with copies of the brief, beats, visual ideas, notes and attached assets and sources. Privacy requirements carry over. Drafts, reviews and chats stay with the video. Large recordings take additional disk space.
+Open the **…** menu beside the production title and choose **Create companion slide deck**. Name it *Benchmark workshop*. The deck starts with copies of the production notes, beats, visual ideas, speaker notes and attached assets and sources. The project brief stays shared. Privacy requirements carry over. Drafts, reviews and chats stay with the video. Large recordings take additional disk space.
 
 ![The new deck has its own Story and a link back to the original video](project-deck.png)
 
-Change a beat in the deck, then switch to *Local models* under **Videos**. The original beat is unchanged. For another production in the same format, choose **Duplicate production**. To start fresh with just the shared project direction, choose **Add production**.
+Change a beat in the deck, then choose the *Local models* tile. The original beat is unchanged. For another production in the same format, choose **Duplicate production**. To start fresh with just the shared project direction, choose **Add production**.
 
 ## 6. Review, release and return
 

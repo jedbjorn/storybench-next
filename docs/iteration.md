@@ -1,6 +1,6 @@
 # Revising a video with delegated workers
 
-The in-app video lead runs the workflow with the active [delegation preset](agents.md#choose-who-does-the-work). **Balanced** is the default. Switch presets beside the composer or choose **Edit presets** to change each role’s model choices, including the coordinator under **Main chat**. The selection applies across libraries on this desktop.
+The in-app video lead runs the workflow with the active [delegation preset](agents.md#choose-who-does-the-work). **Balanced** is the default. Switch presets beside the composer or choose **Edit presets** to change each role’s model choices, including the coordinator under **Main chat**. The selection applies across libraries on this desktop. Click the model beside Send to change the coordinator for one conversation. Workers still follow the preset.
 
 ## Decide on the story in chat
 

@@ -1,4 +1,4 @@
-# Storybench 3.3.0
+# Storybench 3.4.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -46,11 +46,12 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Walk through a video and a companion deck](docs/projects.md)
 
-Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Expand **Production details** to give the first production a different name, pick a template or add a brief.
+Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Add an optional **Project brief**. Expand **Production details** to name the first production, pick a template or add notes.
 
 - Use **Project brief** to describe the audience, goals and tone in `PROJECT.md`. This is optional. Your agent reads it across the project.
 - Open **Style & memory** to set shared defaults, add references and see what the agent has learned.
 - Use **Shared assets** to keep reusable files. **Use in production** copies a file into a video or deck so you can edit it independently.
+- In **Story**, edit the shared brief and select a production tile to work on its beats. Tiles show the latest draft, most recently updated production first. Scroll sideways or use the arrows to wrap around. **See all** opens the project list of productions.
 - Switch productions under **Videos** and **Decks**. Choose the project name to see its overview and restore archived productions. **All projects** returns to the library. **Continue working** reopens the most recent production and tab.
 
 ## Keep creative decisions across episodes
@@ -77,7 +78,9 @@ Try “Create a video for each recording and a companion deck for each video. Tr
 
 ## Talk to your agent beside the draft
 
-Open **Agent** in any production. Switch between **Balanced**, **Eco** and **Quality** beside the message box. **Edit presets** changes the client, model and effort for Main chat and each worker role. One selection applies across all your projects and libraries on this desktop account. [Compare the three presets](docs/agents.md#choose-who-does-the-work).
+Open **Agent** and click the provider or model beside the send button. Under **This chat**, choose a provider, model and effort. A different provider needs a new conversation. Choose **Follow preset** to use the preset again. Workers keep their preset choices.
+
+Switch between **Balanced**, **Eco** and **Quality** beside the message box. **Edit presets** changes the client, model and effort for Main chat and each worker role. One selection applies across all your projects and libraries on this desktop account. [Compare the three presets](docs/agents.md#choose-who-does-the-work).
 
 Storybench starts the client in the production folder and connects the project tools automatically. Your CLI handles sign-in and model execution. The sidebar loads [only the tools required for the task](docs/browser-tools.md). **Connect agents → Plugins** installs the [native plugins](docs/native-plugins.md) for standalone CLI sessions. Main chat prefers **Sol** with Codex or **Sonnet** with Claude Code when available. You can also use OpenCode. [See how the model is chosen](docs/agents.md#models-and-client-updates). Workers use their own client accounts and quota. You can also use an external agent through **Connect agents**, or work without a running agent.
 
@@ -87,7 +90,7 @@ Pause a video and draw a box, select an existing comment or step to a specific s
 
 Storybench [delivers worker results and errors](docs/agents.md#what-happens-while-a-worker-runs) to sidebar chat. If a worker goes quiet for five minutes, you can keep waiting or stop it.
 
-Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. The active preset controls model choice for all tasks. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
+Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
 
 ![An in-app question beside the selected slide](docs/question.png)
 
@@ -113,9 +116,9 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
-6. Choose **Production actions → Create companion slide deck**. Your brief, beats and attached source files and assets are copied. Edit the new Story and choose **Make draft** to request a live presentation. Each build belongs in a fresh draft folder.
+6. Choose **Production actions → Create companion slide deck**. Your production notes, beats and attached source files and assets are copied. The project brief stays shared. Edit the new Story and choose **Make draft** to request a live presentation. Each build belongs in a fresh draft folder.
 7. Return to your video in the sidebar. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** to prepare missing title options, a description and three Canva thumbnails, or **Not now** to work manually.
-8. Open a release card in its own tab. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
+8. Open a release card in the current tab. Use Back to return to the list. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
 

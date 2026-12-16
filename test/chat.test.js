@@ -210,10 +210,9 @@ test('an upgrade starts on Balanced and old chats cannot restore model choices',
   const initial = await service.action(p.id, { action: 'read' })
   assert.equal(initial.current, undefined)
   assert.equal(initial.threads.length, 1)
-  assert.equal(
-    (await service.action(p.id, { action: 'read', id: resume.id })).turns[0].model,
-    'gpt-6-astra'
-  )
+  const previous = await service.action(p.id, { action: 'read', id: resume.id })
+  assert.equal(previous.turns[0].model, 'gpt-6-astra')
+  assert.equal(previous.override, undefined)
   const balanced = await catalog()
   assert.equal(balanced.state.preset, 'balanced')
   assert.equal(balanced.model, sol)
@@ -250,6 +249,89 @@ test('an upgrade starts on Balanced and old chats cannot restore model choices',
     ['gpt-6-astra', 'high'],
     [sol, '']
   ])
+})
+
+test('Main chat overrides stay with one native session and retain exact selectors across restarts', async (t) => {
+  const calls = []
+  const { home, input, chat, call, store, p, options, cleanup } = await setup(t, async (x) => {
+    calls.push([clientName(x.executable), x.model, x.effort, x.sessionId, x.automatic])
+    x.onSession('session')
+    x.onText('Answered')
+  })
+  await fixtureClient(home, 'claude')
+  const catalog = { action: 'catalog', discoverLead: true }
+  const preset = await call(catalog)
+  assert.deepEqual(preset.choice, { provider: 'codex', model: '', effort: '' })
+  const override = { provider: 'claude', model: '', effort: 'enormous' }
+  const preview = await call({ ...catalog, override })
+  assert.equal(preview.id, 'claude')
+  assert.equal(preview.model, 'custom[1m]')
+  assert.deepEqual(preview.choice, override)
+  assert.deepEqual(preview.models[0].efforts, ['tiny', 'enormous'])
+  assert.equal(preview.models[0].ignored, undefined)
+  const first = await call({ ...input, override, expected: preview.selection })
+  const id = first.current
+  assert.deepEqual(first.override, override)
+  assert.deepEqual(chat.presetState(), preset.state)
+  chat.close()
+  const restarted = chatService(store, options)
+  cleanup.push(() => restarted.close())
+  const act = (data) => restarted.action(p.id, data)
+  const restored = await act({ action: 'read' })
+  assert.deepEqual(restored.override, override)
+  assert.deepEqual((await act({ action: 'read', since: restored.key })).override, override)
+  const resume = { ...input, id, last: restored.turns[0].id }
+  await assert.rejects(act({ ...resume, expected: preset.selection }), /Start a new chat/)
+  const changed = { provider: 'claude', model: 'second', effort: '' }
+  const { selection } = await act({ ...catalog, override: changed })
+  await act({ ...resume, override: changed, expected: selection })
+  const other = await act({ ...input, expected: preset.selection })
+  assert.equal(other.override, undefined)
+  assert.deepEqual((await act({ action: 'read', id })).override, changed)
+  assert.deepEqual(calls, [
+    ['claude', '', 'enormous', undefined, false],
+    ['claude', 'second', '', 'session', false],
+    ['codex', '', '', undefined, true]
+  ])
+})
+
+test('a Main chat override needs its own current preview and an available model and effort', async (t) => {
+  const { input, store, p, options, cleanup } = await setup(t)
+  let signedOut = false
+  let models = await options.listModels()
+  const service = chatService(store, {
+    ...options,
+    listModels: async ({ onSignInRequired }) => {
+      if (signedOut) onSignInRequired()
+      return models
+    }
+  })
+  cleanup.push(() => service.close())
+  const call = (data) => service.action(p.id, data)
+  const preview = (override) => call({ action: 'catalog', discoverLead: true, override })
+  const override = { provider: 'codex', model: 'custom[1m]', effort: 'tiny' }
+  await setLead(service, override.model, override.effort)
+  const { selection: expected } = await preview(override)
+  assert.notEqual((await preview()).selection, expected)
+  await assert.rejects(call({ ...input, override }), /Preview/)
+  await assert.rejects(call({ ...input, expected }), { status: 409 })
+  await assert.rejects(call({ ...input, expected, override: { ...override, effort: 'enormous' } }), {
+    status: 409
+  })
+  for (const invalid of [null, {}, { ...override, model: '--bad' }, { ...override, automatic: true }]) {
+    await assert.rejects(preview(invalid), { status: 400 })
+    await assert.rejects(call({ ...input, expected, override: invalid }), { status: 400 })
+  }
+  await assert.rejects(preview({ ...override, provider: 'missing' }), /unavailable/)
+  const send = () => call({ ...input, expected, override })
+  signedOut = true
+  await assert.rejects(send(), /signed out/)
+  signedOut = false
+  models[0].efforts = ['enormous']
+  await assert.rejects(send(), /does not offer effort/)
+  models = [models[1]]
+  await assert.rejects(send(), /unavailable/)
+  assert.deepEqual((await call({ action: 'read' })).threads, [])
 })
 
 test('changing a client default invalidates a preview before any turn runs', async (t) => {
@@ -459,7 +541,7 @@ test('queued follow-ups persist across restarts without running on startup, and 
   assert.equal(after.queue.length, 12)
   assert.equal(calls.length, 1)
   await act({ action: 'dequeue', id, queueId: after.queue[0].id })
-  await act({ action: 'resume-queue', id })
+  await act({ action: 'resume-queue', id, last: after.turns.at(-1).id })
   for (let tries = 0; tries < 50 && (await act({ action: 'read' })).live; tries++) await delay(10)
   const final = await act({ action: 'read' })
   assert.doesNotMatch(calls[0], /Open feedback on active reviews/)
@@ -474,6 +556,44 @@ test('queued follow-ups persist across restarts without running on startup, and 
     calls.slice(1).map((s) => s.split('\n').at(-1)),
     Array.from({ length: 11 }, (_, i) => 'Next ' + (i + 1))
   )
+})
+
+test('queued replies reuse the Main chat override until a new preview is accepted', async (t) => {
+  const sent = []
+  const finish = Promise.withResolvers()
+  const { call, input, chat } = await setup(t, async (x) => {
+    sent.push(x.effort)
+    if (sent.length === 1) await finish.promise
+    x.onText(sent.length === 2 ? 'Continue?' : 'Done')
+  })
+  const route = async (effort) => {
+    const override = { provider: 'codex', model: 'custom[1m]', effort }
+    const { selection } = await call({ action: 'catalog', discoverLead: true, override })
+    return { override, expected: selection }
+  }
+  const first = await route('tiny')
+  const { current: id } = await call({ ...input, ...first })
+  const queue = { action: 'queue', id, text: 'Follow up', surface: input.surface }
+  await assert.rejects(call({ ...queue, override: first.override }), /Edit presets/)
+  await call(queue)
+  await call(queue)
+  finish.resolve()
+  for (let tries = 0; tries < 100 && chat.busy(); tries++) await delay(10)
+  assert.deepEqual(sent, ['tiny', 'tiny'])
+  const pending = await call({ action: 'read', id })
+  const resume = { action: 'resume-queue', id, last: pending.turns.at(-1).id }
+  const next = await route('enormous')
+  await assert.rejects(call({ ...resume, override: next.override }), /Preview/)
+  await assert.rejects(call({ ...resume, ...next, expected: first.expected }), { status: 409 })
+  await assert.rejects(call({ ...resume, ...next, last: pending.turns[0].id }), /Chat changed/)
+  assert.equal(pending.queue.length, 1)
+  assert.deepEqual(pending.override, first.override)
+  const resumed = await call({ ...resume, ...next })
+  assert.deepEqual(resumed.override, next.override)
+  assert.equal(resumed.queue.length, 0)
+  const followPreset = await call({ ...input, id, last: resumed.turns.at(-1).id })
+  assert.equal(followPreset.override, undefined)
+  assert.deepEqual(sent, ['tiny', 'tiny', 'enormous', ''])
 })
 
 test('switching a preset pauses unattended follow-ups until the user resumes with the new route', async (t) => {
@@ -504,7 +624,12 @@ test('switching a preset pauses unattended follow-ups until the user resumes wit
   assert.deepEqual(sent, [''])
   await assert.rejects(call({ action: 'resume-queue', id, model: 'second' }), /Edit presets/)
   await assert.rejects(call({ action: 'resume-queue', id, expected: old.selection }), { status: 409 })
-  const resumed = await call({ action: 'resume-queue', id, expected: (await preview()).selection })
+  const resumed = await call({
+    action: 'resume-queue',
+    id,
+    last: state.turns.at(-1).id,
+    expected: (await preview()).selection
+  })
   assert.equal(resumed.queue.length, 0)
   assert.deepEqual(sent, ['', 'tiny'])
 })

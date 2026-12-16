@@ -105,14 +105,115 @@ function progress(items) {
 
 function artwork(item) {
   const { cover } = item.stats
-  if (!cover) {
-    if (item.projectOnly) return art('blank')
-    return art(
-      item.template !== 'blank' ? item.template : item.mode === 'video' ? 'youtube' : 'presentation'
-    )
+  const fallback = item.projectOnly
+    ? 'blank'
+    : item.template !== 'blank'
+      ? item.template
+      : item.mode === 'video'
+        ? 'youtube'
+        : 'presentation'
+  if (!cover) return art(fallback)
+  const endpoint = /\.(mp4|mov|m4v|webm|ogv|pdf|html)$/i.test(cover.name) ? 'poster' : 'media'
+  const src = `/${endpoint}/${esc(item.id)}/${esc(cover.id)}?v=${item.revision}`
+  return `<img fetchpriority="low" data-art="${esc(fallback)}" ${endpoint === 'poster' ? 'data-poster' : 'loading="lazy" src'}="${src}" alt="">`
+}
+
+// Keep connections free for navigation and chat even in a long series of live decks.
+const visible = new Set()
+let loading = 0
+function loadPosters() {
+  for (const img of visible) {
+    if (loading >= 2) break
+    visible.delete(img)
+    if (!img.isConnected) continue
+    observer.unobserve(img)
+    loading++
+    img.onload = img.onerror = () => {
+      loading--
+      loadPosters()
+    }
+    img.src = img.dataset.poster
+    delete img.dataset.poster
   }
-  const endpoint = /\.(mp4|mov|m4v|webm|pdf)$/i.test(cover.name) ? 'poster' : 'media'
-  return `<img loading="lazy" src="/${endpoint}/${esc(item.id)}/${esc(cover.id)}" alt="">`
+}
+const observer = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting && target.dataset.poster) visible.add(target)
+    else visible.delete(target)
+  }
+  loadPosters()
+})
+export function observePosters() {
+  observer.disconnect()
+  visible.clear()
+  for (const img of document.querySelectorAll('img[data-poster]')) observer.observe(img)
+}
+
+export function mountProductionPicker(nav, group, current) {
+  // Browsing a Story shouldn't reorder it or overwrite another production's last tab.
+  const rows = [...group.active]
+  if (current.archived) rows.push(current)
+  rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  nav.innerHTML = `<div class="bar">
+      <h3>Productions <small>${rows.length}</small></h3>
+      <button class="icon-btn" data-do="add-production" title="Add production" aria-label="Add production to project">${icon('plus', 16)}</button>
+      <a class="textlink" href="#p/${esc(group.owner.id)}">See all</a>
+      <div class="tools" hidden>
+        <button class="icon-btn" aria-label="Scroll productions left">${icon('chevron-left')}</button>
+        <button class="icon-btn" aria-label="Scroll productions right">${icon('chevron-right')}</button>
+      </div>
+    </div>
+    <div class="story-tiles">${rows
+      .map((row) => {
+        const label = modeName(row) + ' · ' + row.name + (row.archived ? ' · Archived' : '')
+        return `<a href="#p/${esc(row.id)}/story" ${row.id === current.id ? 'aria-current="page"' : ''}
+        aria-label="${esc(label)}" title="${esc(label)} · ${when(row.updatedAt)}">
+        <div class="cover">${artwork(row)}<span>${icon(modeIcon(row), 13)} ${modeName(row)}</span></div>
+        <b>${esc(row.name)}</b><small>${row.archived ? 'Archived · ' : ''}${when(row.updatedAt)}</small></a>`
+      })
+      .join('')}</div>`
+  const track = nav.querySelector('.story-tiles')
+  const controls = nav.querySelector('.tools')
+  const tiles = [...track.children]
+  function reveal(tile) {
+    const left = tile.offsetLeft
+    const right = left + tile.offsetWidth - track.clientWidth
+    if (left < track.scrollLeft) track.scrollLeft = left
+    else if (right > track.scrollLeft) track.scrollLeft = right
+  }
+  let initial = true
+  const resize = new ResizeObserver(() => {
+    controls.hidden = tiles.length < 2 || track.scrollWidth <= track.clientWidth
+    if (initial) reveal(track.querySelector('[aria-current]'))
+    initial = false
+  })
+  resize.observe(track)
+  function scroll(direction) {
+    const end = track.scrollWidth - track.clientWidth
+    const x = track.scrollLeft
+    const step = tiles[1].offsetLeft - tiles[0].offsetLeft
+    const left = direction > 0 && x >= end - 1 ? 0 : direction < 0 && x <= 1 ? end : x + direction * step
+    track.scrollTo({ left })
+  }
+  controls.firstElementChild.onclick = () => scroll(-1)
+  controls.lastElementChild.onclick = () => scroll(1)
+  track.onkeydown = (event) => {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !tiles.includes(event.target)
+    )
+      return
+    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!direction) return
+    event.preventDefault()
+    const next = tiles[(tiles.indexOf(event.target) + direction + tiles.length) % tiles.length]
+    next.focus({ preventScroll: true })
+    reveal(next)
+  }
+  return () => resize.disconnect()
 }
 
 function card({ group, item }) {
@@ -204,13 +305,12 @@ function fileMatch(item, production) {
       : item.open
         ? item.open + ' open'
         : ''
-  return `<a class="library-match" data-view="${view}" href="#p/${esc(projectId)}/${view}/${esc(targetId)}"
-    ${release ? 'target="_blank" rel="noopener"' : ''}>
+  return `<a class="library-match" data-view="${view}" href="#p/${esc(projectId)}/${view}/${esc(targetId)}">
     <span class="library-icon">${icon(glyph, 17)}</span>
     <span class="library-label"><strong>${esc(title || name)}</strong>
       <small title="${esc(location)}">${esc(location)}</small></span>
     ${state ? `<small>${esc(state)}</small>` : ''}
-    <span class="library-place">${place} ${icon(release ? 'arrow-up-right' : 'arrow-right', 14)}</span></a>`
+    <span class="library-place">${place} ${icon('arrow-right', 14)}</span></a>`
 }
 
 export function mountLibrary(el, projects, groups, api) {
@@ -235,6 +335,7 @@ export function mountLibrary(el, projects, groups, api) {
   function appendCards(count = pageSize) {
     const next = matches.slice(shown, shown + count)
     grid.insertAdjacentHTML('beforeend', next.map(card).join(''))
+    observePosters()
     shown += next.length
     const left = matches.length - shown
     more.hidden = !left

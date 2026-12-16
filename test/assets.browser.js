@@ -88,7 +88,13 @@ try {
   for (const file of [original, copy]) await group('Thumbnails').locator(card(file)).waitFor()
   const releaseLink = group('Text').locator('.asset-owner').first()
   assert.equal(await releaseLink.getAttribute('href'), '#p/' + id + '/release/' + release.id)
-  assert.equal(await releaseLink.getAttribute('target'), '_blank')
+  await releaseLink.click()
+  await $('.ga-workspace').waitFor()
+  assert(page.url().endsWith('/release/' + release.id))
+  assert.equal(page.context().pages().length, 1)
+  await page.goBack()
+  await releaseLink.waitFor()
+  assert(page.url().endsWith('/assets'))
   await page.evaluate(() => document.fonts.ready)
   await $('[data-path] img').evaluateAll((imgs) =>
     Promise.all(
