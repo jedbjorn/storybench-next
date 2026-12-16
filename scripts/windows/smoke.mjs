@@ -34,5 +34,6 @@ if (!id) {
   id = sample.id
 }
 assert.ok(id)
-assert.equal((await api('state')).projects[0].id, id)
+const production = (await api('state')).projects.find((row) => row.id === id)
+assert.ok(production && !production.projectOnly && production.mode === 'slides')
 console.log(id)

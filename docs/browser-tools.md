@@ -4,13 +4,34 @@ The Agent sidebar launches Codex and Claude Code with tools for the current Stor
 
 The launch keeps the CLI’s selected provider and account, native conversation, permission rules, and Storybench’s approval flow. Your usual terminal launch uses your usual tools and plugins. The Agent sidebar can load a specific local pipeline step through `pipeline_skill`.
 
+## Agent administration
+
+Library and project chats expose only `workspace_admin` and `ask_creator` through Storybench. They have separate conversation histories. The desktop sets the scope before starting the agent. Normal production chats expose import, ingest and release operations for that production only. Workers and proposal discussions have no administration tool. [Walk through file import](projects.md#8-delegate-the-filing).
+
+Call `workspace_admin` with an `operation` to see its input schema. Pass `parameters` to run it, using an empty object for defaults. In this tool, `projectId` is the parent and `productionId` identifies the individual video or deck. In older single-production tools, `projectId` still identifies the production.
+
+| Operation | Purpose |
+| --- | --- |
+| `discover`, `project`, `production` | Page through compact results, then fetch the requested material. |
+| `create_project`, `create_productions` | Start an empty project from the library, then add productions in batches. A source ID starts a duplicate or companion. |
+| `edit_project`, `save_brief`, `edit_production` | Use a fresh revision or the exact previous brief. Archive and restore individual productions. |
+| `inbox`, `import_files`, `copy_shared` | Import selected files by temporary ID and copy shared assets into productions. |
+| `ingest`, `transcript`, `propose` | Inspect videos, optionally transcribe locally, read timed excerpts and save alternative outlines for review. Video proposals require a transcript. |
+| `releases`, `edit_releases` | Inspect format, state and missing materials. Edit staged releases by production with its current revision. |
+
+## Projects and productions
+
+The MCP parameter `projectId` identifies the individual production. The shared `projectBrief` comes from the parent project’s `PROJECT.md` and is included in chat and in the summary and story scopes of `project_context`. The style scope includes the project defaults and effective production profile. Use `style_references` with `shared: true` and the same production ID to read project references. The stored decision scope values are `production` for the whole project and `output` for one video or deck.
+
+In **Story**, the sidebar uses `story_options` for proposed deck structures. Video proposals use the video workflow and `video_arcs`. The creator chooses an option in Storybench.
+
 ## Creative decisions
 
-The lead can use `record_posture` in video, slides and Arcs. It records a settled decision directly. If an active decision in the same scope might overlap, the tool returns a short receipt and up to four candidates. The lead compares their meaning and uses the same tool to confirm a duplicate, refine or replace a decision, or keep both. If a pending production decision applies only to the current output, the lead can resolve it as an `exception`. The tool checks it against local decisions before saving. A receipt belongs to one MCP session and output. If the decisions change before confirmation, the lead must submit the proposal again.
+The lead can use `record_posture` in video and deck productions, including when discussing story options. It records a settled decision directly. If an active decision in the same scope might overlap, the tool returns a short receipt and up to four candidates. The lead compares their meaning and uses the same tool to confirm a duplicate, refine or replace a decision, or keep both. If a pending project decision applies only to the current production, the lead can resolve it as an `exception`. The tool checks it against local decisions before saving. A receipt belongs to one MCP session and production. If the decisions change before confirmation, the lead must submit the proposal again.
 
 The sidebar lead can also call `record_observation` once per turn for a significant inferred preference. Use a short topic, a decision of at most 450 characters and one trigger from `repeated_correction`, `reasoned_reaction` or `deliberate_rejection`. Storybench attaches conversation evidence automatically. Workers and external MCP sessions have no observation tool. [How learning and distillation work](creative-decisions.md#what-the-agent-learns-as-you-work)
 
-The lead and workers receive up to three recent explicit choices and two learned preferences, up to three older local exceptions on those shared topics and a topic index. The index flags any additional exceptions with `moreExceptions`. Agents can read missing context through `project_context` with scope `postures` and an optional topic. Only the lead can record decisions. Explicit creator requests and current Story edits take priority. Each output sees its own exceptions, which override shared decisions. The model is instructed to request `includeHistory` for superseded and retired versions only when the creator explicitly asks.
+The lead and workers receive up to three recent explicit choices and two learned preferences, up to three older local exceptions on those shared topics and a topic index. The index flags any additional exceptions with `moreExceptions`. Agents can read missing context through `project_context` with scope `postures` and an optional topic. Only the lead can record decisions. Explicit creator requests and current Story edits take priority. Each production sees its own exceptions, which override shared decisions. The model is instructed to request `includeHistory` for superseded and retired versions only when the creator explicitly asks.
 
 ## Codex
 
@@ -18,7 +39,7 @@ Storybench reads the app-server’s effective server names, disables the other e
 
 ## Claude Code
 
-The launch uses strict MCP configuration, disables skills and slash commands, and selects built-ins with `--tools`. Research, design, review and the Arcs sidebar use Storybench evidence tools and the creator-question tool when available. They omit native file and shell access. They load the small Storybench tool set directly. Other launches keep file, shell and tool search capabilities. The sidebar disables Claude.ai connectors and skill and plugin synchronization. It also disables optional plugins named in the local install record and applicable settings, while retaining built-in and managed policy. Personal and project settings and their ordinary hooks can still apply. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference) · [Claude Code settings](https://code.claude.com/docs/en/settings-reference)
+The launch uses strict MCP configuration, disables skills and slash commands, and selects built-ins with `--tools`. Research, design, review and story proposal requests use Storybench evidence tools and the creator-question tool when available. They omit native file and shell access. They load the small Storybench tool set directly. Other launches keep file, shell and tool search capabilities. The sidebar disables Claude.ai connectors and skill and plugin synchronization. It also disables optional plugins named in the local install record and applicable settings, while retaining built-in and managed policy. Personal and project settings and their ordinary hooks can still apply. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference) · [Claude Code settings](https://code.claude.com/docs/en/settings-reference)
 
 Managed client policy still determines which tools can start. An exclusive Claude Code MCP policy can prevent the sidebar from loading its project-bound server. Tools or skills already used in a resumed conversation can still occupy space in that history. [Claude managed MCP policy](https://code.claude.com/docs/en/managed-mcp#exclusive-control-with-managed-mcpjson)
 
@@ -38,14 +59,15 @@ The fixture compared the same project-bound Storybench server with and without t
 
 | Scope | Storybench tools | Serialized bytes |
 | --- | ---: | ---: |
-| Project-bound, without browser filtering | 33 | 42,883 |
-| Video lead | 26 | 26,101 |
-| Slides lead | 19 | 17,421 |
-| Arcs lead | 13 | 12,445 |
-| Ordinary video worker | 23 | 34,206 |
-| Transcript Arc worker, with brief | 4 | 7,357 |
-| Visual Arc worker | 3 | 3,568 |
-| Escalated Arc design worker, with brief | 3 | 3,483 |
+| Production-bound, without browser filtering | 34 | 44,166 |
+| Video lead | 27 | 27,377 |
+| Deck lead | 21 | 19,730 |
+| Deck proposal lead | 6 | 6,798 |
+| Video proposal lead | 13 | 12,715 |
+| Ordinary video worker | 23 | 34,732 |
+| Transcript proposal worker, with brief | 4 | 7,501 |
+| Visual proposal worker | 3 | 3,712 |
+| Escalated proposal design worker, with brief | 3 | 3,627 |
 
 The video lead gets eight advanced editing operations through `manual_video`, loading schemas individually on demand. A worker’s rules can further constrain a schema, for example to one known transcript. These are MCP catalogue sizes. Clients translate or defer their definitions, so the byte counts are neither provider prompt sizes nor token counts. The same test also sends a synthetic sidebar request, verifies the worker’s actual catalogue, grounds a brief and saves two Markdown pitches for creator review.
 

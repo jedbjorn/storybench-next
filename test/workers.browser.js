@@ -36,7 +36,7 @@ async function runAgent(input) {
   const { mcp, signal, model, effort, prompt, approve, onText, executable, onUsage, onStatus } = input
   if (mcp.env.STORYBENCH_WORKER === '1') {
     calls.push({ model, effort, cli: clientName(executable) })
-    assert.equal(input.cwd, path.join(store.root, 'The Tideglass Line'))
+    assert.equal(input.cwd, store.projectFolder(projectId))
     assert.ok(!mcp.env.STORYBENCH_TURN)
     const { client } = await connect(mcp)
     const tools = (await client.listTools()).tools.map((x) => x.name)

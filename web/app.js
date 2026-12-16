@@ -9,7 +9,15 @@ import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
 import { editDetails, packageIds, videoPackage } from './delivery.js'
 import { isDeck, publishDeckDialog } from './deck.js'
-import { mountLibrary, libraryBytes, productions } from './library.js'
+import {
+  mountLibrary,
+  libraryBytes,
+  projectGroups,
+  modeIcon,
+  productionTabs,
+  overview
+} from './library.js'
+import { mountProject } from './project.js'
 import { templates } from './templates.js'
 import {
   mountAssets,
@@ -25,12 +33,15 @@ const $ = (q) => document.querySelector(q),
   app = $('#app'),
   modal = $('#modal')
 let data,
+  groups,
+  group,
   p,
   page,
   pid,
   teardown,
   syncEditor,
   referenceDrop,
+  refreshOptions,
   timer,
   plan,
   assetState = assetDefaults(),
@@ -69,18 +80,37 @@ window.addEventListener('unhandledrejection', (e) => {
   toast(e.reason.message)
   if (!data) app.textContent = e.reason.message
 })
+const libraryScope = { id: 'library', mode: 'library', name: 'Library' }
 const chat = createChat({
   api,
   toast,
   refresh: async (projectId) => {
-    if (projectId !== pid) return
+    if (projectId !== (page === 'home' ? libraryScope.id : pid)) return
+    if (page === 'home' || p?.projectOnly) {
+      // A project conversation can update its children without changing the
+      // overview's revision. Preserve edits and search results while it runs.
+      if (
+        modal.open ||
+        page === 'direction' ||
+        $('#library input')?.value ||
+        $('.file-search input')?.value ||
+        $('.rail input')?.value
+      )
+        $('#alert').innerHTML =
+          '<button class="btn" data-do="refresh">Agent made changes · Refresh</button>'
+      else await render()
+      return
+    }
     const previous = p
+    // New proposal files can also advance the production revision. Refresh
+    // that panel independently so refinements reach an open proposal.
+    await refreshOptions?.()
     const update = (await api('changes')).projects.find((x) => x.id === projectId)
     if (previous !== p || !update || update.revision === p.revision) return
     if (
       modal.open ||
       page === 'direction' ||
-      page === 'arcs' ||
+      (page === 'story' && $('#arc-list:not([hidden]) #arc-preview > *')) ||
       page === 'review' ||
       (page === 'release' &&
         ($('#view [data-dirty]') ||
@@ -96,27 +126,127 @@ const post = (op, body = {}) => api(op + (p ? '/' + p.id : ''), body)
 const media = (f) => '/media/' + p.id + '/' + f.id
 const poster = (f) => '/poster/' + p.id + '/' + f.id
 const nav = (to, label, n, active = page === to) =>
-  `<a href="#${to}" aria-label="${esc(label)}" title="${esc(label)}" class="nav ${active ? 'active' : ''}">${icon(n, 17)}<span>${esc(label)}</span></a>`
-function sidebar() {
-  const total = libraryBytes(data)
-  return `<aside class="rail">
- <a href="#home" class="brand"><img src="/mark.svg" width="31">Storybench</a>
- <nav>${nav('home', 'Productions', 'layout-grid')}${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>
- <div class="recent"><h4>Recent</h4>${
-   productions(data.projects)
-     .slice(0, 7)
-     .map((x) =>
-       nav(
-         'p/' + x.id,
-         x.production?.name ?? x.name,
-         x.production ? 'layers' : x.mode === 'video' ? 'clapperboard' : 'presentation',
-         (x.production?.id ?? x.id) === (p?.production?.id ?? pid)
-       )
-     )
-     .join('') || '<p>Your recent productions will appear here.</p>'
- }</div>
- <button class="root" data-do="root" title="${esc(data.root)}">${icon('folder-open', 19)}<span><b>${esc(data.root.split(/[\\/]/).filter(Boolean).pop() || 'Library')}</b><small>${size(total)} in library</small></span>${icon('arrow-up-right', 15)}</button></aside>`
+  `<a href="#${esc(to)}" aria-label="${esc(label)}" title="${esc(label)}" class="nav ${active ? 'active' : ''}" ${active ? 'aria-current="page"' : ''}>${icon(n, 17)}<span>${esc(label)}</span></a>`
+
+function projectNav() {
+  const { owner, name, active } = group
+  const base = 'p/' + owner.id
+  function productionList(mode, title) {
+    const rows = active.filter((row) => row.mode === mode)
+    const closed = localStorage.getItem('storybench.group:' + owner.id + mode) === 'closed'
+    return `<details data-mode="${mode}" ${!closed || rows.some(({ id }) => id === pid) ? 'open' : ''}>
+      <summary>${icon('chevron-right', 14)}${title}<small>${rows.length}</small></summary>
+      ${
+        rows
+          .map((row) => {
+            const { open, staged } = row.stats
+            const status = open
+              ? open + (open === 1 ? ' open note' : ' open notes')
+              : staged
+                ? staged + ' staged'
+                : ''
+            return `<a href="${row.href}" class="nav ${row.id === pid ? 'active' : ''}" title="${esc(row.name)}${status && ' · ' + status}" ${row.id === pid ? 'aria-current="page"' : ''}>
+          ${icon(modeIcon(row), 16)}<span>${esc(row.name)}</span>
+          <small class="agent-activity" data-production="${row.id}" role="img" hidden></small>
+          ${status ? `<small class="indicator ${open ? 'open-notes' : ''}" title="${status}" aria-label="${status}">${icon(open ? 'message-square' : 'package', 12)} ${open || staged}</small>` : ''}
+        </a>`
+          })
+          .join('') ||
+        `<button class="nav first-production" data-do="add-production" data-id="${mode}">${icon('plus', 15)} ${mode === 'video' ? 'New video' : 'New slide deck'}</button>`
+      }
+    </details>`
+  }
+  return `<nav aria-label="Project">
+    ${nav('home', 'All projects', 'arrow-left')}
+    <div class="project-name">${nav(base, name, 'folder', page === 'overview')}</div>
+    ${nav(base + '/brief', 'Project brief', 'notebook-pen', p.projectOnly && page === 'brief')}
+    ${nav(base + '/direction', 'Style & memory', 'swatch-book', p.projectOnly && page === 'direction')}
+    ${nav(base + '/assets', 'Shared assets', 'files', p.projectOnly && page === 'assets')}
+    <button class="nav add-production" data-do="add-production">${icon('plus', 16)} Add production</button>
+    ${active.length ? `<label class="search">${icon('search', 15)}<input type="search" aria-label="Find production" placeholder="Find production"></label>` : ''}
+    ${productionList('video', 'Videos')}${productionList('slides', 'Decks')}
+    <p hidden>No matching productions.</p>
+  </nav>`
 }
+
+const compact = window.matchMedia('(max-width: 900px)')
+function sidebar() {
+  const settings = `<nav aria-label="Settings">${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>`
+  const libraryNav = `<nav>${nav('home', 'Projects', 'layout-grid')}</nav>
+    <div class="recent"><h4>Recent projects</h4>${
+      groups
+        .slice(0, 6)
+        .map((g) => nav(g.href.slice(1), g.name, 'folder', false))
+        .join('') || '<p>Your projects will appear here.</p>'
+    }</div><h4>Settings</h4>${settings}`
+  return `<button class="rail-shade" data-do="collapse" aria-hidden="true" tabindex="-1"></button>
+  <aside class="rail" id="sidebar" aria-label="Sidebar">
+    <div class="rail-head">
+      <a href="#home" class="brand"><img src="/mark.svg" width="28" alt="">Storybench</a>
+      <button class="icon-btn" data-do="collapse" aria-label="Collapse sidebar" title="Collapse sidebar">${icon('panel-left-close', 17)}</button>
+    </div>
+    <div class="rail-scroll">${p && group.owner.projectOnly ? projectNav() : libraryNav}</div>
+    ${p && group.owner.projectOnly ? `<details class="rail-settings"><summary class="nav">${icon('settings', 17)} Settings ${icon('chevron-down', 14)}</summary>${settings}</details>` : ''}
+    <button class="root" data-do="root" title="${esc(data.root)}">${icon('folder-open', 19)}<span><b>${esc(data.root.split(/[\\/]/).filter(Boolean).pop() || 'Library')}</b><small>${size(libraryBytes(data))} in library</small></span>${icon('arrow-up-right', 15)}</button>
+  </aside>`
+}
+
+function setRail(open, focus = false) {
+  app.classList.toggle('rail-hidden', !open)
+  $('main').inert = open && compact.matches
+  if (focus) $(open ? '.rail-head button' : '[data-do=expand]').focus({ preventScroll: true })
+}
+function resetRail() {
+  setRail(!compact.matches && localStorage.getItem('storybench.rail') !== 'closed')
+}
+compact.addEventListener('change', () => {
+  if ($('main')) resetRail()
+})
+function showActivity({ running = [], questions = [], approvals = [] }) {
+  const active = new Map()
+  for (const id of running) active.set(id, ['Agent running', 'loader-circle'])
+  for (const id of approvals) active.set(id, ['Awaiting approval', 'shield-check'])
+  for (const id of questions) active.set(id, ['Pending question', 'message-circle-question'])
+  for (const badge of document.querySelectorAll('.rail .agent-activity')) {
+    const activity = active.get(badge.dataset.production)
+    badge.hidden = !activity
+    if (!activity || badge.title === activity[0]) continue
+    const [label, glyph] = activity
+    badge.title = label
+    badge.setAttribute('aria-label', label)
+    badge.classList.toggle('running', glyph === 'loader-circle')
+    badge.innerHTML = icon(glyph, 15)
+  }
+}
+function setupRail() {
+  resetRail()
+  const search = $('.rail input')
+  if (!search) return
+  showActivity(data)
+  const lists = document.querySelectorAll('.rail [data-mode]')
+  const key = (list) => 'storybench.group:' + group.owner.id + list.dataset.mode
+  const previous = new Map()
+  for (const list of lists)
+    list.ontoggle = () => {
+      if (!search.value.trim() && list.isConnected)
+        localStorage.setItem(key(list), list.open ? 'open' : 'closed')
+    }
+  search.oninput = () => {
+    const term = search.value.toLowerCase().trim()
+    let found = false
+    for (const list of lists) {
+      if (!previous.has(list)) previous.set(list, list.open)
+      for (const a of list.querySelectorAll('a'))
+        a.hidden = !a.querySelector('span').textContent.toLowerCase().includes(term)
+      list.hidden = !!term && !list.querySelector('a:not([hidden])')
+      list.open = term ? !list.hidden : previous.get(list)
+      found ||= !list.hidden
+    }
+    if (!term) previous.clear()
+    $('.rail nav p').hidden = found
+  }
+}
+
 const templateCards = () =>
   Object.entries(templates)
     .map(
@@ -124,10 +254,12 @@ const templateCards = () =>
         `<button data-do="new" data-id="${k}" class="card template">${art(k)}<div><b>${t.name}</b>${icon('arrow-up-right', 17)}<p>${t.description}</p></div></button>`
     )
     .join('')
-const modes = { video: 'Video', slides: 'Slides' }
+const modes = { video: 'Video', slides: 'Slide deck' }
 function sampleButton() {
   return '<button class="btn" data-do="sample">' + icon('train-front', 16) + ' Try sample deck</button>'
 }
+const agentButton = (scope) =>
+  `<button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane" title="Open ${scope} chat">${icon('messages-square', 16)} Agent</button>`
 function home() {
   const onboarding = localStorage.getItem('agents-setup:' + data.root)
     ? ''
@@ -135,34 +267,35 @@ function home() {
     <div><h3>Bring your agents</h3><p>Install video and slide plugins or customize your delegation preset.</p></div>
     <a class="btn" href="#agents">Set up agents ${icon('arrow-right', 15)}</a>
     <button class="icon-btn" data-do="skip-setup" aria-label="Dismiss setup">${icon('x', 16)}</button></aside>`
-  return `<header class="heading"><div><div class="eyebrow">Workspace</div><h1>Productions</h1></div><div class="actions">${data.projects.length ? '' : sampleButton()}<button class="btn primary" data-do="new">${icon('plus')} New production</button></div></header>
+  return `<header class="heading library-heading"><div><div class="eyebrow">Library</div><h1>Projects</h1></div><div class="actions">${agentButton('library')}${sampleButton()}<button class="btn primary" data-do="new">${icon('plus')} New project</button></div></header>
  ${
    !data.projects.length
-     ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point. Switch between video and slides at any time.</p><div class="cards templates">${templateCards()}</div></section>
+     ? `<section class="start"><h2>Start with a template</h2><p>Choose a starting point for your first production. You can add videos and slide decks to the same project.</p><div class="cards templates">${templateCards()}</div></section>
  <div class="setup"><div>${icon('swatch-book', 26)}<h3>Make it yours</h3><p>Set a default voice and visual style for this library.</p><a href="#style">Set global style ${icon('arrow-right', 15)}</a></div>
  <div>${icon('unplug', 26)}<h3>Bring your agents</h3><p>Install video and slide plugins or customize your delegation preset.</p><a href="#agents">Set up agents ${icon('arrow-right', 15)}</a></div></div>`
      : `${onboarding}<section id="library"></section>`
  }
  `
 }
+const expandSidebar = () =>
+  `<button class="btn expand-sidebar" data-do="expand" aria-controls="sidebar" aria-label="Open sidebar" title="Open sidebar">${icon('panel-left-open', 17)}<span>Menu</span></button>`
 function project() {
-  const tabs = {
-    story: 'Story',
-    ...(p.mode === 'video' ? { arcs: 'Arcs' } : {}),
-    assets: 'Assets',
-    ...(p.options.length ? { options: 'Compare' } : {}),
-    review: 'Review',
-    release: 'Release',
-    direction: 'Style',
-    history: 'History'
-  }
+  const isProject = p.projectOnly
+  const parent = group.owner.projectOnly ? group.owner : null
+  const up = parent
+    ? `<a href="#p/${parent.id}" class="back" title="Project overview">${icon('folder', 16)}<span>${esc(group.name)}</span></a>`
+    : `<a href="#home" class="back">${icon('arrow-left', 15)} All projects</a>`
+  if (isProject)
+    return page === 'overview'
+      ? overview(group, agentButton('project'))
+      : `<div class="agent-bar">${expandSidebar()}${up}${agentButton('project')}</div><div id="view"></div>`
   const open = openNotes(p, p.mode).length
-  return `<div class="agent-bar"><a href="#home" class="back">${icon('arrow-left', 15)} Productions</a><a href="#agents/delegation" class="dg-entry" aria-label="Delegation presets" title="Delegation presets">${icon('workflow', 16)} <span>Delegation</span></a><button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane">${icon('messages-square', 16)} Agent</button></div>
- ${productionHeading(p, modes, data.projects)}
- <nav class="tabs">${Object.entries(tabs)
+  return `<div class="agent-bar">${expandSidebar()}${up}<a href="#agents/delegation" class="dg-entry" aria-label="Delegation presets" title="Delegation presets">${icon('workflow', 16)} <span>Delegation</span></a>${agentButton('production')}</div>
+ ${productionHeading(p, modes)}
+ <nav class="tabs" aria-label="Production">${productionTabs(p, page)
    .map(
      ([k, v]) =>
-       `<a href="#p/${pid}/${k}" class="${k === page ? 'active' : ''}">${v}${k === 'review' && open ? ' <em>' + open + '</em>' : ''}</a>`
+       `<a href="#p/${pid}/${k}" ${k === page ? 'aria-current="page" class="active"' : ''}>${v}${k === 'review' && open ? ' <em>' + open + '</em>' : ''}</a>`
    )
    .join('')}</nav>
  <div id="view"></div>`
@@ -200,36 +333,69 @@ function promptForm(title, inside, submit, handler, wide = false) {
     }
   }
 }
-function create(k) {
-  if (!k)
-    return show(
-      '<h2>New production</h2><p>Choose a starting point.</p><div class="cards templates">' +
-        templateCards() +
-        '</div><footer>' +
-        sampleButton() +
-        '</footer>',
-      true
+function create(template, initialMode) {
+  const parent = group?.owner
+  const newProject = !parent
+  const selected = initialMode || templates[template]?.mode || 'video'
+  const formats = newProject ? { ...modes, empty: 'Empty project' } : modes
+  const options = Object.entries(formats)
+    .map(
+      ([id, name]) =>
+        `<label><input type="radio" name="mode" value="${id}" ${id === selected ? 'checked' : ''}>
+      ${icon(id === 'video' ? 'clapperboard' : id === 'slides' ? 'presentation' : 'folder', 22)}${name}</label>`
     )
-  const t = templates[k]
+    .join('')
   promptForm(
-    t.name,
-    `<label>Production name<input name="name" maxlength="140" placeholder="Give it a name" required autofocus></label><label>Start in<select name="mode">${Object.entries(
-      modes
-    )
-      .map(
-        ([key, v]) =>
-          '<option value="' + key + '" ' + (t.mode === key ? 'selected' : '') + '>' + v + '</option>'
-      )
-      .join(
-        ''
-      )}</select></label><label>Brief <small>Optional</small><textarea name="brief" rows="4" placeholder="Who is it for? What should they take away?"></textarea></label>`,
-    'Create production',
+    newProject ? 'New project' : 'Add production',
+    `${newProject ? '' : `<p>In <strong>${esc(group.name)}</strong> · Shares the project brief, style and memory.</p>`}
+    <label>${newProject ? 'Project' : 'Production'} name<input name="name" maxlength="140" placeholder="${newProject ? 'Give your project a name' : 'Give your production a name'}" required autofocus></label>
+    <fieldset class="format-picker"><legend>${newProject ? 'Start with' : 'Format'}</legend><div>${options}</div></fieldset>
+    <details class="production-options" ${template ? 'open' : ''}>
+      <summary>Production details <small>Optional</small></summary>
+      ${newProject ? '<label>Production name<input name="initialName" maxlength="140" placeholder="Use project name"></label>' : ''}
+      <label>Template<select name="template">${Object.entries(templates)
+        .map(
+          ([id, entry]) =>
+            `<option value="${id}" ${id === (template || 'blank') ? 'selected' : ''}>${esc(entry.name)}</option>`
+        )
+        .join('')}</select></label>
+      <label>Production brief<textarea name="brief" rows="3" placeholder="What should your audience take away?"></textarea></label>
+    </details>`,
+    newProject ? 'Create project' : 'Create production',
     async (values) => {
-      const x = await api('create', { template: k, ...Object.fromEntries(values) })
-      location.hash = 'p/' + x.id
+      const { name, mode, initialName, template, brief } = Object.fromEntries(values)
+      const initial = { name: initialName?.trim() || name, mode, template, brief }
+      const result = newProject
+        ? await api('create', { name, projectOnly: true, ...(mode !== 'empty' && { initial }) })
+        : await api('output/' + parent.id, initial)
+      if (parent?.id === group?.owner.id) {
+        location.hash = 'p/' + result.id
+        if (!newProject) toast('Production created')
+      }
     }
   )
   modal.querySelector('[name=name]').focus()
+}
+
+function copyProduction(companion) {
+  const source = p
+  const mode = companion ? (p.mode === 'video' ? 'slides' : 'video') : p.mode
+  const suffix = companion ? ' · ' + modes[mode] : ' · Copy'
+  promptForm(
+    companion ? 'Create companion ' + modes[mode].toLowerCase() : 'Duplicate production',
+    `<p>Copy the brief, beats, attached assets and sources from <strong>${esc(p.name)}</strong>. Privacy requirements carry over. Each production keeps its own edits, drafts, feedback and chat.</p>
+    <label>Production name<input name="name" required autofocus maxlength="140" value="${esc(p.name.slice(0, 140 - suffix.length) + suffix)}"></label>`,
+    companion ? 'Create companion' : 'Duplicate',
+    async (values) => {
+      const result = await api('output/' + source.id, {
+        mode,
+        sourceId: source.id,
+        name: values.get('name')
+      })
+      if (source.id === pid) location.hash = 'p/' + result.id
+    }
+  )
+  modal.querySelector('[name=name]').select()
 }
 async function save(patch) {
   try {
@@ -242,13 +408,16 @@ async function save(patch) {
 }
 async function render() {
   const seq = ++renderId
-  const [route, id, tab, detail] = location.hash.slice(1).split('/')
+  const [path, query] = location.hash.slice(1).split('?')
+  const [route, id, tab, detail] = path.split('/')
   const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
   if (seq !== renderId) return
+  const previous = { pid, page, top: window.scrollY, optionsHeight: $('#arcs')?.offsetHeight }
   teardown?.()
   teardown = null
   syncEditor = null
   referenceDrop = null
+  refreshOptions = null
   data = state
   const outputs = new Map(data.projects.map((item) => [item.id, item]))
   for (const { id: primary, production } of data.projects) {
@@ -272,9 +441,8 @@ async function render() {
           (f) => f.id === detail && f.kind === (tab === 'review' ? 'draft' : 'release') && f.mode
         )
       : null
-  if (sample || (p && tab === 'arcs' && p.mode !== 'video')) {
-    p = { ...p, mode: sample?.mode ?? 'video' }
-  }
+  if (sample && !p.fixedMode) p = { ...p, mode: sample.mode }
+  if (p && tab === 'arcs') history.replaceState(null, '', location.hash.replace('/arcs', '/story'))
   if (p && tab === 'release') {
     // Switching between Staged and Consumed should never ZIP hidden cards.
     const consumed = sample ? !!sample.consumed : detail === 'consumed'
@@ -283,7 +451,19 @@ async function render() {
     )
     for (const id of picked) if (!visible.has(id)) picked.delete(id)
   }
-  page = p ? tab || 'story' : ['style', 'agents', 'storage'].includes(route) ? route : 'home'
+  page = !p
+    ? ['style', 'agents', 'storage'].includes(route)
+      ? route
+      : 'home'
+    : p.projectOnly
+      ? ['brief', 'direction', 'assets'].includes(tab)
+        ? tab
+        : 'overview'
+      : productionTabs(p, tab).some(([key]) => key === tab)
+        ? tab
+        : 'story'
+  groups = projectGroups(data, p, page, detail)
+  group = p && groups.find((g) => g.owner.id === (p.production?.id ?? p.id))
   const workspace = page === 'release' && sample && releaseFiles(p).some((f) => f.id === sample.id)
   document.body.classList.toggle('release-workspace', !!workspace)
   document.title =
@@ -293,7 +473,7 @@ async function render() {
     'Storybench'
   app.innerHTML =
     sidebar() +
-    `<main><div class="inner"><div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
+    `<main><div class="inner">${!p || page === 'overview' ? expandSidebar() : ''}<div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
     (data.warnings || []).map((w) => '<p class="warning">' + esc(w) + '</p>').join('') +
     (p
       ? project()
@@ -305,12 +485,16 @@ async function render() {
     '</div></main>'
   let viewContext
   const selection = page === 'release' && sample ? new Set([sample.id]) : picked
-  chat.bind(p, page, data.root, selection, () => viewContext?.())
+  setupRail()
+  const scope = page === 'home' ? libraryScope : p?.projectOnly ? { ...p, mode: 'project' } : p
+  chat.bind(scope, page, data.root, selection, () => viewContext?.())
+  chat.activity(data.approvals || [], [libraryScope, ...data.projects], data.questions || [])
   const view = $('#view')
   if (page === 'agents' && view) {
     syncEditor = mountSettings(view, { api, section: id, edit: tab === 'edit', promptForm, toast })
   }
-  if (page === 'home' && data.projects.length) teardown = mountLibrary($('#library'), data.projects, api)
+  if (page === 'home' && data.projects.length)
+    teardown = mountLibrary($('#library'), data.projects, groups, api)
   if (page === 'style' || page === 'direction') {
     const section = p ? detail : id
     const base = p ? '#p/' + pid + '/direction' : '#style'
@@ -326,17 +510,17 @@ async function render() {
       show,
       profile: () => stylePage(data, p)
     })
-    if (!$('#styles')) return
-    $('#styles').onsubmit = async (e) => {
-      e.preventDefault()
-      const style = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v.trim()))
-      if (p) await save({ style })
-      else {
-        await api('configure', { style, expectedStyle: data.style })
-        await render()
+    if ($('#styles'))
+      $('#styles').onsubmit = async (e) => {
+        e.preventDefault()
+        const style = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v.trim()))
+        if (p) await save({ style })
+        else {
+          await api('configure', { style, expectedStyle: data.style })
+          await render()
+        }
+        toast('Style saved')
       }
-      toast('Style saved')
-    }
   } else if (page === 'storage') {
     plan = await api('cleanup')
     if (seq !== renderId) return
@@ -354,21 +538,47 @@ async function render() {
       await render()
       toast('Retention settings saved')
     }
+  } else if (p?.projectOnly) {
+    if (page !== 'overview')
+      referenceDrop = mountProject(view, {
+        project: p,
+        page,
+        api,
+        toast,
+        render,
+        promptForm,
+        show,
+        media,
+        poster,
+        targetId: detail,
+        to: new URLSearchParams(query).get('to')
+      })
   } else if (p) {
-    if (page === 'arcs') {
-      const arcs = mountArcs(view, {
+    if (page === 'story') {
+      view.innerHTML = story(p, media, poster)
+      const options = view.querySelector('#arcs')
+      // Retain the space above the beats while proposals reload asynchronously.
+      if (previous.pid === pid && previous.optionsHeight && previous.top)
+        options.style.minHeight = previous.optionsHeight + 'px'
+      const arcs = mountArcs(options, {
         project: p,
         roundId: detail,
         api,
         promptForm,
         toast,
         compose: chat.compose,
-        updated: (revision) => {
-          if (view.isConnected) p.revision = revision
+        updated: () => {
+          if (!view.isConnected) return
+          history.replaceState(null, '', '#p/' + pid + '/story')
+          return render()
         },
-        changed: chat.context
+        changed: () => {
+          options.style.minHeight = ''
+          chat.context()
+        }
       })
       viewContext = arcs.context
+      refreshOptions = arcs.refresh
       teardown = arcs.close
     } else if (['review', 'release'].includes(page)) {
       teardown = mountGallery(view, {
@@ -395,9 +605,7 @@ async function render() {
     } else if (page === 'history') {
       const events = await api('history/' + pid)
       view.innerHTML =
-        '<h2>' +
-        (p.production ? 'Output' : 'Production') +
-        ' history</h2><div class="panel timeline">' +
+        '<h2>Production history</h2><div class="panel timeline">' +
         events
           .reverse()
           .map(
@@ -421,8 +629,15 @@ async function render() {
         if (detail && !target) toast('That file is no longer available.')
       }
       mountAssets(view, p, assetState, picked, media, poster)
-    } else view.innerHTML = story(p, media, poster)
+    }
   }
+  // Measuring the shell while #view is empty clamps a long document to the top.
+  if (seq !== renderId) return
+  $('.rail [aria-current]')?.scrollIntoView({ block: 'nearest' })
+  const tabs = $('.production-heading + .tabs')
+  if (tabs && tabs.scrollWidth > tabs.clientWidth)
+    tabs.scrollLeft = tabs.querySelector('.active').offsetLeft - tabs.offsetLeft - 16
+  if (previous.pid === pid && previous.page === page && previous.top) window.scrollTo(0, previous.top)
 }
 window.addEventListener('hashchange', () => {
   modal.close()
@@ -483,38 +698,44 @@ function offerPublishing(staged) {
 
 function upload(kind, files) {
   const context = p
-  promptForm(
-    'Add files',
-    uploadDialog(kind, p, files),
-    p.production ? 'Add to output' : 'Add to production',
-    async (values, form) => {
-      const selected = files || values.getAll('files')
-      const target = values.get('kind')
-      const releases = []
-      const progress = form.querySelector('output')
-      let i = 0,
-        uploaded
-      for (const file of selected) {
-        if (!file?.name) throw Error('Choose a file')
-        progress.textContent = 'Adding ' + ++i + ' of ' + selected.length + ' · ' + file.name
-        const query = new URLSearchParams({ kind: target, name: file.name })
-        if (['draft', 'release'].includes(target)) query.set('mode', context.mode)
-        const row = await api('add/' + context.id + '?' + query, file)
-        if (target === 'release') releases.push(row)
-        if (target === 'draft' && (context.mode === 'video' || i === 1)) uploaded = row.id
-      }
-      assetState = assetDefaults()
-      if (context.id === pid && page === 'review' && uploaded)
-        history.replaceState(null, '', '#p/' + pid + '/review/' + uploaded)
-      if (context.id === pid && page === 'release' && target === 'release')
-        history.replaceState(null, '', '#p/' + pid + '/release')
-      await render()
-      toast('Added ' + i + (i === 1 ? ' file' : ' files'))
-      if (context.id === pid && releases.length) offerPublishing(releases)
+  promptForm('Add files', uploadDialog(kind, p, files), 'Add to production', async (values, form) => {
+    const selected = files || values.getAll('files')
+    const target = values.get('kind')
+    const releases = []
+    const progress = form.querySelector('output')
+    let i = 0,
+      uploaded
+    for (const file of selected) {
+      if (!file?.name) throw Error('Choose a file')
+      progress.textContent = 'Adding ' + ++i + ' of ' + selected.length + ' · ' + file.name
+      const query = new URLSearchParams({ kind: target, name: file.name })
+      if (['draft', 'release'].includes(target)) query.set('mode', context.mode)
+      const row = await api('add/' + context.id + '?' + query, file)
+      if (target === 'release') releases.push(row)
+      if (target === 'draft' && (context.mode === 'video' || i === 1)) uploaded = row.id
     }
-  )
+    assetState = assetDefaults()
+    if (context.id === pid && page === 'review' && uploaded)
+      history.replaceState(null, '', '#p/' + pid + '/review/' + uploaded)
+    if (context.id === pid && page === 'release' && target === 'release')
+      history.replaceState(null, '', '#p/' + pid + '/release')
+    await render()
+    toast('Added ' + i + (i === 1 ? ' file' : ' files'))
+    if (context.id === pid && releases.length) offerPublishing(releases)
+  })
 }
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || modal.open) return
+  const menu = $('.production-menu[open]')
+  if (menu) {
+    menu.open = false
+    menu.querySelector('summary').focus()
+  } else if (compact.matches && !app.classList.contains('rail-hidden')) setRail(false, true)
+})
 document.addEventListener('click', async (e) => {
+  const menu = $('.production-menu[open]')
+  if (menu && !e.target.closest('.production-menu summary')) menu.open = false
+  if (compact.matches && e.target.closest('.rail a')) setRail(false)
   const b = e.target.closest('[data-do]')
   if (!b || b.disabled) return
   const { do: action, id } = b.dataset,
@@ -531,7 +752,7 @@ document.addEventListener('click', async (e) => {
     case 'sample':
       return promptForm(
         'The Tideglass Line',
-        '<p>Watch a coastal train journey unfold across three illustrated slides. Replay the reveals, mark up a detail, or choose Rehearse and press N to open the presenter window.</p><p>This adds a new production with editable SVG artwork and notes to your library.</p>',
+        '<p>Watch a coastal train journey unfold across three illustrated slides. Replay the reveals, mark up a detail, or choose Rehearse and press N to open the presenter window.</p><p>This adds a sample project with an editable slide deck and speaker notes to your library.</p>',
         'Create sample',
         async () => {
           const sample = await api('sample', {})
@@ -540,31 +761,37 @@ document.addEventListener('click', async (e) => {
       )
     case 'new':
       return create(id)
-    case 'output': {
-      const owner = p.id
+    case 'expand':
+    case 'collapse': {
+      const open = action === 'expand'
+      if (!compact.matches) localStorage.setItem('storybench.rail', open ? 'open' : 'closed')
+      return setRail(open, true)
+    }
+    case 'add-production':
+      if (compact.matches) setRail(false)
+      return create(undefined, id)
+    case 'duplicate':
+    case 'companion':
+      return copyProduction(action === 'companion')
+    case 'archive': {
+      const owner = group.owner.id
       return promptForm(
-        'New output',
-        `<p>Start another story in <b>${esc(p.production?.name ?? p.name)}</b>. It shares production decisions and has its own brief, files, drafts and chat.</p>
-        <p>Keep all output folders together in your library. The first output’s folder holds the shared decisions.</p>
-        <label>Output name<input name="name" maxlength="140" placeholder="Episode 2 or a short trailer" required autofocus></label>`,
-        'Create output',
-        async (values) => {
-          const output = await api('output/' + owner, { name: values.get('name') })
-          if (owner === pid) location.hash = 'p/' + output.id
+        'Archive production?',
+        `<p>${esc(p.name)} will leave the sidebar. Its files, story and feedback stay available in Archived productions on the project overview.</p>`,
+        'Archive production',
+        async () => {
+          await post('update', { revision: p.revision, patch: { archived: true } })
+          location.hash = 'p/' + owner
+          toast('Production archived')
         }
       )
     }
-    case 'mode':
-      if (id !== p.mode) {
-        picked.clear()
-        if (page === 'arcs' && id === 'slides') {
-          await post('update', { revision: p.revision, patch: { mode: id } })
-          location.hash = 'p/' + pid
-          break
-        }
-        await save({ mode: id })
-      }
-      break
+    case 'restore': {
+      const item = id ? group.archived.find((row) => row.id === id) : p
+      await api('update/' + item.id, { revision: item.revision, patch: { archived: false } })
+      await render()
+      return toast('Production restored')
+    }
     case 'refresh':
       return render()
     case 'root':
@@ -609,29 +836,22 @@ document.addEventListener('click', async (e) => {
       }
       break
     }
-    case 'rename-production':
-    case 'rename': {
-      const production = action === 'rename-production'
-      const previous = production ? p.production.name : p.name
+    case 'rename':
       return promptForm(
-        !production && p.production ? 'Rename output' : 'Rename production',
+        p.projectOnly ? 'Rename project' : 'Rename production',
         '<label>Name<input name="name" required maxlength="140" value="' +
-          esc(previous) +
+          esc(p.name) +
           '"></label><p>The folder name stays the same to keep existing file references intact.</p>',
         'Rename',
-        async (v) => {
-          const name = v.get('name')
-          if (!production) return save({ name })
-          await post('production', { name, previous })
-          await render()
-        }
+        (v) => save({ name: v.get('name') })
       )
-    }
     case 'chat':
       return chat.toggle()
     case 'draft-story':
       return chat.compose(
-        'Make a new video draft from the current Story. Use my latest edits to the beats, visual ideas and speaker notes, even where they differ from the original arc. Follow the active creative decisions and keep previous drafts.'
+        'Make a new ' +
+          modes[p.mode].toLowerCase() +
+          ' draft from the current Story. Use my latest edits to the beats, visual ideas and speaker notes, even where they differ from the original proposal. Follow the active creative decisions and keep previous drafts.'
       )
     case 'ask-beat':
       return chat.beat(p.beats[i])
@@ -816,14 +1036,6 @@ document.addEventListener('click', async (e) => {
   }
 })
 document.addEventListener('change', (e) => {
-  if (e.target.name === 'output') {
-    const section = ['story', 'direction', 'assets', 'review', 'release', 'history'].includes(page)
-      ? page
-      : 'story'
-    const detail = section === 'direction' ? location.hash.split('/')[3] : ''
-    location.hash = ['p', e.target.value, section, detail].filter(Boolean).join('/')
-    return
-  }
   if (e.target.name === 'assets') {
     const resources = e.target.closest('.beat-resources')
     if (resources)
@@ -863,7 +1075,7 @@ document.addEventListener('drop', (e) => {
   }
   if (!e.dataTransfer.types.includes('Files') || e.target.type === 'file') return
   e.preventDefault()
-  if (p && !modal.open)
+  if (p && !p.projectOnly && !modal.open)
     upload({ review: 'draft', release: 'release' }[page] || 'asset', Array.from(e.dataTransfer.files))
 })
 // A release can be edited in a separate tab. Bring back the updated cards
@@ -889,7 +1101,8 @@ setInterval(async () => {
     const next = await api(decisions ? 'changes?project=' + encodeURIComponent(pid) : 'changes')
     chat.syncPreset(next.presetState)
     syncEditor?.(next.presetState)
-    chat.activity(next.approvals || [], data.projects, next.questions || [])
+    chat.activity(next.approvals || [], [libraryScope, ...data.projects], next.questions || [])
+    showActivity(next)
     const current = new Map(data.projects.map((project) => [project.id, project]))
     if (
       (decisions?.isConnected && String(next.postureRevision) !== decisions.dataset.postureRevision) ||

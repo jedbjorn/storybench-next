@@ -249,3 +249,23 @@
     margin-top: 10px;
   }
 }
+.project-document {
+  align-self: start;
+  min-height: 300px;
+}
+.project-document h4 {
+  margin-bottom: 24px;
+}
+.project-document .prose,
+.project-document blockquote {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.project-document blockquote {
+  margin: 24px 0;
+  padding: 6px 20px;
+  color: #56554f;
+  border-left: 3px solid #e6ab8e;
+}

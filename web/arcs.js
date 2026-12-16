@@ -2,15 +2,15 @@ import { esc, icon, when } from './ui.js'
 
 const letters = ['A', 'B', 'C']
 const route = (projectId, round) =>
-  '#p/' + encodeURIComponent(projectId) + '/arcs' + (round ? '/' + encodeURIComponent(round) : '')
+  '#p/' + encodeURIComponent(projectId) + '/story' + (round ? '/' + encodeURIComponent(round) : '')
 function button(action, label, symbol, primary = false, disabled = false) {
-  const cost = { choose: 'arc-choice-cost', escalate: 'arc-escalation-cost' }[action]
+  const cost = action === 'escalate' && 'arc-escalation-cost'
   return `<button type="button" class="btn${primary ? ' primary' : ''}" data-arc="${action}" ${cost ? 'aria-describedby="' + cost + '"' : ''} ${disabled ? 'disabled' : ''}>${icon(symbol, 16)} ${label}</button>`
 }
 
 function history(projectId, round, rounds) {
-  if (!rounds.length) return ''
-  return `<label class="arc-history"><span>Proposal round</span>
+  if (rounds.length < 2) return ''
+  return `<label class="arc-history">
     <select aria-label="Proposal round" data-arc="history">
       ${rounds
         .map(
@@ -27,21 +27,23 @@ function history(projectId, round, rounds) {
 
 function options(documents, active, chosen) {
   if (!documents.length) return ''
-  return `<div class="arc-options" aria-label="Compare story arcs">${documents
+  return `<div class="arc-options" aria-label="Proposed stories">${documents
     .map(
       (doc, index) => `
-    <button class="arc-option" type="button" data-arc="select" data-index="${index}" aria-pressed="${index === active}" aria-controls="arc-document">
+    <button class="arc-option" type="button" data-arc="select" data-index="${index}" aria-expanded="${index === active}" aria-controls="arc-preview">
       <span class="arc-option-top"><span class="arc-letter">${letters[index]}</span>
-        ${index === chosen ? '<span class="arc-selected">' + icon('check', 14) + ' Chosen</span>' : icon('arrow-up-right', 16)}
+        ${index === chosen ? '<span class="arc-selected">' + icon('check', 14) + ' Chosen</span>' : ''}
       </span>
       <strong>${esc(doc.title)}</strong>
       <span class="arc-summary">${esc(doc.summary)}</span>
+      <span class="arc-see">${index === active ? 'Hide' : 'Preview'} ${doc.beats.length} beats ${icon(index === active ? 'chevron-up' : 'chevron-down', 14)}</span>
     </button>`
     )
     .join('')}</div>`
 }
 
 function inputs(round) {
+  if (round.inputs?.kind === 'slides') return ''
   const sources = round.inputs?.sources ?? []
   const transcript = round.inputs?.transcript
   const draft = round.inputs?.from
@@ -56,7 +58,7 @@ function inputs(round) {
   </details>`
 }
 
-function preview(doc, count, reapply) {
+function preview(doc, count) {
   const rows = doc.beats
     .map(
       ({ title, body }) =>
@@ -67,52 +69,50 @@ function preview(doc, count, reapply) {
         '</li>'
     )
     .join('')
-  const current = count === 1 ? 'your current Story beat' : 'all ' + count + ' Story beats'
   return `<div class="arc-preview">
-    ${
-      reapply
-        ? `<p>“${esc(doc.title)}” will replace ${current}, including notes and asset links.</p>`
-        : `<label class="check"><input type="radio" name="story" value="keep" checked> Keep my beats</label>
-           <p>Your current Story will guide the draft using this arc’s source material.</p>
-           <label class="check"><input type="radio" name="story" value="replace"> Replace with this arc</label>
-           <p>This replaces ${current}, including notes and asset links.</p>`
-    }
-    <p>Your brief and files will stay.</p>
-    <h3>New Story</h3><ol>${rows}</ol>
+    <p>“${esc(doc.title)}” will replace ${count === 1 ? 'your current beat' : 'all ' + count + ' beats'}. You can restore the previous beats, notes and file links later. Your brief stays the same.</p>
+    <ol>${rows}</ol>
   </div>`
 }
 
-function reader(doc, index, state, pending, projectId) {
+const headings = {
+  'TLDR Summary': 'Pitch',
+  Open: 'Opening',
+  Close: 'Ending',
+  'Why this arc': 'Why it works'
+}
+
+function comparison(documents) {
+  return `<div class="arc-comparison" tabindex="0" role="region" aria-label="Compare story options">
+    <table><thead><tr>${documents.map((doc, i) => '<th scope="col">' + letters[i] + ' · ' + esc(doc.title) + '</th>').join('')}</tr></thead>
+    <tbody>${documents[0].sections
+      .slice(1)
+      .map(
+        ({ heading }, i) => `<tr>
+      ${documents.map((doc) => `<td><h4>${esc(headings[heading] ?? heading)}</h4>${doc.sections[i + 1].html}</td>`).join('')}
+    </tr>`
+      )
+      .join('')}</tbody></table>
+  </div>`
+}
+
+function reader(doc, index, state, pending) {
   const { round, chosen } = state
   const isChosen = chosen?.round === round.id && chosen?.index === index
-  return `<article id="arc-document" class="arc-document" aria-labelledby="arc-document-title">
+  const deck = round.inputs.kind === 'slides'
+  return `<article class="arc-document" aria-labelledby="arc-document-title">
     <header class="arc-document-head">
       <div>
-        <div class="arc-document-kicker">Arc ${letters[index]}${isChosen ? ' · Chosen' : ''}</div>
+        <div class="arc-document-kicker">Option ${letters[index]}${isChosen ? ' · Chosen' : ''}</div>
         <h3 id="arc-document-title">${esc(doc.title)}</h3>
       </div>
-      <div class="arc-reader-tools">
-        <div class="arc-reader-buttons">
-          ${button('download', 'Download .md', 'download')}
-          ${isChosen ? button('draft', 'Make draft', 'clapperboard', true, round.stale || pending) : button('choose', 'Choose this arc', 'check', true, round.stale || pending)}
-        </div>
-        ${!isChosen ? '<small id="arc-choice-cost">Choosing is free.</small>' : ''}
-      </div>
+      ${button('choose', isChosen ? 'Reapply beats' : 'Use these beats', 'check', true, round.stale || pending)}
     </header>
-    <div class="arc-story">
-      ${
-        isChosen
-          ? `<span>${state.storyMode ? 'Your current Story guides the draft. Edit or reorder beats before drafting.' : 'Apply this arc to Story to edit its beats.'}</span>
-            <a class="btn" href="#p/${encodeURIComponent(projectId)}/story">${icon('pencil', 16)} Edit Story</a>
-            ${button('reapply', state.storyMode === 'replace' ? 'Reapply to Story' : 'Apply to Story', 'refresh-cw', false, round.stale || pending)}`
-          : `<span>${state.story?.hasAuthoredBeats ? 'Choose whether to keep your beats or replace them with this arc.' : 'Choosing adds the opening, beats and ending to Story for you to edit.'} Your brief stays the same.</span>`
-      }
-    </div>
     <div class="arc-document-body">
       ${doc.sections
         .map(
           ({ heading, html }) => `<section class="arc-section">
-        <h4>${esc(heading === 'TLDR Summary' ? 'Summary' : heading)}</h4><div>${html}</div>
+        <h4>${esc(headings[heading] ?? heading)}</h4><div>${html}</div>
       </section>`
         )
         .join('')}
@@ -120,15 +120,21 @@ function reader(doc, index, state, pending, projectId) {
     ${inputs(round)}
     <div class="arc-document-actions">
       <div class="arc-primary-actions">
-        ${button('discuss', 'Discuss this arc', 'message-circle')}
-        ${button('refine', round.stale ? 'Propose updated arcs' : 'Refine this arc', 'pencil')}
+        ${button('discuss', 'Discuss', 'message-circle')}
+        ${button('refine', round.stale ? 'Suggest updated options' : 'Refine', 'pencil')}
       </div>
       <details class="arc-more">
         <summary>More options ${icon('chevron-down', 14)}</summary>
         <div>
-          ${button('escalate', 'Explore with a stronger model', 'sparkles', false, round.stale)}
-          <small id="arc-escalation-cost">A stronger-model run may cost more and starts only with your approval.</small>
-          ${button('dismiss', 'Dismiss arc selection', 'x', false, pending || state.dismissed)}
+          ${button('download', 'Download .md', 'download')}
+          ${
+            deck
+              ? ''
+              : `
+            ${state.story.hasAuthoredBeats ? button('keep', 'Use sources only', 'film', false, round.stale || pending) : ''}
+            ${button('escalate', 'Explore with a stronger model', 'sparkles', false, round.stale)}
+            <small id="arc-escalation-cost">A stronger-model run may cost more and starts only with your approval.</small>`
+          }
         </div>
       </details>
     </div>
@@ -137,7 +143,7 @@ function reader(doc, index, state, pending, projectId) {
 
 function download(doc, index, round) {
   const link = document.createElement('a')
-  link.download = round.name + '-arc-' + letters[index] + '.md'
+  link.download = round.name + '-option-' + letters[index] + '.md'
   link.href = URL.createObjectURL(new Blob([doc.markdown], { type: 'text/markdown;charset=utf-8' }))
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -150,68 +156,91 @@ export function mountArcs(
   const base = 'arcs/' + encodeURIComponent(project.id)
   const controller = new AbortController()
   let state
-  let index = 0
+  let index
+  let expanded
+  let comparing = false
   let pending = false
   let loadId = 0
 
   function draw() {
-    const { round, rounds, chosen, dismissed } = state
-    const select = chosen?.round === round?.id ? chosen?.index : undefined
+    const { round, rounds, chosen, versions } = state
+    const selected = chosen?.round === round?.id ? chosen?.index : undefined
+    const latest = rounds[0]
+    const refresh = `<button type="button" class="icon-btn" data-arc="reload" aria-label="Refresh story options" title="Refresh story options" ${pending ? 'disabled' : ''}>${icon('refresh-cw', 15)}</button>`
+    if (!round) {
+      host.innerHTML = `<section class="arc-empty">
+        <div><h3>Proposed options</h3>
+        <p>Ask your agent for a few ways to structure ${project.mode === 'slides' ? 'your deck from the brief' : 'your video from footage or a transcript'}.</p></div>
+        <div class="arc-primary-actions">${button('propose', 'Suggest story options', 'sparkles')}${refresh}</div>
+      </section>`
+      changed()
+      return
+    }
+
     host.innerHTML = `<section class="arc-workspace">
       <header class="arc-header">
-        <div><h2>Story arcs</h2>
-          ${round ? `<p>${esc(round.name)}${round.model ? ' · ' + esc(round.model) : ''} · ${esc(when(round.createdAt))}</p>` : ''}
-        </div>
+        <h3><button type="button" data-arc="toggle" aria-expanded="${expanded}" aria-controls="arc-list">
+          ${icon(expanded ? 'chevron-down' : 'chevron-right', 17)} Proposed options
+          <small>${round.documents.length}</small>
+        </button></h3>
+        ${versions?.length ? button('restore', 'Restore previous beats', 'history', false, pending) : ''}
+      </header>
+      <div id="arc-list" ${expanded ? '' : 'hidden'}>
         <div class="arc-header-controls">
           ${history(project.id, round, rounds)}
-          ${button('reload', 'Refresh arcs', 'refresh-cw', false, pending)}
+          <small>${esc(round.model)} · ${esc(when(round.createdAt))}</small>
+          ${refresh}
         </div>
-      </header>
-      ${
-        !round
-          ? `<section class="arc-empty">
-        <span class="arc-empty-icon">${icon('git-branch', 24)}</span>
-        <h3>No story arcs yet</h3>
-        <p>Ask for story options based on your footage or transcript.</p>
-        ${button('propose', 'Propose story arcs', 'message-circle', true)}
-      </section>`
-          : `
         ${round.stale ? `<p class="arc-status" role="status">${icon('triangle-alert', 18)} ${esc(round.reason || 'The inputs for this round have changed.')}</p>` : ''}
-        ${dismissed ? '<p class="arc-status arc-status-neutral" role="status">Selection dismissed. You can still compare the saved arcs.</p>' : ''}
         ${!round.inputs?.transcript && round.inputs?.sources?.length ? `<p class="arc-evidence">${icon('film', 16)} <span><strong>Visual-only round.</strong> The proposals use sampled frames and may miss events between them. Drafts start muted.</span></p>` : ''}
-        ${options(round.documents, index, select)}
-        ${
-          round.documents[index]
-            ? reader(round.documents[index], index, state, pending, project.id)
-            : `
-          <section class="arc-empty"><h3>Saved arcs are unavailable</h3>
-            ${button('propose', 'Propose a new round', 'message-circle', true)}
-          </section>`
-        }
-      `
-      }
+        ${options(round.documents, index, selected)}
+        <div class="arc-controls">
+          ${round.documents.length > 1 ? button('compare', comparing ? 'Close comparison' : 'Compare', 'columns-2') : ''}
+          ${button('propose', 'Suggest story options', 'sparkles')}
+          ${!state.dismissed && (chosen?.round ?? latest.id) === round.id ? button('dismiss', chosen ? 'Clear choice' : 'Dismiss', 'x', false, pending) : ''}
+        </div>
+        <div id="arc-preview">
+          ${
+            comparing
+              ? comparison(round.documents)
+              : round.documents[index]
+                ? reader(round.documents[index], index, state, pending)
+                : ''
+          }
+        </div>
+      </div>
     </section>`
     changed()
   }
 
-  async function load() {
+  async function load(afterChat = false) {
+    if (pending || (afterChat && document.querySelector('dialog[open]'))) return
     const request = ++loadId
     try {
       const result = await api(
-        base + (roundId ? '/' + encodeURIComponent(roundId) : ''),
+        base + (roundId && !afterChat ? '/' + encodeURIComponent(roundId) : ''),
         null,
         controller.signal
       )
       if (controller.signal.aborted || request !== loadId) return
-      if (result.round?.id !== state?.round?.id || !result.round?.documents[index]) {
-        index = result.chosen?.round === result.round?.id ? (result.chosen?.index ?? 0) : 0
+      if (afterChat) {
+        if (result.revision === state?.revision || document.querySelector('dialog[open]')) return
+        if (roundId && roundId !== result.round?.id) {
+          roundId = undefined
+          window.history.replaceState(null, '', route(project.id))
+        }
+      }
+      if (result.round?.id !== state?.round?.id || !result.round?.documents.length) {
+        expanded = !!roundId || (!result.chosen && !result.dismissed)
+        index = roundId ? (result.chosen?.round === roundId ? result.chosen.index : 0) : undefined
+        comparing = false
       }
       state = result
       draw()
     } catch (error) {
-      if (controller.signal.aborted || request !== loadId) return
+      if (controller.signal.aborted || request !== loadId || afterChat) return
       host.innerHTML = `<section class="arc-empty">
-        <h2>Arc round unavailable</h2>
+        <h3>Proposed options unavailable</h3>
         <p role="status">${esc(error.message)}</p>
         ${roundId ? `<a href="${route(project.id)}" class="btn">Latest round ${icon('arrow-right', 16)}</a>` : button('reload', 'Retry', 'refresh-cw')}
       </section>`
@@ -220,7 +249,7 @@ export function mountArcs(
     }
   }
 
-  async function decide(action, story) {
+  async function decide(action, fields = {}) {
     if (pending) return
     pending = true
     loadId++
@@ -230,87 +259,119 @@ export function mountArcs(
         action,
         round: state.round.id,
         revision: state.revision,
-        ...(action === 'choose' && { index, projectRevision: state.story.revision, story })
+        ...(action !== 'dismiss' && { projectRevision: project.revision }),
+        ...(action === 'choose' && { index }),
+        ...fields
       })
       if (controller.signal.aborted) return
       state = result
-      if (action === 'choose') {
-        index = result.chosen.index
-        updated(result.story.revision)
-      }
+      expanded = false
       toast(
         action === 'dismiss'
-          ? 'Arc selection dismissed'
-          : story === 'keep'
-            ? 'Arc chosen · Story kept'
-            : 'Story beats updated'
+          ? 'Options dismissed'
+          : action === 'restore'
+            ? 'Previous beats restored'
+            : fields.story === 'keep'
+              ? 'Sources selected · Story kept'
+              : 'Story beats updated'
       )
+      await updated(result.story.revision)
     } catch (error) {
       if (controller.signal.aborted) return
       toast(error.message)
-      if (error.status === 409) await load()
+      if (error.status === 409) await updated()
     } finally {
       pending = false
-      if (!controller.signal.aborted && state) {
-        draw()
-        host
-          .querySelector(
-            '[data-arc="' + (action === 'choose' && state.chosen ? 'draft' : 'dismiss') + '"]'
-          )
-          ?.focus()
-      }
+      if (!controller.signal.aborted && state) draw()
     }
   }
 
   const click = (event) => {
-    const button = event.target.closest('button[data-arc]')
-    if (!button) return
-    const reapply = button.dataset.arc === 'reapply'
-    const action = reapply ? 'choose' : button.dataset.arc
+    const control = event.target.closest('button[data-arc]')
+    if (!control || pending) return
+    const action = control.dataset.arc
     if (action === 'reload') return void load()
-    const round = state?.round
-    const doc = round?.documents[index]
     if (action === 'propose') {
       return void compose(
-        'Propose story arcs for this production using my footage or transcript. Ask if you need me to select the material.'
+        project.mode === 'slides'
+          ? 'Suggest story options for this slide deck. Use my brief and current beats to propose two or three distinct deck structures. Show them in Story for me to choose before drafting.'
+          : 'Suggest story options for this video using my footage or transcript. Ask if you need me to select the material. Show the options in Story before drafting.',
+        { propose: true }
       )
     }
-    if (action === 'select') {
-      index = Number(button.dataset.index)
+    const { round, versions } = state
+    if (action === 'restore') {
+      return promptForm(
+        'Restore previous beats?',
+        `<label>Saved Story<select name="version">${versions
+          .map(
+            (row) =>
+              `<option value="${row.id}">${esc(when(row.createdAt))} · ${row.count} ${row.count === 1 ? 'beat' : 'beats'} · ${esc(row.first)}</option>`
+          )
+          .join('')}</select></label>
+        <p>Your current beats will be saved first. Restoring brings back notes and links to files still in this production. It clears the current proposal choice.</p>`,
+        'Restore beats',
+        (form) => decide('restore', { version: form.get('version') })
+      )
+    }
+    if (['select', 'toggle', 'compare'].includes(action)) {
+      if (action === 'toggle') expanded = !expanded
+      if (action === 'select') {
+        const next = Number(control.dataset.index)
+        index = index === next ? undefined : next
+        comparing = false
+      }
+      if (action === 'compare') {
+        comparing = !comparing
+        index = undefined
+      }
       draw()
-      host.querySelector('[data-arc="select"][data-index="' + index + '"]')?.focus()
+      host
+        .querySelector(
+          '[data-arc="' +
+            action +
+            '"]' +
+            (action === 'select' ? '[data-index="' + control.dataset.index + '"]' : '')
+        )
+        ?.focus()
       return
     }
+    if (action === 'dismiss') return void decide('dismiss')
+    const doc = round.documents[index]
     if (!doc) return
     if (action === 'download') return download(doc, index, round)
-    if (action === 'choose' && state.story.hasAuthoredBeats) {
-      loadId++
+    if (action === 'keep')
       return promptForm(
-        reapply ? 'Replace Story beats?' : 'Choose this arc?',
-        preview(doc, state.story.count, reapply),
-        reapply ? 'Replace beats' : 'Choose arc',
-        (form) => decide('choose', reapply ? 'replace' : form.get('story'))
+        'Keep your current beats?',
+        '<p>Use the sources from “' +
+          esc(doc.title) +
+          '” for a draft. Your current Story will guide the draft.</p>',
+        'Use sources only',
+        () => decide('choose', { story: 'keep' })
+      )
+    if (action === 'choose') {
+      if (!state.story.hasAuthoredBeats) return void decide('choose')
+      return promptForm('Replace Story beats?', preview(doc, state.story.count), 'Replace beats', () =>
+        decide('choose', { story: 'replace' })
       )
     }
-    if (action === 'choose' || action === 'dismiss') return void decide(action)
     const title = '“' + doc.title + '”'
     const prompts = {
       discuss: 'Let’s discuss ' + title + '. What works here, and what should we reconsider?',
       refine: round.stale
-        ? 'The inputs for ' +
-          title +
-          ' have changed. Check the current footage or transcript and propose a new round.'
+        ? 'The inputs for ' + title + ' have changed. Check the current inputs and propose a new round.'
         : 'Propose a refined version of ' + title + '. Keep the current round available for comparison.',
       escalate:
         'I’d like to explore a stronger-model pass on ' +
         title +
-        '. Explain the expected benefit and ask me for approval before starting it.',
-      draft:
-        'Make a video draft based on my chosen arc, ' +
-        title +
-        '. Follow my latest Story edits and beat order. Ask if any material or treatment needs a decision.'
+        '. Explain the expected benefit and ask me for approval before starting it.'
     }
-    if (prompts[action]) void compose(prompts[action])
+    if (prompts[action]) void compose(prompts[action], context())
+  }
+
+  function context() {
+    if (expanded && state?.round?.documents[index])
+      return { arc: { round: state.round.id, index, revision: state.revision } }
   }
 
   const selectRound = (event) => {
@@ -318,13 +379,11 @@ export function mountArcs(
   }
   host.addEventListener('click', click)
   host.addEventListener('change', selectRound)
-  host.innerHTML = '<p class="arc-loading" role="status">Loading story arcs…</p>'
+  host.innerHTML = '<p class="arc-loading" role="status">Loading story options…</p>'
   void load()
   return {
-    context() {
-      if (state?.round?.documents[index])
-        return { arc: { round: state.round.id, index, revision: state.revision } }
-    },
+    context,
+    refresh: () => load(true),
     close() {
       controller.abort()
       host.removeEventListener('click', click)

@@ -513,6 +513,65 @@ body {
   gap: 4px;
   margin-top: 8px;
 }
+.agent-files,
+.agent-attached {
+  font-size: 12px;
+  color: var(--muted);
+}
+.agent-attached {
+  margin-top: 6px;
+  white-space: normal;
+}
+.agent-attached summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.agent-files {
+  margin: 0 0 8px;
+}
+.agent-files-list {
+  max-height: 12vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.agent-files-list > div,
+.agent-files-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px 3px 9px;
+}
+.agent-files-list > div {
+  color: var(--ink);
+  background: #f5f4f1;
+  border-radius: 8px;
+}
+.agent-files-list > div + div {
+  margin-top: 3px;
+}
+.agent-files-list span {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agent-files-list button {
+  height: 24px;
+  width: 24px;
+}
+.agent-file-warning,
+.agent-upload {
+  display: block;
+  padding: 5px 2px 0;
+  color: var(--muted);
+}
+.agent-controls :is([data-chat='attach'], [data-chat='folder']) {
+  width: 30px;
+  height: 33px;
+  flex: none;
+}
 .agent-presets,
 .agent-presets [role='group'] {
   display: flex;
@@ -611,31 +670,6 @@ body {
     grid-template-columns: 1fr;
   }
 }
-@media (min-width: 901px) and (max-width: 1500px) {
-  .with-agent {
-    --rail: 67px;
-  }
-  .with-agent .rail {
-    padding: 25px 10px;
-  }
-  .with-agent .rail .nav span,
-  .with-agent .rail .root span,
-  .with-agent .rail .root svg:last-child,
-  .with-agent .rail .recent h4,
-  .with-agent .rail .recent p {
-    display: none;
-  }
-  .with-agent .rail .brand {
-    font-size: 0;
-    margin: 0 0 32px;
-    gap: 0;
-    justify-content: center;
-  }
-  .with-agent .rail .nav,
-  .with-agent .rail .root {
-    justify-content: center;
-  }
-}
 @media (min-width: 901px) and (max-width: 1270px) {
   .with-agent main {
     padding: 24px 19px;
@@ -654,6 +688,15 @@ body {
   }
   .with-agent .rv-versions {
     min-width: 140px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1030px) {
+  .with-agent .columns:not(.storage) > .stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .with-agent .tabs {
+    gap: 10px;
+    font-size: 13px;
   }
 }
 @media (max-width: 900px) {

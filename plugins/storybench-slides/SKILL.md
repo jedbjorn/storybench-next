@@ -11,9 +11,16 @@ On macOS, use the bundled tools and Homebrew PATH from pipeline_skill for
 every command and worker. Verify deck.py check --deep before rendering.
 On Windows, use the Windows tools from pipeline_skill and run `python` in
 PowerShell.
-Use its shared story and assets. Read style and unresolved feedback for slide work.
+Use the production’s current Story and assets. Read style and unresolved feedback for slide work.
 When converting a video, reuse the transcript for speaker notes and preserve footage.
 Use video_ingest with transcribe:true for offline speech when needed. Keep audio local.
+
+For requested story options, propose two or three deck structures from the
+brief and current beats. No video evidence is required. If `story_options` is
+available, read its latest revision and submit the Markdown documents with
+that baseRevision. Include the parent round when refining. Leave the choice
+to the creator in Story and stop before drafting. When asked for a draft,
+follow the latest Story edits and beat order over any earlier proposal.
 
 Read visualIdea and speakerNotes for each beat. If a custom diagram would
 explain the idea, sketch an original SVG around that relationship. Use the

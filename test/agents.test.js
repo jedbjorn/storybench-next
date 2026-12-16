@@ -71,10 +71,11 @@ test('stdio lifecycle, creation, style layering, scoped handoff and concurrent h
     projectId,
     revision: p.revision,
     beats: [{ title: 'Inspect the controls' }],
-    mode: 'slides',
+    mode: 'video',
     style: { voice: 'Technical', privacy: 'Hide dashboard IDs' }
   })
-  assert.equal(updated.mode, 'slides')
+  assert.equal(updated.mode, 'video')
+  await assert.rejects(call('update_project', { projectId, revision: updated.revision, mode: 'slides' }))
   assert.equal((await get('story')).items[0].title, 'Inspect the controls')
   await assert.rejects(call('update_project', { projectId, revision: p.revision, mode: 'video' }))
   const style = await get('style')
@@ -353,7 +354,7 @@ test('explicit plugin intermediate registration reclaims the cut in place and pr
     assert.ok(files.some((file) => file.path === required))
 })
 
-test('local proofs and optional Canva metadata stay local, preserve human choice and survive mode changes', async (t) => {
+test('local proofs and optional Canva metadata stay local, preserve human choice and survive additional exports', async (t) => {
   const root = temp(t)
   const { client, call } = await start(root, temp(t))
   t.after(() => client.close())
@@ -414,7 +415,7 @@ test('local proofs and optional Canva metadata stay local, preserve human choice
     editUrl: url,
     page: 1
   })
-  await store.update(projectId, { choice: local.fileId, mode: 'slides' }, 'user', first.revision)
+  await store.update(projectId, { choice: local.fileId }, 'user', first.revision)
   const second = await register(exported, { title: 'Export', source: 'canva', page: 2, editUrl: url })
   await register(exported, { title: 'Export two', source: 'canva', page: 2, editUrl: url })
   const latest = await get()
@@ -803,4 +804,126 @@ test('agents can prepare publishing materials only on a fresh staged video relea
   await store.deliverable(projectId, release.id, { consumed: true })
   assert.equal((await discover(release.id)).items[0].releaseState, 'consumed')
   await assert.rejects(revise(release.id, { description: 'Reopen the release' }), /staged video release/)
+})
+
+test('fresh production chats and MCP share project guidance, never sibling Stories', async (t) => {
+  const { handoff } = await import('../lib/chat-context.js')
+  const root = temp(t)
+  const store = new Store(root)
+  t.after(() => store.close())
+  const { client, call } = await start(root, temp(t))
+  t.after(() => client.close())
+  const project = await store.create({
+    name: 'Field notes',
+    projectOnly: true,
+    brief: 'Explain the evidence.'
+  })
+  await store.update(project.id, { style: { voice: 'Conversational', privacy: 'Hide addresses' } })
+  await store.configure({ style: { privacy: 'Remove GPS' } })
+  const video = await store.createOutput(project.id, {
+    mode: 'video',
+    name: 'Lab',
+    brief: 'Show the test.'
+  })
+  const slides = await store.createOutput(project.id, {
+    mode: 'slides',
+    name: 'Lab',
+    brief: 'Explain the data.'
+  })
+  await store.update(slides.id, { style: { voice: 'Formal', privacy: 'Remove names' } })
+  const other = await store.create({
+    name: 'Outside',
+    projectOnly: true,
+    initial: { name: 'Lecture', mode: 'slides' }
+  })
+  const sharedRef = await store.reference(project.id, 'add', {
+    title: 'Palette',
+    role: 'example',
+    url: 'https://example.com/palette'
+  })
+  const read = (projectId, scope) => call('project_context', { projectId, scope })
+  const prompt = async (id) => {
+    const p = await store.get(id)
+    return JSON.parse(
+      handoff(p, store.projectFolder(id), { mode: p.mode, page: 'story' }).brief.split('\n')[1]
+    )
+  }
+  for (const entry of [slides, video]) {
+    const p = await store.get(entry.id)
+    const surface = { mode: entry.mode, page: 'story' }
+    const folder = store.projectFolder(entry.id)
+    const proposal = handoff(p, folder, { ...surface, propose: true }).brief
+    assert.doesNotMatch(proposal, /manual_video|style_references|register_artifact/)
+    assert.match(proposal, /project_context/)
+    assert.match(handoff(p, folder, surface).brief, /style_references/)
+    const context = await prompt(entry.id)
+    assert.equal(context.project, project.name)
+    assert.equal(context.production, entry.name)
+    assert.equal(context.projectBrief, 'Explain the evidence.')
+    assert.equal(context.story.brief, entry.brief)
+    const { targets } = await read(entry.id, 'summary')
+    assert.deepEqual(
+      targets.filter((path) => path.startsWith('Drafts/')),
+      [entry.mode === 'video' ? 'Drafts/Video' : 'Drafts/Slides']
+    )
+    assert.equal((await read(entry.id, 'story')).projectBrief, context.projectBrief)
+    assert.equal(
+      (await call('style_references', { projectId: entry.id, shared: true })).items[0].id,
+      sharedRef.id
+    )
+  }
+  const ready = await store.reference(project.id, 'prepare', citation(sharedRef))
+  const inspection = await call('style_references', {
+    projectId: slides.id,
+    shared: true,
+    id: sharedRef.id,
+    includeStyle: true
+  })
+  assert.match(inspection.handoff.report, /shared: true/)
+  assert.equal(inspection.style.voice, 'Formal')
+  assert.equal(inspection.style.privacy, 'Remove GPS\nHide addresses\nRemove names')
+  const finding = { shared: true, ...citation(ready), findings: 'Teal background.' }
+  await assert.rejects(call('record_findings', { ...finding, projectId: other.id }))
+  await call('record_findings', { ...finding, projectId: video.id })
+  const shared = await call('style_references', { projectId: slides.id, shared: true, id: sharedRef.id })
+  assert.equal(shared.items[0].findings, finding.findings)
+  assert.equal((await prompt(other.id)).projectBrief, undefined)
+  assert.equal((await call('style_references', { projectId: other.id, shared: true })).total, 0)
+  assert.equal((await read(video.id, 'style')).effective.voice, 'Conversational')
+  const { effective } = await read(slides.id, 'style')
+  assert.equal(effective.voice, 'Formal')
+  assert.equal(effective.privacy, 'Remove GPS\nHide addresses\nRemove names')
+  const path = join(store.projectFolder(project.id), 'PROJECT.md')
+  writeFileSync(path, 'Changed in an editor')
+  assert.equal((await prompt(video.id)).projectBrief, 'Changed in an editor')
+  await assert.rejects(
+    store.projectBrief(project.id, { brief: 'Clobber', previous: 'Explain the evidence.' }),
+    { status: 409 }
+  )
+  assert.equal(readFileSync(path, 'utf8'), 'Changed in an editor')
+  assert.equal((await read(video.id, 'summary')).projectBrief, 'Changed in an editor')
+
+  const empty = await store.create({ name: 'Empty', projectOnly: true })
+  const list = await call('workspace_overview', { projectsOnly: true, search: 'empty' })
+  assert.deepEqual(list.items, [{ parentId: empty.id, name: 'Empty' }])
+  const companion = { sourceId: slides.id, mode: 'video', name: 'Companion' }
+  await assert.rejects(call('create_production', { parentId: empty.id, ...companion }), /this project/)
+  const copy = await call('create_production', { parentId: project.id, ...companion })
+  assert.equal(copy.parentId, project.id)
+  assert.equal((await read(copy.id, 'story')).brief, slides.brief)
+  assert.equal(
+    (await read(copy.id, 'style')).effective.privacy,
+    'Remove GPS\nHide addresses\nRemove names'
+  )
+  const manifest = join(store.projectFolder(project.id), '.storybench.json')
+  const owner = JSON.parse(readFileSync(manifest, 'utf8'))
+  owner.outputIds = owner.outputIds.filter((id) => id !== slides.id)
+  writeFileSync(manifest, JSON.stringify(owner))
+  assert.equal((await prompt(slides.id)).projectStyleUnavailable, true)
+  const missing = await read(slides.id, 'style')
+  assert.equal(missing.effective, undefined)
+  assert.match(missing.instruction, /reconnect/)
+  const guide = await call('pipeline_skill', { projectId: slides.id, mode: 'slides', step: 'build' })
+  assert.equal(guide.projectStyleUnavailable, true)
+  assert.equal(guide.tools, undefined)
 })

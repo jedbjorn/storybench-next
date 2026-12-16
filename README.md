@@ -1,18 +1,18 @@
-# Storybench 3.2.0
+# Storybench 3.3.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
 
-Plan a video and a presentation from one brief. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
+Organize videos and slide decks in a project. Give your agent a shared creative brief and shape each production’s story independently. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
 **[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/latest)
 
-**Updating from 2.x or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install. Reopen Storybench and refresh any old browser tabs. Version 3 starts everyone on **Balanced**. It ignores earlier model choices and keeps your productions and chat history.
+**Updating from 2.x or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install. Reopen Storybench and refresh any old browser tabs. Version 3 starts everyone on **Balanced**. Use a fresh library to try the new project layout. There is no automatic conversion of older mixed-format work.
 
 ## First five minutes
 
 1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
-2. **Try the sample.** Choose **Try sample deck → Create sample**. If you already have productions, choose **New production** first. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
+2. **Try the sample.** Choose **Try sample deck → Create sample**. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
 
@@ -42,19 +42,38 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Report a bug or suggest an improvement](https://github.com/jedbjorn/storybench-next/issues/new?template=feedback.md). A short description of what you tried and what got in the way is enough. Issues are public. Use the sample production to reproduce a problem if your own project contains confidential material.
 
+## Start a project
+
+[Walk through a video and a companion deck](docs/projects.md)
+
+Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Expand **Production details** to give the first production a different name, pick a template or add a brief.
+
+- Use **Project brief** to describe the audience, goals and tone in `PROJECT.md`. This is optional. Your agent reads it across the project.
+- Open **Style & memory** to set shared defaults, add references and see what the agent has learned.
+- Use **Shared assets** to keep reusable files. **Use in production** copies a file into a video or deck so you can edit it independently.
+- Switch productions under **Videos** and **Decks**. Choose the project name to see its overview and restore archived productions. **All projects** returns to the library. **Continue working** reopens the most recent production and tab.
+
 ## Keep creative decisions across episodes
 
-Tell the agent “For this series, open with the result.” Choose **New output** for the next episode. It has its own Story, files, chat and drafts. The production’s creative decisions carry over. Say “for this episode only” to make an exception.
+Tell the agent “For this series, open with the result.” Choose **Add production** for the next episode. It has its own Story, files, chat and drafts. The project’s creative decisions carry over. Say “for this episode only” to make an exception.
 
-Your agent can also learn from repeated corrections and the reasons you give for a choice. Open **Style → Decisions** to see what applies. Entries marked **Learned preference** guide the agent, and your own decisions take priority. Choose **Retire** to stop using a preference. Editing it or restoring it from **Decision history** makes it one of your own decisions. [How creative decisions work](docs/creative-decisions.md)
+Your agent can also learn from repeated corrections and the reasons you give for a choice. Open **Style & memory → Memory** for the project, or **Style → Decisions** inside a production to see local exceptions too. Entries marked **Learned preference** guide the agent, and your own decisions take priority. Choose **Retire** to stop using a preference. Editing it or restoring it from **Decision history** makes it one of your own decisions. [How creative decisions work](docs/creative-decisions.md)
 
 ## Choose the story before making a cut
 
-Start with footage alone or add notes and beats in **Story**. Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” Open **Arcs** to compare the summary, opening, beats, close and rationale. Ask the coordinator to combine ideas or try another hook. Choose one in the app, edit the resulting Story beats and ask for a cut. [Try the full workflow](docs/arc-proposals.md).
+Start with footage alone or add notes and beats in **Story**. Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” In **Story → Proposed options**, compare the opening, beats, ending and reasoning. For a deck, choose **Suggest story options** to get alternative outlines from your brief. Ask the coordinator to combine ideas or try another hook. Choose one in the app, edit the resulting Story beats and ask for a cut. [Try the full workflow](docs/arc-proposals.md).
 
-![Three story proposals made from one synthetic recording](docs/story-arcs.png)
+![Comparing two proposals in Story](docs/story-options.png)
 
 Sonnet or Sol proposes options by default. After your decision, a designer plans the cut, an assembly worker builds it and a reviewer checks the actual output. Precise fixes reuse the timeline and unchanged shots. For [silent footage](docs/video-scout.md), Storybench can sample scenes or make numbered grids locally and ask before sharing frames for proposals.
+
+## Delegate setup and filing
+
+On **Projects**, open **Agent** to create and organize projects. Open a project's overview to work within that project, or open a production to work on just that video or deck. Choose **Attach files** or **Attach folder** and ask the agent to import and organize your selection.
+
+Try “Create a video for each recording and a companion deck for each video. Transcribe the recordings and suggest two outlines per production.” Or ask “Check staged releases in this project. Show me which are unclassified and which still need descriptions.”
+
+[Agent administration and file handling](docs/projects.md#8-delegate-the-filing)
 
 ## Talk to your agent beside the draft
 
@@ -76,7 +95,7 @@ Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer q
 
 ## Try a live presentation
 
-Select **New production → Try sample deck → Create sample**. The Tideglass Line is an original three-slide story with nine SVG reveals, editable sources and speaker notes. You can also open the [offline deck](examples/line-atlas/README.md) directly from disk. The sample needs no agent or plugin installation.
+Select **Projects → Try sample deck → Create sample**. The Tideglass Line is an original three-slide story with nine SVG reveals, editable sources and speaker notes. You can also open the [offline deck](examples/line-atlas/README.md) directly from disk. The sample needs no agent or plugin installation.
 
 ![Reviewing the completed route in The Tideglass Line](docs/sample-review.png)
 
@@ -90,12 +109,12 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 ## Try a walkthrough
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
-2. Set **Global style** for the library and override individual fields in **Style**. The project wins over library defaults, then the template fills any gaps. Privacy instructions accumulate. Clear an override to inherit again.
+2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
-6. Switch to **Slides**. Use **Agent brief** on the story to request a live presentation from the same beats. Your agent and pipeline do the adaptation and rendering. Each build belongs in a fresh draft folder.
-7. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** to prepare missing title options, a description and three Canva thumbnails, or **Not now** to work manually.
+6. Choose **Production actions → Create companion slide deck**. Your brief, beats and attached source files and assets are copied. Edit the new Story and choose **Make draft** to request a live presentation. Each build belongs in a fresh draft folder.
+7. Return to your video in the sidebar. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** to prepare missing title options, a description and three Canva thumbnails, or **Not now** to work manually.
 8. Open a release card in its own tab. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
@@ -104,7 +123,7 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 
 Storybench includes its own [video and slide plugins](docs/native-plugins.md). Your agent can use its own readers, local plugin tools or other integrations you choose. Storybench needs no provider account.
 
-1. Open **Global style → References** for your library or **Style → References** within a production. Drop a brand guide, screenshot or video, paste a web address, or select an existing production file with **Use asset**.
+1. Open **Global style → References** for your library, **Style & memory → References** for your project or **Style → References** within a production. Drop a brand guide, screenshot or video, paste a web address, or select an existing production file with **Use asset**.
 2. Mark each source as **Requirement**, **Example** or **Inspiration**. A useful note for a walkthrough might be “Follow our PDF for colours. Borrow only the pacing of this video. Skip the intro.”
 3. Click **Prepare** on the sources you want analyzed. **Copy agent brief** and paste it into your connected agent. You can close the app while the agent works. Storybench never fetches saved URLs. Give your agent permission separately to use websites or external services.
 4. Open **Findings** on a reference to see what the agent picked up. These findings guide the work and leave your **Profile** unchanged. You can edit the profile directly at any time.
@@ -113,11 +132,11 @@ The agent can reuse saved findings between sessions. For a changed website, use 
 
 ## Compare options without leaving the library
 
-Search **Productions** for production names, filenames, tags, publishing copy or open feedback across the library. Results take you to the matching review, release or asset. Use Back to return to your search.
+Search **Projects** for project and production names, filenames, tags, publishing copy or open feedback across the library. Results take you to the matching review, release or asset. Use Back to return to your search.
 
 **Assets** groups clips, thumbnails, images, audio, text, JSON, documents and other files. Filter by type or location, or search the whole collection by file name, folder or tag. Selections stay checked when you switch groups. Linked thumbnails and their originals appear together. Grouping leaves files in their existing folders.
 
-Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. The selection follows you between modes. Replacing the selected file on disk clears that choice.
+Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. Replacing the selected file on disk clears that choice.
 
 Canva is optional. Ask your agent to supply local proofs and, if you opt in to its Canva connector, approved edit links or locally saved page exports. A local proof can differ from a Canva import. Storybench displays the supplied source label and opens **Edit in Canva** only when clicked. The app has no Canva login, automatic sync or upload. See [the agent workflow](docs/agents.md).
 
@@ -125,7 +144,7 @@ Canva is optional. Ask your agent to supply local proofs and, if you opt in to i
 
 ## Keeping your work
 
-Open the folder beside a production title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
+Choose **Production actions → Open folder** beside the title to see the actual files. Back up the entire library including hidden JSON manifests. History is an activity log. Use fresh filenames to keep versions. Renaming a file outside Storybench can break its attachments. [Storage and retention](docs/storage.md) explains the layout and recovery limits.
 
 **Mark consumed** shows the unused files Storybench can remove and their total size. The three-day cleanup option starts checked when eligible files exist. Clear it to keep everything. To cancel later, open **Edit usage** or move the release back to Staged. Deletion is permanent. Pin anything an external editor still uses.
 
@@ -159,7 +178,7 @@ The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. 
 
 ### Measuring editing and agent usage
 
-All three presets support [video revisions with delegated workers](docs/iteration.md). Explore [story arcs](docs/arc-trials.md) in chat before rendering, reuse the transcript brief and existing cuts, and see [measured worker costs](docs/iteration-trials.md) and [render reuse](docs/revision-benchmark.md).
+All three presets support [video revisions with delegated workers](docs/iteration.md). Explore [story options](docs/arc-trials.md) in chat before rendering, reuse the transcript brief and existing cuts, and see [measured worker costs](docs/iteration-trials.md) and [render reuse](docs/revision-benchmark.md).
 
 Storybench includes [local video editing and audio analysis](docs/video-editing.md), [rendering and verification](docs/video-render.md), [per-turn token counts and production exports](docs/usage.md), and [repeatable editing and worker trials](docs/efficiency.md). The live trials use a model subscription and run only when requested explicitly.
 

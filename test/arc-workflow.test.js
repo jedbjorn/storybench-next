@@ -121,7 +121,7 @@ async function fixture(t) {
         const active = await state()
         await assert.rejects(
           choose({ action: 'dismiss', revision: active.revision, round: active.round.id }),
-          /cut is using the selected arc/
+          /cut is using the selected story option/
         )
         assert.equal((await state()).revision, active.revision)
         const result = await call('video_rough_cut', {

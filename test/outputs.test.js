@@ -70,8 +70,8 @@ test('existing folders become first outputs without moving media or importing th
     page: 'story'
   })
   const data = JSON.parse(context.brief.split('\n')[1])
-  assert.equal(data.output, 'One')
-  assert.equal(data.production, 'Harbour')
+  assert.equal(data.production, 'One')
+  assert.equal(data.project, 'Harbour')
   assert.equal(data.story.brief, 'New')
 })
 
@@ -92,10 +92,10 @@ test('links survive folder renames, and a one-sided link cannot import other pro
   const fake = JSON.parse(await readFile(file, 'utf8'))
   await writeFile(file, JSON.stringify({ ...fake, productionId: p.id }))
   const forged = store.projectFolder(outsider.id)
-  assert.throws(() => readPostures(forged, outsider.id), /missing its production link/)
+  assert.throws(() => readPostures(forged, outsider.id), /missing its project link/)
   assert.throws(
     () => changePosture(forged, outsider.id, { ...change, revision: 1 }),
-    /missing its production link/
+    /missing its project link/
   )
   const state = await store.catalog()
   assert.ok(state.warnings.some((w) => w.includes('Other')))

@@ -90,6 +90,43 @@ test('Two clients saving one revision produce one success and one conflict', asy
   assert.equal(history.at(-1).actor, 'user')
 })
 
+test('Projects expose one roster and protect the shared brief and asset copy routes', async (t) => {
+  const { get, post, add, store } = await localServer(t)
+  const project = await (await post('create', { name: 'Atlas', projectOnly: true })).json()
+  const production = await (await post('output/' + project.id, { name: 'Tour', mode: 'slides' })).json()
+  const route = 'project-brief/' + project.id
+  const edit = { brief: 'Show the route.', previous: '' }
+  assert.equal((await post(route, edit, { Origin: '' })).status, 403)
+  assert.equal((await post('project-brief/' + production.id, edit)).status, 400)
+  assert.equal((await get('/api/project-brief/' + production.id)).status, 400)
+  assert.deepEqual(await (await get('/api/' + route)).json(), { brief: '' })
+  assert.deepEqual(await (await post(route, edit)).json(), { brief: edit.brief })
+  const file = path.join(store.projectFolder(project.id), 'PROJECT.md')
+  assert.equal(await fs.readFile(file, 'utf8'), edit.brief)
+  await fs.writeFile(file, 'Independent edit')
+  assert.equal((await post(route, { brief: 'Lost', previous: edit.brief })).status, 409)
+  assert.deepEqual(await (await get('/api/' + route)).json(), { brief: 'Independent edit' })
+
+  const image = await add(project.id, 'asset', 'Map.png', 'Project image')
+  const copy = 'copy-asset/' + production.id
+  const input = { fileId: image.id, revision: production.revision }
+  assert.equal((await post(copy, input, { Origin: '' })).status, 403)
+  const result = await (await post(copy, input)).json()
+  assert.equal((await post(copy, input)).status, 409)
+  assert.equal(await (await get('/media/' + production.id + '/' + result.id)).text(), 'Project image')
+  const { projects } = await (await get('/api/state?project=' + production.id)).json()
+  const owner = projects.find((p) => p.id === project.id)
+  assert.deepEqual(
+    owner.production.outputs.map((p) => p.id),
+    [production.id]
+  )
+  assert.deepEqual(
+    owner.files.map((file) => file.id),
+    [image.id]
+  )
+  assert.equal(projects.find((p) => p.id === production.id).production, undefined)
+})
+
 test('Media supports seeking, suffixes, HEAD, downloads and sandboxed user content', async (t) => {
   const { get, post, create, add } = await localServer(t)
   const { id } = await create()

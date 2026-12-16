@@ -11,13 +11,13 @@ On macOS, use the bundled tools and Homebrew PATH from pipeline_skill for
 every command and worker. Run the returned check command at setup.
 On Windows, use the Windows tools from pipeline_skill and run `python` in
 PowerShell. The Windows thumbnail guide renders individual local JPG proofs.
-Use its shared story and assets. Read style and unresolved feedback for video work.
+Use the production’s current Story and assets. Read style and unresolved feedback for video work.
 When converting from slides, consult approved deck material and retain slide files.
 
 For an open story, use video_ingest for local metadata and transcribe:true
 for missing speech evidence. If delegate_iteration is available, request scope arcs.
 Use transcript with optional source or, for silent footage, sources with
-glance:true. Get clearance before sharing frames. Stop for review in Arcs.
+glance:true. Get clearance before sharing frames. Stop for review in Story under Proposed options.
 Revise proposals in chat with video_arcs. Only the creator can choose. Wait
 for a production request before cutting. For precise changes prefer fix.
 If manual_video is present, request the needed operation first for its schema.
@@ -67,7 +67,7 @@ prefer delegate_iteration. For an open-ended story or major rethink, use
 scope arcs with source and transcript or from. Set glance only for new footage
 cleared for sharing source thumbnails. Present the options, evidence and
 trade-offs, invite changes and end the turn. Discuss refinements in chat.
-Once the creator chooses, carry the agreed beats into request and reuse
+Once the creator chooses, follow their latest Story edits and beat order. Reuse
 the saved brief name. Skip exploration for a direct cut or a precise fix.
 
 Use scope first-cut with source

@@ -24,6 +24,7 @@ const modes = {
   unfiltered: lead,
   video: { ...lead, STORYBENCH_CHAT_MODE: 'video', STORYBENCH_CHAT_PAGE: 'story' },
   slides: { STORYBENCH_TURN: token, STORYBENCH_CHAT_MODE: 'slides', STORYBENCH_CHAT_PAGE: 'story' },
+  deckOptions: { STORYBENCH_TURN: token, STORYBENCH_CHAT_MODE: 'slides', STORYBENCH_CHAT_PAGE: 'arcs' },
   arcs: { ...lead, STORYBENCH_CHAT_MODE: 'video', STORYBENCH_CHAT_PAGE: 'arcs' },
   worker,
   transcriptArcs: {
@@ -82,6 +83,7 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   const tools = {}
   for (const [mode, scope] of Object.entries(modes)) tools[mode] = await catalogue(root, id, scope)
   const lists = Object.fromEntries(Object.entries(tools).map(([mode, list]) => [mode, names(list)]))
+  for (const list of Object.values(lists)) assert.ok(!list.includes('create_production'))
   assert.ok(lists.unfiltered.includes('workspace_overview'))
   assert.ok(!lists.video.includes('workspace_overview'))
   assert.ok(
@@ -91,11 +93,24 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   )
   assert.ok(lists.slides.includes('video_transcript') && lists.slides.includes('pipeline_skill'))
   assert.ok(!lists.slides.includes('render_video') && !lists.slides.includes('video_scout'))
-  for (const mode of ['unfiltered', 'slides', 'video', 'arcs'])
+  for (const mode of ['unfiltered', 'slides', 'deckOptions', 'video', 'arcs'])
     assert.ok(lists[mode].includes('record_posture'))
   assert.ok(!lists.worker.includes('record_posture'))
-  for (const [mode, list] of Object.entries(lists))
-    assert.equal(list.includes('record_observation'), ['slides', 'video', 'arcs'].includes(mode))
+  for (const [mode, list] of Object.entries(lists)) {
+    assert.equal(
+      list.includes('record_observation'),
+      ['slides', 'deckOptions', 'video', 'arcs'].includes(mode)
+    )
+    assert.equal(list.includes('story_options'), ['slides', 'deckOptions'].includes(mode))
+  }
+  assert.deepEqual(lists.deckOptions, [
+    'ask_creator',
+    'pipeline_skill',
+    'project_context',
+    'record_observation',
+    'record_posture',
+    'story_options'
+  ])
   assert.deepEqual(lists.arcs, [
     'agent_status',
     'ask_creator',
@@ -228,7 +243,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
           const ready = await call('wait_for_workers')
           assert.equal(ready.workers.length, 1)
           assert.equal(ready.workers[0].status, 'Completed')
-          run.onText('The proposals are available in Arcs.')
+          run.onText('The proposals are available in Story.')
         }
       } finally {
         await connection.close()
@@ -269,7 +284,7 @@ test('a sidebar Arc request launches a scoped worker and saves its pitches witho
   let state = await post(chat, {
     action: 'send',
     text: 'Use plain language throughout this production. I love the pause after a reveal because I need time to think. Propose story arcs.',
-    surface: { mode: 'video', page: 'arcs' }
+    surface: { mode: 'video', page: 'story', propose: true }
   })
   for (let i = 0; state.live && i < 100; i++) {
     await delay(100)

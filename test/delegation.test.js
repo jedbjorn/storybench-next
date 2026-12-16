@@ -164,7 +164,7 @@ test('Balanced routes editorial work immediately and Eco and Quality retain thei
       ['lead', 'Main chat'],
       ['design', 'Creative design'],
       ['bulk', 'Edit assembly and technical checks'],
-      ['research', 'Briefs and story arcs'],
+      ['research', 'Briefs and story options'],
       ['review', 'Output QA']
     ]
   )

@@ -1,0 +1,79 @@
+# From a video to a companion deck in one project
+
+Use a project for work that shares an audience or creative direction. A production is one video or one slide deck. Each has its own Story, chat, assets, drafts, feedback and releases.
+
+## 1. Start a project
+
+In **Projects**, choose **New project** and enter *Practical AI*. Choose **Video**. Open **Production details** to name the video *Local models* and add a short production brief such as “Show a live test.” Choose **Create project**. You land in the video’s **Story**.
+
+You can also start with **Slide deck** or **Empty project**. An empty project opens its overview. Choose **Add production** when you’re ready. No agent setup or brief is required to start.
+
+## 2. Tell the agent what carries forward
+
+Select **Project brief** in the sidebar. Describe who you’re making this for and what your work has in common. Choose **Save project brief**. You can edit the same text in `PROJECT.md` in the project folder. Every production in the project uses it, so leave out private details you wouldn’t send to your agent.
+
+![A brief for a series about running AI models locally](project-brief.png)
+
+Open **Style & memory**. In **Profile**, set a default voice such as “Conversational and direct.” In **Memory**, add a decision to lead with a demonstration. In **References**, you can add a brand guide or other visual examples. [Learned preferences](creative-decisions.md) appear in Memory as you give feedback. They leave the project brief intact.
+
+Select *Local models* under **Videos**. Open **Style** to see inherited defaults. Use **Decisions** to add an exception and choose **This production only** if it applies to just this video.
+
+## 3. Gather the material
+
+Choose **Shared assets → Add files** for a reusable chart or logo. Choose **Use in production**, select *Local models*, and confirm **Copy to production**. The production gets a separate file. You can also start in the production’s **Assets** tab and choose **Use shared assets**.
+
+Add footage directly in the video’s **Assets**. To compare thumbnails, use **Compare images**. The selected image belongs to this production.
+
+## 4. Shape the Story
+
+Open **Story**, choose **Add beat**, and give it a title such as “Run the benchmark.” Expand **Attach resources** and select the chart. Add a visual idea or speaker notes if helpful.
+
+For alternatives, choose **Suggest story options**. Review the request and send it in **Agent**. A deck can start from a brief alone. For video, supply a recording, timed transcript or prior cut. Compare the proposals and ask for refinements before choosing **Use these beats**. You can [restore previous beats](arc-proposals.md#restore-previous-beats) after replacing them.
+
+![Two proposed story options with one open for review](story-options.png)
+
+Edit the chosen beats as needed. **Make draft** prepares a message using the current Story. You choose when to send it.
+
+## 5. Adapt the video into a deck
+
+Open the **…** menu beside the production title and choose **Create companion slide deck**. Name it *Benchmark workshop*. The deck starts with copies of the brief, beats, visual ideas, notes and attached assets and sources. Privacy requirements carry over. Drafts, reviews and chats stay with the video. Large recordings take additional disk space.
+
+![The new deck has its own Story and a link back to the original video](project-deck.png)
+
+Change a beat in the deck, then switch to *Local models* under **Videos**. The original beat is unchanged. For another production in the same format, choose **Duplicate production**. To start fresh with just the shared project direction, choose **Add production**.
+
+## 6. Review, release and return
+
+- Use **Review** to inspect a draft, mark a video frame or a slide reveal, and leave feedback. The agent can see feedback in the current production.
+- In **Release**, check the files prepared for delivery. **History** records activity in the current production.
+- Select the project name to see its overview. **Archive production** removes an item from the sidebar. Expand **Archived productions** in the overview to restore it.
+
+![Project overview showing one video and one slide deck](project-overview.png)
+
+Choose **All projects** to return to the library. **Continue working** reopens your last production and tab in this browser. Search for other projects, productions or files here. A project card takes you straight to the most recent production in that project. Select the project name in the sidebar for the overview.
+
+![The library with a shortcut back to the video's History tab](project-library.png)
+
+## 7. Switch productions on a small screen
+
+Open the sidebar using the button at the top left. Choose a production under **Videos** or **Decks**, or type part of its name in **Find production**. The sidebar closes when you select one. The icons beside a production show when its agent is working, needs permission or has a question. Open **Settings** for **Global style**, **Connect agents**, **Storage** and **Updates**.
+
+![Mobile sidebar with the video and companion deck](project-mobile-nav.png)
+
+## 8. Delegate the filing
+
+Open **Agent** where you want the work done. Check the scope above the message before sending.
+
+| Where you open Agent | Example request |
+| --- | --- |
+| Projects | “Create Practical AI. Add a video for each recording and a companion slide deck for each video.” |
+| Project overview | “Import these recordings as sources in their corresponding videos. Check for audio and transcribe the English speech.” |
+| Production | “Review my staged videos and label the three interview clips as short form. Leave anything ambiguous unclassified.” |
+
+Choose **Attach files** or **Attach folder**. Select up to 100 files per batch, explain what to do with them and send the message. A folder selection supplies the chosen files. It grants no ongoing access to that folder. File names and your message go to your selected agent. Transcription runs locally with the installed speech tools. Requested transcript excerpts can be sent to the agent.
+
+![Library agent with a shared project file attached](library-agent.png)
+
+Storybench stages local copies in the library inbox. They remain available to that scope for 24 hours. Storybench removes expired copies on subsequent inbox access. Allow space for both the temporary upload and the imported file. Originals remain in place. If content already exists in the destination's assets or sources, the import reports a duplicate. Review the agent's report and retry only failed items.
+
+Ask “What is missing from each staged release in this project?” The agent can check formats, tags and missing materials, and prepare titles, descriptions and registered thumbnails. You select the final title and thumbnail, stage drafts, mark releases consumed and publish.

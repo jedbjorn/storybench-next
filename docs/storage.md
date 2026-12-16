@@ -5,47 +5,91 @@ files and retention settings independent. Use a filesystem with SQLite locking a
 hard links, such as ext4 or Btrfs on Arch. Close all Storybench processes before
 copying or moving a workspace. Back up the entire root including hidden files.
 
-A fresh production looks like this.
+A project can start empty. Each production you add gets its own folder beside
+the project folder. Here a single project contains a video and a slide deck.
 
 ~~~text
 Creative/
   .storybench/
     settings.json             Global style and retention settings, once saved
     lock.db                   SQLite mutex for the app and MCP processes
-    index.sqlite              Rebuildable production summaries and file search
+    index.sqlite              Rebuildable project and production summaries and file search
     cleanup.key               Local key created on first scheduled cleanup
-  Product tour/
-    .storybench.json          Story, profile overrides, review notes, file IDs, revisions
+  Field guide/
+    .storybench.json          Project name, production IDs, shared style and references
+    PROJECT.md                Optional project brief
+    .storybench-postures/     Shared decisions, preferences and production exceptions
+    Source/                   Shared source material
+    Assets/                   Shared assets and uploaded project references
+  Field guide - Tour/
+    .storybench.json          Story, local style, review notes, file IDs and revisions
     Source/                   Original media
     Assets/                   Reusable graphics, references, scripts and notes
     Drafts/Video/             Review cuts
-    Drafts/Slides/            Named live deck folders, PDFs or slide images
     Release/Video/            One folder per video package, or standalone outputs
-    Release/Slides/           Approved decks and handouts
     Work/                     Processing files and reusable video evidence
+  Field guide - Keynote/
+    .storybench.json          The slide deck’s own Story, files, notes and revisions
+    Source/
+    Assets/
+    Drafts/Slides/            Named live deck folders, PDFs or slide images
+    Release/Slides/           Approved decks and handouts
+    Work/
 ~~~
 
-**New output** gives the next episode its own sibling folder. The original folder remains the first output. Its manifest holds the production name and output IDs. Each additional output points back to the original by ID. The first folder’s hidden `.storybench-postures/index.json` holds [creative decisions](creative-decisions.md), including local exceptions and previous versions. Keep this folder and all siblings together when moving or backing up your work. If the first folder is missing, restore it in the same library to reconnect shared decisions. Renaming a production or output in the app leaves folder paths intact.
+## Project and production folders
 
-When you use video tools, the production also gains `Arcs/<round-id>/` for the
-Markdown proposals, `.storybench-video/` for their index, edit timelines,
-briefs and local caches, and `Work/Video/` for transcripts, render manifests
-and proof frames. Preserve these files with the source recordings and drafts
-to continue editing. Only designated, registered temporary work is subject to
-automatic cleanup. [Arc decisions](arc-proposals.md) · [Editing](iteration.md)
+The project manifest lists its productions. Each production manifest points
+back to the project by ID. Renaming either in the app leaves its folder path
+intact. Keep all these folders together when backing up or moving your work.
+If the project folder goes missing, restore it in the same library to reconnect
+the brief, shared style and [creative decisions](creative-decisions.md).
+
+**Project brief** reads and saves `PROJECT.md` at the top of the project folder.
+You can edit this file in a text editor. Use up to 16,000 characters of plain
+text or Markdown. Storybench checks for outside changes before saving and
+includes this text in requests to the agent across the project. Keep credentials
+and sensitive material out of this file.
+
+Each production has a fixed format and a separate Story, brief, chat, reviews
+and releases. A video and a deck can share a name. Choose a unique name within
+each format, including archived productions. **Archive production** moves it
+out of the active list and leaves its folder in place. Use **Restore** under
+**Archived productions** in the project overview to bring it back. Existing
+cleanup settings and scheduled cleanups still apply.
+
+**Duplicate production** keeps the format. **Create companion** starts in the
+other format. Both use the source template and copy the production brief and
+beats, including speaker notes and visual ideas. Storybench copies each attached
+asset or source file once, gives it a new file ID and updates the new beats to
+use that copy. Allow enough disk space for recordings. The new production keeps
+a link to its source and a copy of local privacy requirements. Other local style
+overrides, unattached files, references, drafts, work files, releases, feedback
+and chat stay with the original. Template deliverables only apply when the
+template and production formats match.
+
+Both videos and decks store proposed Story options as Markdown under
+`Arcs/<round-id>/` in the production folder. The hidden
+`.storybench-video/` directory holds the index for those options. Video
+tools also use that directory for edit timelines, briefs and caches, and
+`Work/Video/` for transcripts, render manifests and proof frames. Preserve
+these files with the sources and drafts to continue editing. Only designated,
+registered temporary work is subject to automatic cleanup.
+[Story options](arc-proposals.md) · [Editing](iteration.md)
 
 Media stays in its original format. You can open, upload or send files straight
 from your file manager with Storybench closed. Removing the application leaves
 this directory alone. The readable JSON manifests are authoritative. History
-records changes and their authors, not full backups of previous revisions.
+records changes and their authors. Keep separate backups of previous revisions.
 Store and MCP write manifests by atomic replacement under a shared lock.
 
 ## Library search
 
-The local API loads summaries for Home and full details for the production
-you open. Search includes file paths, titles, tags, descriptions and open
-feedback on active drafts. It returns up to 30 file matches. Narrow your
-query to find a particular file. Home shows 24 production cards at a time.
+The local API loads summaries for Home. Opening a production loads full
+details for that production and its project. Search includes file paths,
+titles, tags, descriptions and open feedback on active drafts. It returns
+up to 30 file matches. Narrow your query to find a particular file. Home
+shows 24 project cards at a time.
 
 The first visit checks the production folders and builds a local SQLite
 index. Subsequent visits check manifest versions and filesystem events.
@@ -58,12 +102,17 @@ production records and filesystem checks.
 
 ## Adding material
 
-Drop files into the production directory on disk or upload via the app. A refresh
-discovers local files and folders recursively. Other visible folders count as
-assets. Storybench skips symlinks, hidden paths and nonportable paths containing
-Windows-reserved punctuation or control characters. Keep private material outside the
-production. Use a trusted local root with trusted agents. The workspace is not a
-sandbox against programs already running as your user.
+Use **Shared assets** to add files to the project. Copy a shared file into a
+production before attaching it to a beat. The production gets its own copy
+in `Assets/` or `Source/`. Later changes to either file stay local to that copy.
+
+Drop files into a project or production directory on disk or upload via the app.
+A refresh discovers local files and folders recursively. A draft or release
+placed in the wrong format folder appears in Assets. Other visible folders
+also count as assets. Storybench skips symlinks, hidden paths and nonportable
+paths containing Windows-reserved punctuation or control characters. Keep
+private material outside the workspace. Use a trusted local root with trusted
+agents. Programs running as your user may have access to the entire workspace.
 
 An upload never overwrites an earlier version. Duplicate names get a number.
 Use a fresh filename for each new draft. Editing in place keeps the file ID and
@@ -176,18 +225,20 @@ Storybench pins. Avoid running them on a managed workspace.
 
 ## Style evidence
 
-Workspace-level uploads live in the visible **Style references** folder. New
-productions reserve this name and uploads never overwrite existing files.
-A production reference can point to an existing project file. A new upload
-becomes an ordinary file under **Assets**. Removing a reference removes its
-association and cached findings, leaving its file in place. Files without
+Workspace-level uploads live in the visible **Style references** folder.
+Storybench reserves this name and uploads never overwrite existing files.
+Project and production references can point to existing files in their
+respective folders. A new upload becomes an ordinary file under **Assets**.
+Removing a reference clears its association and cached findings, leaving
+its file in place. Files without
 an association in the global reference folder can be managed directly from
 your file manager. **Storage** includes these visible, unlinked files in the
 global reference total and reports their size separately.
 
-Workspace references live with your settings. Project references live in the
-production manifest. Back up these files
-along with your originals. Reference addresses and notes are stored as plain
+Workspace references live with your settings. Shared project references live
+in the project manifest. References added to one production stay in its
+manifest. Back up these files along with your originals.
+Reference addresses and notes are stored as plain
 text. Avoid signed links, tokens and sensitive material. Storybench accepts
 HTTP and HTTPS links without embedded login credentials. It does not retrieve
 them. Only ask an agent to inspect material you can share with that provider.
@@ -198,7 +249,7 @@ local file also invalidates cached findings. Restoring it to the same location
 allows a new analysis. Use Prepare again if a linked site changes. Findings
 are limited to 4,000 characters per reference.
 
-A project reference protects its local file from cleanup. Earlier versions
+A reference protects its local file from cleanup. Earlier versions
 of Storybench could also save pending style proposals. Existing proposal
 data and protections for attached samples are preserved. No proposal is
 applied during an upgrade.

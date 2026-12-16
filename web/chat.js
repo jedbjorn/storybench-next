@@ -1,3 +1,4 @@
+import { displayMessage, displayTitle, packMessage, renderFiles } from './chat-files.js'
 import { questionPanel } from './chat-questions.js'
 import { renderUsage, usageCaption, usageMetrics } from './chat-usage.js'
 import { settingsHTML, presetHTML, clientSettings, toolAccess } from './chat-settings.js'
@@ -9,11 +10,13 @@ const button = (id, label, symbol) =>
 const clock = (sec) => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0')
 const arcUrl = (projectId, round) =>
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(round ?? '')
-    ? '#p/' + encodeURIComponent(projectId) + '/arcs/' + round
+    ? '#p/' + encodeURIComponent(projectId) + '/story/' + round
     : ''
+const admin = (mode) => mode === 'library' || mode === 'project'
 const names = {
+  library: 'Library',
+  project: 'Project',
   story: 'Story',
-  arcs: 'Arcs',
   direction: 'Style',
   options: 'Compare',
   review: 'Review',
@@ -49,6 +52,7 @@ export function createChat({ api, toast, refresh }) {
     picked,
     review,
     beat,
+    storySurface,
     epoch = 0,
     expanded = false,
     providers = [],
@@ -57,6 +61,8 @@ export function createChat({ api, toast, refresh }) {
     threads = [],
     cursor,
     poll,
+    upload,
+    attachments = [],
     submitting = false,
     toolPermissions = 'allow',
     queued = [],
@@ -91,8 +97,13 @@ export function createChat({ api, toast, refresh }) {
       ${presetHTML}
       <div class="agent-switch" hidden>Another client owns this conversation. <button class="textlink" data-chat="fresh">Start a new chat</button></div>
       <form class="agent-composer">
+        <div class="agent-files" hidden></div>
+        <small class="agent-file-warning" hidden>Story options cannot use attachments. Remove the files or return to editing the story.</small>
         <textarea rows="3" maxlength="24000" aria-label="Message agent" placeholder="Ask about this production…"></textarea>
+        <small class="agent-upload" role="status" hidden></small>
         <div class="agent-controls">
+          ${button('attach', 'Attach files', 'paperclip')}
+          ${'webkitdirectory' in document.createElement('input') ? button('folder', 'Attach folder', 'folder-plus') : ''}
           <span class="agent-selected"><b data-chat="client"></b><span data-chat="selection"></span></span>
           ${button('model', 'Chat settings', 'sliders-horizontal')}
           <button type="submit" class="btn primary" aria-label="Send message" title="Send message">${icon('arrow-up')}</button>
@@ -101,6 +112,8 @@ export function createChat({ api, toast, refresh }) {
       ${settingsHTML}
     </div>`
   const field = $('.agent-composer textarea'),
+    uploadStatus = $('.agent-upload'),
+    fileList = $('.agent-files'),
     feed = $('.agent-feed'),
     history = $('.agent-history'),
     progress = $('.agent-progress'),
@@ -122,20 +135,33 @@ export function createChat({ api, toast, refresh }) {
   })
   const draftKey = () => project?.id + '/' + (thread?.id || 'new')
   function remember() {
-    if (project) drafts.set(draftKey(), field.value)
+    if (!project) return
+    if (field.value || attachments.length)
+      drafts.set(draftKey(), { text: field.value, storySurface, attachments })
+    else drafts.delete(draftKey())
+  }
+  function restoreDraft() {
+    const draft = drafts.get(draftKey())
+    field.value = draft?.text ?? ''
+    attachments = draft?.attachments || []
+    renderFiles(fileList, attachments)
+    // Keep the original proposal revision, or the explicit empty context of
+    // Make draft. A newly mounted Story may be previewing another option.
+    storySurface = draft?.storySurface
+    if (storySurface) beat = null
   }
   function showError(text = '') {
     error.textContent = text
     error.hidden = !text
   }
   function snapshot() {
+    if (admin(page)) return { page, mode: page }
     return {
       mode: project.mode,
       page,
-      ...(page === 'story' && beat ? { beatId: beat.id } : {}),
+      ...(page === 'story' ? (beat ? { beatId: beat.id } : (storySurface ?? review?.())) : {}),
       ...(['assets', 'release'].includes(page) && picked.size ? { files: [...picked] } : {}),
-      ...(page === 'review' ? review?.() : {}),
-      ...(page === 'arcs' ? review?.() : {})
+      ...(page === 'review' ? review?.() : {})
     }
   }
   function context() {
@@ -153,8 +179,11 @@ export function createChat({ api, toast, refresh }) {
     if (!expanded || !project) return
     const s = snapshot(),
       r = s.review
-    const info = [s.mode === 'slides' ? 'Slides' : 'Video', names[page]]
-    if (s.arc) info.push('Arc ' + ['A', 'B', 'C'][s.arc.index])
+    const info = admin(page)
+      ? [page === 'project' ? 'Project · ' + project.name : 'Library · All projects']
+      : [s.mode === 'slides' ? 'Slides' : 'Video', names[page]]
+    if (s.arc) info.push('Option ' + ['A', 'B', 'C'][s.arc.index])
+    if (s.propose) info.push('Proposed options')
     if (beat) info.push(beat.title)
     if (s.files) {
       const file =
@@ -169,11 +198,15 @@ export function createChat({ api, toast, refresh }) {
       if (r.box) info.push('Box')
       if (s.noteId) info.push('Feedback')
     }
-    const active = new Set(
-      project.files.filter((f) => f.kind === 'draft' && !f.retired).map((f) => f.id)
-    )
-    const open = project.notes.filter((n) => active.has(n.fileId) && !n.resolved && !n.addressed).length
-    if (open) info.push(open + (open === 1 ? ' open note' : ' open notes'))
+    if (!admin(page)) {
+      const active = new Set(
+        project.files.filter((f) => f.kind === 'draft' && !f.retired).map((f) => f.id)
+      )
+      const open = project.notes.filter(
+        (n) => active.has(n.fileId) && !n.resolved && !n.addressed
+      ).length
+      if (open) info.push(open + (open === 1 ? ' open note' : ' open notes'))
+    }
     const label = info.join(' · ')
     const el = $('.agent-source b')
     if (el.textContent !== label) {
@@ -181,6 +214,7 @@ export function createChat({ api, toast, refresh }) {
       el.title = label
     }
     $('[data-chat=clear]').hidden = !beat
+    controls()
   }
   function stacking() {
     return !!live || (!!queued.length && !answering)
@@ -196,7 +230,8 @@ export function createChat({ api, toast, refresh }) {
     const stack = stacking()
     const full = stack && queued.length >= 12
     settings.lock(!!live || submitting)
-    submitButton.disabled = full || submitting || !(available || active) || !field.value.trim()
+    submitButton.disabled =
+      full || submitting || !!upload || !(available || active) || !field.value.trim()
     const action = stack ? 'Queue message' : 'Send message'
     if (submitButton.getAttribute('aria-label') !== action) {
       submitButton.setAttribute('aria-label', action)
@@ -205,9 +240,9 @@ export function createChat({ api, toast, refresh }) {
     submitButton.title = choosing ? 'Choosing an agent…' : full ? 'Queue full · 12 messages' : action
     submitButton.hidden = thread?.provider === 'external'
     stopButton.title = queued.length ? 'Stop agent and pause queue' : 'Stop agent'
-    $('[data-chat=new]').disabled = !!live || submitting
-    $('[data-chat=history]').disabled = submitting
-    if (submitting) history.hidden = true
+    $('[data-chat=new]').disabled = !!live || submitting || !!upload
+    $('[data-chat=history]').disabled = submitting || !!upload
+    if (submitting || upload) history.hidden = true
     $('[data-chat=resume-queue]').disabled = submitting || !available
     for (const remove of items.querySelectorAll('button')) remove.disabled = submitting
     field.placeholder = mismatch
@@ -226,6 +261,25 @@ export function createChat({ api, toast, refresh }) {
     if (thread?.provider === 'external')
       field.placeholder = 'External request · Start a new chat to send a message'
     field.disabled = !canType || thread?.provider === 'external'
+    attachmentControls()
+  }
+  function noInbox() {
+    if (page !== 'story' || beat) return false
+    const story = storySurface ?? review?.()
+    return !!(story?.arc || story?.propose)
+  }
+  function attachmentControls() {
+    const restricted = noInbox()
+    for (const b of panel.querySelectorAll('[data-chat=attach], [data-chat=folder]')) {
+      b.disabled = field.disabled || submitting || !!upload || restricted
+      b.title = restricted
+        ? 'Attachments are unavailable for story options'
+        : b.getAttribute('aria-label')
+    }
+    for (const b of fileList.querySelectorAll('button')) b.disabled = submitting || !!upload
+    const conflict = restricted && !!attachments.length
+    $('.agent-file-warning').hidden = !conflict
+    if (conflict) submitButton.disabled = true
   }
   function activityBar() {
     progress.hidden = !live
@@ -272,7 +326,7 @@ export function createChat({ api, toast, refresh }) {
     items.innerHTML = queued
       .map(
         (q, i) => `<li data-id="${esc(q.id)}">
-      <span>${i + 1}</span><details><summary><b>${esc(q.text)}</b><small>${esc(q.context)}</small></summary></details>
+      <span>${i + 1}</span><details><summary><b>${displayMessage(q.text, true)}</b><small>${esc(q.context)}</small></summary></details>
       ${button('dequeue', 'Remove queued message ' + (i + 1), 'x')}</li>`
       )
       .join('')
@@ -284,36 +338,56 @@ export function createChat({ api, toast, refresh }) {
       state,
       providers.some((x) => x.executable)
     )
-    field.value = drafts.get(draftKey()) || ''
+    restoreDraft()
     controls()
   }
   function intro() {
     const ready = providers.some((x) => x.executable)
     const access = toolAccess[toolPermissions]
     const prompt =
-      page === 'review'
-        ? 'Review this moment'
-        : page === 'release'
-          ? 'Prepare your release'
-          : page === 'assets'
-            ? 'Work with these files'
-            : page === 'direction'
-              ? 'Refine the style'
-              : page === 'arcs'
-                ? 'Explore story arcs'
-                : 'Shape the story'
+      {
+        library: 'Organize your library',
+        project: 'Plan this project',
+        review: 'Review this moment',
+        release: 'Prepare your release',
+        assets: 'Work with these files',
+        direction: 'Refine the style'
+      }[page] || 'Shape the story'
+    const description =
+      page === 'library'
+        ? 'Create projects or organize files across your library. Attach files or a folder, then tell the agent where they belong.'
+        : page === 'project'
+          ? 'Plan the brief, create videos and slide decks, or organize files for <strong>' +
+            esc(project.name) +
+            '</strong>.'
+          : 'Your message includes the current view of <strong>' +
+            esc(project.name) +
+            '</strong>. The agent can request a marked still when you’re reviewing a draft.'
+    const suggestions =
+      page === 'library'
+        ? ['Help me set up a new project.', 'Suggest how to organize these files.']
+        : page === 'project'
+          ? ['Help me write the project brief.', 'Plan a video and a companion slide deck.']
+          : [
+              'What needs my attention?',
+              page === 'review'
+                ? 'Suggest one change here.'
+                : page === 'assets'
+                  ? 'How could these fit the story?'
+                  : 'Suggest a stronger opening.'
+            ]
     return `<div class="agent-intro"><span>${icon('messages-square', 25)}</span>
       <h2>${ready ? esc(prompt) : 'Bring your agent'}</h2>
-      <p>${ready ? 'Your message includes the current view of <strong>' + esc(project.name) + '</strong>. The agent can request a marked still when you’re reviewing a draft.' : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
-      ${ready ? ['What needs my attention?', page === 'review' ? 'Suggest one change here.' : page === 'assets' ? 'How could these fit the story?' : 'Suggest a stronger opening.'].map((x) => `<button type="button" data-chat="suggest">${esc(x)} ${icon('corner-down-left', 14)}</button>`).join('') : '<a href="#agents" class="textlink">Connect agents →</a>'}
+      <p>${ready ? description : 'Install and sign in to Codex, Claude Code or OpenCode, then reopen Storybench. You can also copy the current context into your external agent.'}</p>
+      ${ready ? suggestions.map((x) => `<button type="button" data-chat="suggest">${esc(x)} ${icon('corner-down-left', 14)}</button>`).join('') : '<a href="#agents" class="textlink">Connect agents →</a>'}
       ${ready ? `<small><strong>${access.label}</strong> · ${access.detail} Change this in Chat settings. Only use agents in folders you trust.</small>` : ''}
-      <code>${esc(library + '/' + project.folder)}</code></div>`
+      <code>${esc(page === 'library' ? library : library + '/' + project.folder)}</code></div>`
   }
   function message(t, agent) {
     const section = document.createElement('section')
     section.dataset.turn = t.id
     section.dataset.model = t.model || ''
-    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${esc(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><div class="agent-arc-result" hidden></div><p></p><details class="agent-usage"></details>`
+    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${displayMessage(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><div class="agent-arc-result" hidden></div><p></p><details class="agent-usage"></details>`
 
     reply(section, t)
     return section
@@ -391,7 +465,7 @@ export function createChat({ api, toast, refresh }) {
       const round = job.arcRound ?? job.info?.arcRound
       const url = arcUrl(project.id, round)
       const arcLink = url
-        ? `<a class="agent-worker-arcs" href="${url}">${icon('git-branch', 14)} Open story arcs ${icon('arrow-up-right', 13)}</a>`
+        ? `<a class="agent-worker-arcs" href="${url}">${icon('git-branch', 14)} Open story options ${icon('arrow-up-right', 13)}</a>`
         : ''
       card.querySelector('.agent-worker-details').innerHTML =
         `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(summary)}</small>
@@ -416,7 +490,7 @@ export function createChat({ api, toast, refresh }) {
       section.dataset.arcRound = round
       const result = section.querySelector('.agent-arc-result')
       result.hidden = false
-      result.innerHTML = `<a href="${url}">${icon('git-branch', 15)} Open revised story arcs ${icon('arrow-up-right', 13)}</a>`
+      result.innerHTML = `<a href="${url}">${icon('git-branch', 15)} Open proposed options ${icon('arrow-up-right', 13)}</a>`
     }
     if (t.questions?.length) {
       const exchanges = section.querySelector('.agent-exchanges')
@@ -548,7 +622,7 @@ export function createChat({ api, toast, refresh }) {
     document.body.classList.add('with-agent')
     panel.hidden = false
     context()
-    if (!submitting) return read(thread?.id ?? (field.value ? null : undefined))
+    if (!submitting) return read(thread?.id ?? (field.value || attachments.length ? null : undefined))
   }
   function hide() {
     expanded = false
@@ -557,7 +631,8 @@ export function createChat({ api, toast, refresh }) {
     context()
   }
   function bind(p, tab, root, selection, getReview) {
-    if (p?.id !== project?.id || root !== library) {
+    const switched = p?.id !== project?.id || root !== library
+    if (switched) {
       remember()
       epoch++
       clearTimeout(poll)
@@ -573,20 +648,27 @@ export function createChat({ api, toast, refresh }) {
       $('.agent-chat-usage').hidden = true
       $('.agent-older').hidden = true
       field.value = ''
+      attachments = []
+      storySurface = undefined
       history.hidden = permission.hidden = progress.hidden = true
       showError()
-      if (!p) hide()
+      uploadStatus.hidden = true
+      upload = null
+      if (!p || admin(page) || admin(p.mode)) hide()
     }
-    const switched = p?.id !== project?.id
     project = p
-    page = tab
+    page = admin(p?.mode) ? p.mode : tab
     library = root
     picked = selection
     review = getReview
-    beat = page === 'story' ? p?.beats.find((b) => b.id === beat?.id) : null
+    beat = !switched && page === 'story' ? p?.beats.find((b) => b.id === beat?.id) : null
     if (!project) return
+    panel.setAttribute('aria-label', (names[page] && admin(page) ? names[page] : 'Production') + ' chat')
+    const copy = $('[data-chat=copy]')
+    copy.title = page === 'library' ? 'Copy library context' : 'Copy project context'
+    copy.setAttribute('aria-label', copy.title)
     $('.agent-top strong').textContent = project.name
-    if (switched) field.value = drafts.get(draftKey()) || ''
+    if (switched) restoreDraft()
     if (jump === project.id) {
       jump = null
       open()
@@ -596,7 +678,7 @@ export function createChat({ api, toast, refresh }) {
       context()
       return
     }
-    if (switched) read()
+    if (switched) read(field.value || attachments.length ? null : undefined)
     else if (!thread && !live) feed.innerHTML = intro()
     context()
   }
@@ -647,6 +729,64 @@ export function createChat({ api, toast, refresh }) {
       }
     }
   }
+  function chooseFiles(folder) {
+    if (upload || field.disabled || submitting || noInbox()) return
+    const key = draftKey()
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.multiple = true
+    if (folder) picker.webkitdirectory = true
+    picker.onchange = () => {
+      if (key === draftKey()) void attach([...picker.files])
+    }
+    picker.click()
+  }
+
+  async function attach(files) {
+    if (!files.length || upload || field.disabled || submitting || noInbox()) return
+    if (files.length + attachments.length > 100) return showError('Choose up to 100 files at a time.')
+    const additions = files.map((file) => ({
+      name: file.webkitRelativePath || file.name,
+      id: '0'.repeat(36)
+    }))
+    if (packMessage(field.value, [...attachments, ...additions]).length > field.maxLength)
+      return showError('The file list would fill your message. Choose fewer files or shorten your text.')
+    const batch = { key: draftKey(), id: project.id }
+    const rejected = []
+    upload = batch
+    showError()
+    uploadStatus.hidden = false
+    controls()
+    try {
+      for (const [i, file] of files.entries()) {
+        uploadStatus.textContent = 'Adding ' + (i + 1) + ' of ' + files.length + ' to the inbox…'
+        let item
+        try {
+          item = await api('inbox/' + batch.id + '?name=' + encodeURIComponent(file.name), file)
+        } catch (e) {
+          if (upload !== batch || batch.key !== draftKey()) return
+          if (e.status !== 400) throw e
+          rejected.push(file.name + ' · ' + e.message)
+          continue
+        }
+        if (upload !== batch || batch.key !== draftKey()) return
+        attachments.push({ name: additions[i].name, id: item.id })
+        remember()
+      }
+      if (rejected.length) showError('Skipped ' + rejected.length + ' · ' + rejected.join(' · '))
+      if (expanded) field.focus()
+    } catch (e) {
+      if (upload === batch) showError(e.message)
+    } finally {
+      if (upload === batch) {
+        upload = null
+        uploadStatus.hidden = true
+        renderFiles(fileList, attachments)
+        controls()
+      }
+    }
+  }
+
   async function submit(e) {
     e.preventDefault()
     if (!field.value.trim() || submitting || field.disabled || submitButton.disabled) return
@@ -654,18 +794,41 @@ export function createChat({ api, toast, refresh }) {
   }
   async function sendMessage(text, surface) {
     const stack = stacking() || (surface.publishing && queued.length)
-    const body = { id: thread?.id, text, surface }
+    const message = surface.publishing ? text : packMessage(text, attachments)
+    if (message.length > field.maxLength)
+      return showError('The message and attachments are too long. Shorten it or remove a few files.')
+    const body = { id: thread?.id, text: message, surface }
     if (!stack) body.last = feed.lastElementChild?.dataset.turn
     await mutate(stack ? 'queue' : 'send', body, () => {
       if (!stack) settings.close()
       if (!surface.publishing) {
         drafts.delete(draftKey())
-        if (field.value === text) field.value = ''
+        attachments = []
+        renderFiles(fileList, attachments)
+        if (field.value === text) {
+          field.value = ''
+          storySurface = undefined
+        }
       }
     })
   }
   $('.agent-composer').onsubmit = submit
-  field.oninput = controls
+  panel.ondrop = (e) => {
+    e.stopPropagation()
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    if ([...e.dataTransfer.items].some((item) => item.webkitGetAsEntry?.()?.isDirectory))
+      return showError('Use Attach folder to select a folder.')
+    void attach([...e.dataTransfer.files])
+  }
+  field.oninput = () => {
+    if (field.value && page === 'story' && !beat) storySurface ??= review?.()
+    if (!field.value && storySurface) {
+      storySurface = undefined
+      context()
+    }
+    controls()
+  }
   field.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e)
   }
@@ -678,6 +841,18 @@ export function createChat({ api, toast, refresh }) {
     if (!el) return
     const action = el.dataset.chat
     try {
+      if (action === 'attach' || action === 'folder') return chooseFiles(action === 'folder')
+      if (action === 'detach' || action === 'detach-all') {
+        if (submitting || upload) return
+        showError()
+        if (action === 'detach-all') attachments = []
+        else attachments.splice(Number(el.dataset.index), 1)
+        renderFiles(fileList, attachments)
+        remember()
+        controls()
+        field.focus()
+        return
+      }
       if (action === 'usage-report') {
         const report = await send(action)
         const link = document.createElement('a')
@@ -715,7 +890,15 @@ export function createChat({ api, toast, refresh }) {
         context()
       }
       if (action === 'suggest') {
-        field.value = el.textContent.trim()
+        if (upload) return
+        const suggestion = el.textContent.trim()
+        if (!field.value.includes(suggestion)) {
+          const text = field.value ? suggestion + '\n\n' + field.value : suggestion
+          if (text.length > field.maxLength) return showError('The message draft is full.')
+          field.value = text
+        }
+        storySurface = undefined
+        context()
         field.focus()
         controls()
       }
@@ -729,14 +912,14 @@ export function createChat({ api, toast, refresh }) {
           threads
             .map(
               (t) =>
-                `<div><button data-chat="resume" data-id="${t.id}" ${live || submitting ? 'disabled' : ''}><b>${esc(t.title)}</b><small>${esc(t.provider)} · ${when(t.updated)}</small></button>${live || submitting ? '' : button('delete', 'Delete chat', 'trash-2')}</div>`
+                `<div><button data-chat="resume" data-id="${t.id}" ${live || submitting ? 'disabled' : ''}><b>${displayTitle(t.title)}</b><small>${esc(t.provider)} · ${when(t.updated)}</small></button>${live || submitting ? '' : button('delete', 'Delete chat', 'trash-2')}</div>`
             )
-            .join('') || '<p>No previous chats for this production.</p>'
+            .join('') || '<p>No previous chats here.</p>'
       }
       if (action === 'resume') await read(el.dataset.id)
       if (
         action === 'delete' &&
-        confirm('Delete this Storybench chat? Production files and the CLI’s own history will stay.')
+        confirm('Delete this Storybench chat? Your files and the CLI’s own history will stay.')
       ) {
         const id = el.previousElementSibling.dataset.id
         const token = epoch
@@ -753,7 +936,7 @@ export function createChat({ api, toast, refresh }) {
             'text/plain': request.then(({ brief }) => new Blob([brief], { type: 'text/plain' }))
           })
         ])
-        toast('Project context copied')
+        toast(page === 'library' ? 'Library context copied' : 'Project context copied')
       }
       if (action === 'keep-waiting' || action === 'cancel-worker') {
         const workerId = el.closest('.agent-worker')?.dataset.worker
@@ -805,21 +988,23 @@ export function createChat({ api, toast, refresh }) {
   return {
     bind,
     context,
-    async compose(text) {
+    async compose(text, surface = {}) {
       const current = project?.id
       const tab = page
       if (!current) return
       if (!expanded) await open()
       if (project?.id !== current || page !== tab) return
       const draft = field.value
-      if (beat && !draft) {
-        beat = null
-        context()
-      }
       if (!draft.endsWith(text)) {
         const next = draft ? draft + '\n\n' + text : text
         if (next.length > field.maxLength) return toast('The message draft is full.')
         field.value = next
+      }
+      if (page === 'story') {
+        beat = null
+        // Make draft always follows the editor, even with a pitch still in view.
+        storySurface = surface
+        context()
       }
       remember()
       controls()
@@ -875,10 +1060,11 @@ export function createChat({ api, toast, refresh }) {
           remember()
           thread = undefined
           field.value = ''
+          attachments = []
           open()
         } else {
           jump = match.id
-          location.hash = 'p/' + match.id
+          location.hash = match.id === 'library' ? 'home' : 'p/' + match.id
         }
       }
     },
@@ -887,6 +1073,7 @@ export function createChat({ api, toast, refresh }) {
       else open()
     },
     beat(item) {
+      storySurface = undefined
       beat = item
       if (!expanded) open()
       context()

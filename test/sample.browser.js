@@ -126,7 +126,7 @@ try {
   await click('Agent brief')
   const prompt = await page.locator('#handoff').inputValue()
   assert.match(prompt, /bespoke SVG/)
-  assert.ok(prompt.includes((await store.list()).projects[0].id))
+  assert.ok(prompt.includes((await store.list()).projects.find((p) => p.fixedMode).id))
   await click('Close dialog')
   await page.getByRole('button', { name: 'Visual idea', exact: true }).first().click()
   assert.match(await page.locator('textarea[name="speakerNotes"]').inputValue(), /clock/)

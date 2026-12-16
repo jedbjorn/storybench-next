@@ -14,8 +14,14 @@ const { server, store, url } = await start(join(home, 'Library'), 0, {
 })
 let browser, page
 try {
-  const production = await store.create({ name: 'Harbour guide', template: 'presentation' })
-  const { id, folder } = production
+  const production = await store.create({
+    name: 'Harbour guide',
+    projectOnly: true,
+    initial: { name: 'Arrival by sea', mode: 'slides', template: 'presentation' }
+  })
+  const { id, folder, productionId } = production
+  await writeFile(join(store.projectFolder(productionId), 'Assets', 'Wharf notes.txt'), 'Shared')
+  await store.get(productionId)
   const root = join(store.root, folder)
   await writeFile(
     join(root, 'Drafts/Slides', 'Arrival.svg'),
@@ -35,7 +41,7 @@ try {
   for (let i = 0; i < 32; i++)
     await writeFile(join(otherFolder, 'Assets', 'Beacon ' + i + '.txt'), 'test')
   await store.get(other.id)
-  for (let i = 1; i <= 24; i++) await store.create({ name: 'Episode ' + i, template: 'blank' })
+  for (let i = 1; i <= 24; i++) await store.create({ name: 'Project ' + i, projectOnly: true })
 
   browser = await launchBrowser()
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
@@ -49,7 +55,7 @@ try {
   })
   page.on('pageerror', (err) => errors.push(err.message))
   const $ = (sel) => page.locator(sel)
-  const search = page.getByLabel('Search productions')
+  const search = page.getByLabel('Search projects')
   const matches = $('.library-match')
   const result = (view) => $('.library-match[data-view="' + view + '"]')
   await page.goto(url)
@@ -65,6 +71,9 @@ try {
   await page.goBack()
   await search.waitFor()
   assert.equal(await $('.production').count(), 26)
+  assert.match(await $('.resume').innerText(), /Arrival by sea/)
+  assert.match(await $('.resume').innerText(), /Harbour guide/)
+  assert.equal(await $('.resume').getAttribute('href'), '#p/' + id + '/story')
   await search.fill('HARBOUR')
   await matches.nth(2).waitFor()
   assert.equal(await $('.production').count(), 1)
@@ -81,6 +90,12 @@ try {
   await page.goBack()
   await search.waitFor()
   assert.equal(await search.inputValue(), 'HARBOUR')
+  await search.fill('wharf notes')
+  await result('assets').click()
+  await page.getByLabel('Find files').waitFor()
+  assert.equal(await page.getByLabel('Find files').inputValue(), 'Assets/Wharf notes.txt')
+  assert.equal(await $('[data-use-shared]').count(), 1)
+  await page.goBack()
   await search.fill('compass')
   await result('review').click()
   await $('.rv-note').waitFor()
@@ -112,7 +127,7 @@ try {
   assert(!loads.includes(null))
   assert.deepEqual(errors, [])
   console.log(
-    'PASS compact library, paged productions, cross-production search, targeted assets, feedback, release links and storage totals'
+    'PASS compact library, paged projects, cross-project search, targeted assets, feedback, release links and storage totals'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'library-failure.png') })

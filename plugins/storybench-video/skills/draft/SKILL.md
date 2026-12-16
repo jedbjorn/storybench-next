@@ -14,7 +14,8 @@ When the story is open, use `delegate_iteration` with scope `arcs` if available.
 Otherwise discuss the story options in the current session.
 For recordings without useful speech use `sources` and `glance` only with
 permission to show sampled frames. For transcripts keep `glance` off by
-default. Let the creator refine or choose in Arcs. A new pitch is a new round.
+default. Let the creator refine or choose under Proposed options in Story.
+A new pitch is a new round. Follow the latest Story edits when drafting.
 
 For an agreed direction use a fresh name, the chosen round and first-cut or
 edit. Exact fixes reuse the existing timeline and direction. In a manual

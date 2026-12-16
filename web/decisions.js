@@ -1,6 +1,6 @@
 import { esc, icon, when } from './ui.js'
 
-const scope = (item) => (item.scope === 'output' ? 'This output only' : 'All outputs')
+const scope = (item) => (item.scope === 'output' ? 'This production only' : 'Project-wide')
 
 function card(item) {
   const active = item.status === 'active'
@@ -23,13 +23,15 @@ function card(item) {
   </article>`
 }
 
-function editor(item) {
+function editor(item, project) {
   return `<label>Topic<input name="topic" maxlength="64" required autofocus placeholder="Opening shot" value="${esc(item?.topic)}"></label>
     <label>Decision<textarea name="decision" rows="3" maxlength="500" required placeholder="Open each episode with the finished dish.">${esc(item?.decision)}</textarea></label>
     ${
       item
         ? `<p>${scope(item)} · The previous version stays in history.</p>`
-        : `<label>Applies to<select name="scope"><option value="production">All outputs in this production</option><option value="output">This output only</option></select></label>`
+        : project.projectOnly
+          ? '<p>Applies to every production in this project.</p>'
+          : `<label>Applies to<select name="scope"><option value="production">Every production in this project</option><option value="output">This production only</option></select></label>`
     }
     <label>Why <small>Optional</small><textarea name="rationale" rows="2" maxlength="500" placeholder="Show viewers what they’ll make before the first step.">${esc(item?.rationale)}</textarea></label>
     <label>Source <small>Optional</small><input name="source" maxlength="180" placeholder="Creator" value="${item?.learned ? '' : esc(item?.source)}"></label>`
@@ -43,7 +45,7 @@ export async function mountDecisions(host, { project, api, promptForm, toast }) 
     host.dataset.postureRevision = revision
     host.innerHTML = `<header class="bar"><div>
       <h2>Creative decisions <small>${active.length} active</small></h2>
-      <p>Your agent follows these choices.${project.production ? ' Decisions for this output take priority.' : ''}</p>
+      <p>${project.projectOnly ? 'Shared across every video and deck. Your agent learns preferences from feedback. Explicit decisions take priority.' : 'Decisions for this production take priority over project preferences.'}</p>
     </div><button class="btn primary" data-decision="add">${icon('plus', 16)} Add decision</button></header>
     <div class="beats">${
       active.map(card).join('') ||
@@ -112,7 +114,7 @@ export async function mountDecisions(host, { project, api, promptForm, toast }) 
       if (action === 'add' || action === 'edit')
         return promptForm(
           item ? 'Edit decision' : 'Add decision',
-          editor(item),
+          editor(item, project),
           'Save decision',
           (form) =>
             change(

@@ -198,7 +198,7 @@ try {
   await select('Main chat choice 1 Effort', 'low')
   await click('Cancel')
   await page.waitForURL(/#agents\/delegation$/)
-  await link('Productions')
+  await link('Projects')
   await $('.production').click()
   await link('Delegation presets')
   await text('Customized')

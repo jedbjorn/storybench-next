@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
 import { saveArcRound } from '../lib/arc-store.js'
 import { captureVideoInput } from '../lib/video-input.js'
@@ -10,13 +12,42 @@ import { launchBrowser } from './browser-driver.js'
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), 'storybench-arcs-ui-')))
 await fixtureClient(home, 'codex')
+let deck
 const { url, store, server } = await start(path.join(home, 'Library'), 0, {
   home,
   env: { PATH: home },
   listModels: async () => [{ id: 'local-fixture', name: 'Local fixture', default: true }],
-  runAgent: async ({ onText, onSession }) => {
+  runAgent: async ({ onText, onSession, mcp, prompt }) => {
     onSession('arcs-browser')
-    onText('I can help refine that arc.')
+    if (mcp.env.STORYBENCH_CHAT_MODE === 'slides') {
+      assert.match(prompt, /Show the finished model first/)
+      const client = new Client({ name: 'deck-test', version: '1' })
+      try {
+        await client.connect(new StdioClientTransport(mcp))
+        const names = (await client.listTools()).tools.map((tool) => tool.name)
+        assert.ok(names.includes('story_options'))
+        assert.ok(!names.includes('video_arcs') && !names.includes('update_project'))
+        const options = async (args) => {
+          const result = await client.callTool({
+            name: 'story_options',
+            arguments: { projectId: deck.id, ...args }
+          })
+          assert.ok(!result.isError, result.content[0]?.text)
+          return JSON.parse(result.content[0].text)
+        }
+        const { revision } = await options({})
+        await options({
+          baseRevision: revision,
+          documents: [
+            arc('A guided tour', 'Work through each component.'),
+            arc('Questions first', 'Open with the question the deck answers.')
+          ]
+        })
+      } finally {
+        await client.close()
+      }
+    }
+    onText('I can help refine that story.')
   }
 })
 
@@ -49,13 +80,17 @@ The ending makes the opening easier to understand.
 let browser, page
 try {
   const brief = 'Show how the pieces fit together.'
-  const project = await store.create({ name: 'The Field Atlas', template: 'walkthrough', brief })
+  const project = await store.create({
+    name: 'Studio builds',
+    projectOnly: true,
+    initial: { name: 'The Field Atlas', mode: 'video', template: 'walkthrough', brief }
+  })
   const folder = store.projectFolder(project.id)
   await mkdir(path.join(folder, 'Source'), { recursive: true })
   const file = path.join(folder, 'Source', 'field-transcript.json')
   await writeFile(file, JSON.stringify({ segments: [] }))
   const transcript = captureVideoInput(folder, 'Source/field-transcript.json', 'json')
-  const urlFor = (round = '') => url + '/#p/' + project.id + '/arcs' + (round ? '/' + round : '')
+  const urlFor = (round = '') => url + '/#p/' + project.id + '/story' + (round ? '/' + round : '')
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
   page.setDefaultTimeout(7500)
@@ -70,12 +105,16 @@ try {
       text
     )
 
-  await page.goto(urlFor())
-  await page.getByRole('heading', { name: 'No story arcs yet' }).waitFor()
-  await page.getByRole('link', { name: 'Arcs', exact: true }).waitFor()
-  await button('Propose story arcs').click()
-  await waitDraft('Propose story arcs')
-  assert.match(await field.inputValue(), /Propose story arcs/)
+  const showOptions = () => page.getByRole('button', { name: /Proposed options/ }).click()
+  const select = (title) => page.locator('.arc-option').filter({ hasText: title }).click()
+  const collapsed = () => page.locator('[data-arc=toggle][aria-expanded=false]').waitFor()
+  await page.goto(urlFor().replace('/story', '/arcs'))
+  await page.getByRole('heading', { name: 'Proposed options' }).waitFor()
+  assert.ok(page.url().endsWith('/story'))
+  assert.equal(await page.getByRole('link', { name: 'Arcs', exact: true }).count(), 0)
+  await button('Suggest story options').click()
+  await waitDraft('Suggest story options')
+  assert.match(await field.inputValue(), /Suggest story options/)
   await button('Close chat').click()
 
   const first = saveArcRound(folder, project.id, {
@@ -96,36 +135,46 @@ try {
       arc('Follow the materials', 'Let each material explain the decision.')
     ]
   })
-  await button('Refresh arcs').click()
-  await doc.getByRole('heading', { name: 'Build in reverse' }).waitFor()
+  await button('Refresh story options').click()
+  await button('Compare').click()
+  assert.equal(await page.locator('.arc-comparison th').count(), 2)
+  assert.equal(await page.locator('.arc-comparison li').count(), 4)
+  await button('Close comparison').click()
   assert.match(await page.locator('.arc-options').innerText(), /Let each material explain the decision/)
   await page.locator('.arc-option').filter({ hasText: 'Follow the materials' }).click()
   await doc.getByRole('heading', { name: 'Follow the materials' }).waitFor()
   assert.equal(await doc.locator('li strong').textContent(), 'the design choice')
   if (process.env.STORYBENCH_TEST_OUTPUT)
     await page.screenshot({ path: path.join(process.env.STORYBENCH_TEST_OUTPUT, 'arcs-desktop.png') })
+  await page.locator('.arc-more summary').click()
   const downloadWait = page.waitForEvent('download')
   await button('Download .md').click()
   const download = await downloadWait
-  assert.equal(download.suggestedFilename(), 'field-cut-arc-B.md')
+  assert.equal(download.suggestedFilename(), 'field-cut-option-B.md')
   assert.match(await readFile(await download.path(), 'utf8'), /Follow the materials/)
 
-  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/arcs/' + first.round.id)
+  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/story/' + first.round.id)
   await doc.getByRole('heading', { name: 'The first look' }).waitFor()
-  assert.ok(page.url().endsWith('/arcs/' + first.round.id))
-  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/arcs/' + newest.round.id)
+  assert.ok(page.url().endsWith('/story/' + first.round.id))
+  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/story/' + newest.round.id)
   await page.locator('.arc-option').filter({ hasText: 'Follow the materials' }).click()
-  await doc.getByText('Choosing is free.', { exact: true }).waitFor()
-  await button('Choose this arc').click()
-  await button('Make draft').waitFor()
+  await button('Use these beats').waitFor()
+  await button('Use these beats').click()
+  await collapsed()
   const endpoint = url + '/api/arcs/' + project.id
   assert.deepEqual((await (await page.request.get(endpoint)).json()).chosen, {
     round: newest.round.id,
     index: 1
   })
-  await page.getByRole('link', { name: 'Edit Story' }).click()
+  await collapsed()
   await page.locator('.brief').getByText(brief).waitFor()
   const beats = page.locator('.beat')
+  const editBeat = async (text) => {
+    await beats.nth(1).getByRole('button', { name: 'Edit beat' }).click()
+    await page.getByLabel('Story or script').fill(text)
+    await button('Save beat').click()
+    await beats.nth(1).getByText(text).waitFor()
+  }
   assert.deepEqual(await beats.locator('.beat-content strong').allTextContents(), [
     'Open',
     'Show the design choice.',
@@ -134,12 +183,10 @@ try {
   ])
   await beats.nth(1).getByRole('button', { name: 'Move down' }).click()
   await beats.nth(1).getByText('Reveal the result.').waitFor()
-  await beats.nth(1).getByRole('button', { name: 'Edit beat' }).click()
-  await page.getByLabel('Story or script').fill('Reveal it slowly.')
-  await button('Save beat').click()
-  await beats.nth(1).getByText('Reveal it slowly.').waitFor()
-  await page.getByRole('link', { name: 'Story arcs', exact: true }).click()
-  await button('Reapply to Story').click()
+  await editBeat('Reveal it slowly.')
+  await showOptions()
+  await select('Follow the materials')
+  await button('Reapply beats').click()
   await page.getByRole('heading', { name: 'Replace Story beats?' }).waitFor()
   assert.equal(await page.locator('.arc-preview li').count(), 4)
   await button('Cancel').click()
@@ -175,65 +222,100 @@ try {
   await field.fill('Keep this note before the next request.')
   await button('Close chat').click()
   await button('Make draft').click()
-  await page.locator('.agent-source').getByText(/Arc B/).waitFor()
-  await waitDraft('Make a video draft')
+  await waitDraft('Make a new video draft')
+  await editBeat('Reveal one layer at a time.')
+  await collapsed()
+  await showOptions()
+  await select('Follow the materials')
+  assert.doesNotMatch(await page.locator('.agent-source').innerText(), /Option B/)
   assert.match(
     await field.inputValue(),
-    /^Keep this note before the next request\.\n\nMake a video draft.*Follow the materials/
+    /^Keep this note before the next request\.\n\nMake a new video draft.*latest edits/
   )
   assert.equal(sends, 0)
+  await field.fill('')
+  await button('Discuss').click()
+  await waitDraft('Let’s discuss')
+  await page
+    .locator('.agent-source')
+    .getByText(/Option B/)
+    .waitFor()
+  await button('Refine').click()
+  await waitDraft('refined version')
   await page.locator('.arc-more summary').click()
   await doc.getByText('A stronger-model run may cost more and starts only with your approval.').waitFor()
   await button('Explore with a stronger model').click()
   await waitDraft('approval before starting')
   assert.match(await field.inputValue(), /approval before starting/)
+  const unsent = await field.inputValue()
+  await editBeat('Reveal a final detail.')
+  await collapsed()
+  await showOptions()
+  await select('Build in reverse')
+  assert.match(await page.locator('.agent-source').innerText(), /Option B/)
+  const sibling = await store.createOutput(project.id, { name: 'A different story', mode: 'video' })
+  await page.goto(url + '/#p/' + sibling.id + '/story')
+  await page.getByRole('heading', { name: sibling.name, exact: true }).waitFor()
+  assert.equal(await field.inputValue(), '')
+  assert.doesNotMatch(await page.locator('.agent-source').innerText(), /Option B/)
+  await page.goto(urlFor())
+  await collapsed()
+  await waitDraft('approval before starting')
+  assert.equal(await field.inputValue(), unsent)
+  assert.match(await page.locator('.agent-source').innerText(), /Option B/)
   assert.equal(sends, 0)
   await button('Send message').click()
   assert.equal(
-    await page.getByRole('link', { name: 'Open revised story arcs' }).getAttribute('href'),
-    '#p/' + project.id + '/arcs/' + newest.round.id
+    await page.getByRole('link', { name: 'Open proposed options' }).getAttribute('href'),
+    '#p/' + project.id + '/story/' + newest.round.id
   )
-  await page.getByRole('link', { name: 'Open story arcs', exact: true }).click()
+  await page.getByRole('link', { name: 'Open story options', exact: true }).click()
   await doc.getByRole('heading', { name: 'The first look' }).waitFor()
   assert.deepEqual(surface, {
-    page: 'arcs',
+    page: 'story',
     mode: 'video',
     arc: { round: newest.round.id, index: 1, revision: 3 }
   })
   assert.equal(sends, 1)
   await button('Close chat').click()
-  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/arcs/' + newest.round.id)
+  await page.getByLabel('Proposal round').selectOption('#p/' + project.id + '/story/' + newest.round.id)
   await button('Make draft').waitFor()
-  await button('Reapply to Story').click()
+  await button('Reapply beats').click()
   await store.update(project.id, { beats: [{ title: 'Concurrent edit' }] })
   await button('Replace beats').click()
-  await page.locator('.toast').filter({ hasText: 'output changed' }).waitFor()
+  await page.locator('.toast').filter({ hasText: 'production changed' }).waitFor()
   assert.equal((await store.get(project.id)).beats[0].title, 'Concurrent edit')
-  await button('Reapply to Story').click()
+  await collapsed()
+  await showOptions()
+  await select('Follow the materials')
+  await button('Reapply beats').click()
   await button('Replace beats').click()
   await page.locator('.toast').filter({ hasText: 'Story beats updated' }).waitFor()
   const applied = await store.get(project.id)
   assert.equal(applied.beats[1].title, 'Show the design choice.')
   assert.equal(applied.brief, brief)
-  await page.locator('.arc-option').filter({ hasText: 'Build in reverse' }).click()
-  await button('Choose this arc').click()
-  assert.equal(await page.getByLabel('Keep my beats').isChecked(), true)
-  await button('Choose arc').click()
-  await button('Apply to Story').waitFor()
+  await collapsed()
+  await showOptions()
+  await select('Build in reverse')
+  await page.locator('.arc-more summary').click()
+  await button('Use sources only').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Use sources only' }).click()
+  await collapsed()
   const kept = await store.get(project.id)
   assert.equal(kept.revision, applied.revision)
   assert.deepEqual(kept.beats, applied.beats)
-  await page.locator('.arc-option').filter({ hasText: 'Follow the materials' }).click()
+  await showOptions()
   assert.equal(sends, 1)
-  await page.locator('.arc-more summary').click()
-  await button('Dismiss arc selection').click()
-  await page.locator('.arc-status').filter({ hasText: 'Selection dismissed' }).waitFor()
+  await button('Clear choice').click()
+  await collapsed()
   assert.deepEqual((await store.get(project.id)).beats, applied.beats)
 
   await appendFile(file, '\n')
-  await button('Refresh arcs').click()
+  await showOptions()
+  await select('Follow the materials')
+  await button('Refresh story options').click()
   await page.getByRole('status').filter({ hasText: 'Transcript changed' }).waitFor()
-  assert.equal(await button('Choose this arc').isDisabled(), true)
+  assert.equal(await button('Use these beats').isDisabled(), true)
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await doc.getByRole('heading', { name: 'Follow the materials' }).waitFor()
@@ -268,9 +350,38 @@ try {
     await doc.getByRole('list', { name: 'Source index' }).getByRole('listitem').allTextContents(),
     sources
   )
+  await button('Restore previous beats').click()
+  await button('Restore beats').click()
+  await beats.first().getByText('Concurrent edit').waitFor()
+  await collapsed()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  deck = await store.create({
+    name: 'Designs',
+    projectOnly: true,
+    initial: {
+      name: 'Model deck',
+      mode: 'slides',
+      template: 'blank',
+      brief: 'Show the finished model first.'
+    }
+  })
+  await page.goto(url + '/#p/' + deck.id + '/story')
+  await button('Suggest story options').click()
+  await waitDraft('deck structures')
+  await button('Send message').click()
+  await page.locator('.arc-option').filter({ hasText: 'A guided tour' }).waitFor()
+  await page.getByRole('link', { name: 'Open proposed options' }).click()
+  await doc.getByRole('heading', { name: 'A guided tour' }).waitFor()
+  await button('Close chat').click()
+  assert.equal((await store.get(deck.id)).beats.length, 0)
+  await button('Use these beats').click()
+  await collapsed()
+  assert.equal((await store.get(deck.id)).beats.length, 4)
+  await button('Make draft').click()
+  await waitDraft('Make a new slide deck draft')
   assert.deepEqual(errors, [])
   console.log(
-    'PASS arc history, comparison, Markdown download, editable Story, preview, stale and kept beats, reapply, dismiss, draft-safe composer, scope, chat link and mobile views'
+    'PASS Story options, deck proposals from a brief, history, comparison, download, editing, scoped chat, stale inputs, restoration and mobile views'
   )
 } finally {
   await browser?.close()

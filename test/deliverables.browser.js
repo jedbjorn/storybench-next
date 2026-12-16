@@ -150,7 +150,9 @@ try {
   await page.getByText('Finished request 1').waitFor()
   await $('[data-thumb]').first().waitFor()
   assert.equal(calls.length, 1)
-  assert.deepEqual(calls[0].context.selected, [{ id: staged.id, path: staged.path }])
+  assert.deepEqual(calls[0].context.selected, [
+    { id: staged.id, path: staged.path, format: staged.format ?? 'unclassified', releaseState: 'staged' }
+  ])
   assert.equal(calls[0].context.page, 'release')
   assert.match(calls[0].prompt, /update_release/)
   assert.match(calls[0].prompt, /Canva/)

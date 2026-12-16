@@ -47,7 +47,11 @@ const { url, store, server } = await start(path.join(home, 'Library'), 0, {
 })
 try {
   const sample = await store.createSample()
-  const other = await store.create({ name: 'Other project', template: 'walkthrough' })
+  const other = await store.createOutput(sample.id, {
+    name: 'Other production',
+    mode: 'video',
+    template: 'walkthrough'
+  })
   browser = await launchBrowser()
   page = await browser.newPage({ viewport: { width: 1440, height: 920 } })
   page.setDefaultTimeout(7500)
@@ -168,7 +172,7 @@ try {
   await click('Stop agent')
   await page.getByText('Stopped', { exact: true }).waitFor()
   await field.fill('Keep this draft')
-  await tab('Other project')
+  await tab('Other production')
   await page.getByText('Shape the story').waitFor()
   await intro.getByText('Ask each time', { exact: true }).waitFor()
   assert.equal(await field.inputValue(), '')

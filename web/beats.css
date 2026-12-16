@@ -1,3 +1,26 @@
+.story-editor {
+  min-width: 0;
+  container-type: inline-size;
+}
+.story-editor .brief {
+  margin-bottom: 16px;
+}
+.story-editor > .bar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.story-editor + .stack .context .actions {
+  flex-wrap: wrap;
+}
+@container (max-width: 480px) {
+  .story-editor .beat {
+    flex-wrap: wrap;
+  }
+  .story-editor .beat .tools {
+    width: 100%;
+    justify-content: end;
+  }
+}
 dialog:has(.beat-direction) {
   width: min(620px, 94vw);
 }

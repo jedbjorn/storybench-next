@@ -8,7 +8,7 @@ export function optionEditor(project, fileId) {
     (f) => canCompare(f) && (f.id === fileId || !project.options.some((o) => o.fileId === f.id))
   )
   if (!files.length) return null
-  return `<p>Compare a local image at several sizes. Your choice is shared across video and slides.</p>
+  return `<p>Compare a local image at several sizes. Your choice applies to this production.</p>
  <label>Image<select name="fileId">${files.map((f) => `<option value="${f.id}" ${f.id === fileId ? 'selected' : ''}>${esc(f.path)}</option>`).join('')}</select></label>
  <label>Option title<input name="title" maxlength="140" placeholder="Use the file name" value="${esc(previous?.title)}"></label>
  <label>Image source<select name="source"><option value="local">Local proof</option><option value="canva" ${previous?.source === 'canva' ? 'selected' : ''}>Canva export</option></select></label>

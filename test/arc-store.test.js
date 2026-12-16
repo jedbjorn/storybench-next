@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import fs from 'node:fs'
 import {
   link,
   mkdir,
@@ -21,6 +22,7 @@ import { captureVideoInput } from '../lib/video-input.js'
 import { createVideoTimeline } from '../lib/video-timeline.js'
 import { assignment, planIteration } from '../lib/video-workflow.js'
 import { newProject, patchProject } from '../lib/storage-data.js'
+import { Store } from '../lib/store.js'
 import { directoryLink, windows } from './test-platform.js'
 
 const markdown = (title) => `# ${title}
@@ -149,8 +151,8 @@ test('stores readable immutable Markdown and remembers creator choices across ro
   const chosen = decide(pick)
   assert.deepEqual(chosen.chosen, { round: round.id, index: 1 })
   assert.deepEqual(read().chosen, chosen.chosen)
-  assert.throws(() => decide(pick), /Arc proposals changed/)
-  assert.throws(() => save({ baseRevision: 1 }), /Arc proposals changed/)
+  assert.throws(() => decide(pick), /Story proposals changed/)
+  assert.throws(() => save({ baseRevision: 1 }), /Story proposals changed/)
   assert.throws(() => readArcState(folder, randomUUID()), /different production/)
 
   const second = save({ baseRevision: 2, parent: round.id, documents: [markdown('Keep the reveal')] })
@@ -220,8 +222,8 @@ test('a choice protects authored Story beats, checks both revisions and rolls ba
   const pick = { action: 'choose', revision: state.revision, round: state.round.id, index: 0 }
   const decide = (extra, apply = assert.fail) =>
     decideArc(folder, projectId, { ...pick, ...extra }, production, apply)
-  assert.throws(() => decide({ story: 'replace' }), /output changed/)
-  assert.throws(() => decide({ projectRevision: 2, story: 'replace' }), /output changed/)
+  assert.throws(() => decide({ story: 'replace' }), /production changed/)
+  assert.throws(() => decide({ projectRevision: 2, story: 'replace' }), /production changed/)
   assert.throws(() => decide({ projectRevision: 3 }), /keep or replace/)
   assert.throws(() => decide({ projectRevision: 3, story: 'invalid' }))
   const before = index()
@@ -237,6 +239,152 @@ test('a choice protects authored Story beats, checks both revisions and rolls ba
   assert.equal(kept.storyMode, 'keep')
   assert.equal(kept.chosen.index, 0)
   assert.equal(production.beats[0].title, 'The current plan')
+})
+
+test('a late manifest write failure keeps the replaced Story available to restore', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'storybench-story-commit-'))
+  const store = new Store(root)
+  t.after(async () => {
+    store.close()
+    await rm(root, { force: true, recursive: true })
+  })
+  const { id } = await store.create({ name: 'Talk', mode: 'slides' })
+  const folder = store.projectFolder(id)
+  await store.update(id, { beats: [{ title: 'Original', body: 'Keep my work.' }] })
+  const { revision, round } = saveArcRound(folder, id, {
+    baseRevision: 0,
+    name: 'Deck options',
+    model: 'fixture/test',
+    inputs: { kind: 'slides', sources: [] },
+    documents: [markdown('New idea')]
+  })
+  const original = await store.get(id)
+  const pick = {
+    action: 'choose',
+    revision,
+    round: round.id,
+    index: 0,
+    story: 'replace',
+    projectRevision: original.revision
+  }
+  const rename = fs.renameSync
+  let published = false
+  const fault = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to !== join(folder, '.storybench.json')) return rename(from, to)
+    if (published) rename(from, to)
+    throw Error('Manifest write failed')
+  })
+  await assert.rejects(store.decideArc(id, pick), /Manifest write failed/)
+  assert.equal(arcIndex(folder, id).revision, revision)
+  assert.deepEqual((await store.get(id)).beats, original.beats)
+
+  published = true
+  await assert.rejects(store.decideArc(id, pick), /Manifest write failed/)
+  fault.mock.restore()
+  const saved = arcIndex(folder, id)
+  const updated = await store.get(id)
+  assert.equal(saved.revision, revision + 1)
+  assert.equal(saved.chosen.index, 0)
+  assert.notDeepEqual(updated.beats, original.beats)
+  await store.decideArc(id, {
+    action: 'restore',
+    revision: saved.revision,
+    round: round.id,
+    projectRevision: updated.revision,
+    version: saved.versions[0].id
+  })
+  assert.deepEqual((await store.get(id)).beats, original.beats)
+})
+
+test('deck options and revisions require no video evidence and cannot authorize a video cut', async (t) => {
+  const { projectId, folder, read, decide } = await fixture(t)
+  const discuss = (input, mode = 'slides') =>
+    discussArcs({ cwd: folder, provider: 'fixture', workers: [], mode }, { projectId, ...input })
+  const documents = [markdown('Deck one'), markdown('Deck two')]
+  const baseRevision = discuss({}).revision
+  assert.throws(() => discuss({ documents, baseRevision }, 'video'))
+  assert.throws(() => discuss({ documents: documents.slice(0, 1), baseRevision }))
+  assert.throws(() => discuss({ documents: [documents[1], documents[1]], baseRevision }))
+  const initial = discuss({ documents, baseRevision })
+  assert.equal(read().chosen, null)
+  assert.deepEqual(initial.inputs, { kind: 'slides', sources: [], transcript: undefined })
+  assert.match(discuss({ round: initial.round, index: 0 }).markdown, /Deck one/)
+  const refined = discuss({
+    round: initial.round,
+    baseRevision: initial.revision,
+    documents: [markdown('Clearer example')]
+  })
+  assert.equal(read().round.parent, initial.round)
+  assert.equal(read(initial.round).round.documents.length, 2)
+  decide({ action: 'choose', revision: refined.revision, round: refined.round, index: 0 })
+  assert.throws(() => resolveArcs(folder, projectId, { scope: 'first-cut', round: refined.round }))
+  assert.throws(() =>
+    resolveArcs(folder, projectId, { scope: 'arcs', escalate: true, round: refined.round })
+  )
+})
+
+test('replacement keeps complete beat versions and allows restoring after the original evidence changes', async (t) => {
+  const { folder, projectId, save, index, draft } = await fixture(t)
+  const { round } = save()
+  const production = {
+    ...newProject({ name: 'Test' }),
+    id: projectId,
+    revision: 3,
+    files: [{ id: 'keep' }, { id: 'missing' }]
+  }
+  patchProject(production, {
+    beats: [
+      {
+        title: 'The current plan',
+        body: 'Original',
+        assets: ['keep', 'missing'],
+        speakerNotes: 'Pause.',
+        visualIdea: 'Dawn.'
+      },
+      { title: 'Next beat' }
+    ]
+  })
+  const old = production.beats
+  const decide = (data, apply = (beats) => patchProject(production, { beats })) =>
+    decideArc(
+      folder,
+      projectId,
+      {
+        revision: index().revision,
+        round: round.id,
+        projectRevision: production.revision,
+        ...data
+      },
+      production,
+      apply
+    )
+  const result = decide({ action: 'choose', index: 0, story: 'replace' })
+  const version = result.versions[0].id
+  assert.doesNotMatch(JSON.stringify(result), /Original|Dawn/)
+  const proposed = production.beats
+  production.files.pop()
+  const restore = { action: 'restore', version }
+  assert.throws(() => decide({ ...restore, projectRevision: 2 }), /production changed/)
+  assert.throws(() => decide({ ...restore, revision: 0 }), /proposals changed/)
+  assert.throws(() => decide({ ...restore, version: '0'.repeat(64) }), /version not found/)
+  assert.throws(
+    () =>
+      decide(restore, () => {
+        throw Error('Disk full')
+      }),
+    /Disk full/
+  )
+  assert.deepEqual(index().versions, result.versions)
+  await writeFile(draft, 'new evidence')
+  const restored = decide(restore)
+  assert.equal(restored.chosen, null)
+  assert.deepEqual(production.beats, [{ ...old[0], assets: ['keep'] }, old[1]])
+  assert.equal(restored.versions.length, 2)
+  decide({ ...restore, version: restored.versions[0].id })
+  assert.deepEqual(production.beats, proposed)
+  await writeFile(join(folder, '.storybench-video', 'arcs', 'story-' + version + '.json'), '[]')
+  assert.throws(() => decide(restore), /changed or is unavailable/)
+  assert.deepEqual(production.beats, proposed)
 })
 
 test('proposal and draft workers use current Story in order, even after edits or removing every beat', async (t) => {

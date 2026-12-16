@@ -15,7 +15,7 @@ import { captureFromCommand, python } from './test-platform.js'
 const bin = fileURLToPath(new URL('../bin/storybench.js', import.meta.url))
 
 test(
-  'Presentation pipeline builds, reviews and packages a shared production',
+  'Presentation pipeline builds, reviews and packages a deck production',
   {
     timeout: 90000
   },
@@ -40,7 +40,8 @@ test(
     }
     const { id: projectId } = await call('create_project', {
       name: 'Feature tour',
-      template: 'walkthrough'
+      template: 'walkthrough',
+      mode: 'slides'
     })
     const { project, workspace, tools } = await call('pipeline_skill', {
       projectId,

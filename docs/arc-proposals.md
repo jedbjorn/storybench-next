@@ -1,33 +1,43 @@
-# Choose a story before making a cut
+# Explore story options
 
-A proposal round uses one research worker. The default Balanced preset tries Sonnet, then Sol. It uses Astra, Fable and Opus for design and output review when you ask for a cut. Use **Edit presets** in the sidebar to adjust [the coordinator and worker choices](agents.md#choose-who-does-the-work).
+Open a video or slide deck and go to **Story**. The production brief and **Story beats** are your working outline. You can write it yourself, ask the agent for options, or combine both approaches.
 
-## Try it with a recording
+## Ask for options
 
-1. Open a production in **Video** and add your recording. Optionally use **Story** to describe your intent or set out some beats. The agent considers these and your [creative decisions](creative-decisions.md) when pitching. Open **Arcs** and the **Agent** sidebar.
-2. Ask “Pitch three ways to tell this story in one minute. Keep the surprising correction and the limitation. Stop before making a cut.” Specify the spoken language if needed. Storybench can [check for audio and transcribe locally](video-ingest.md) or reuse an existing timed transcript.
-3. Compare the summaries. Select a card to read the opening, ordered beats, close and the model’s reasons. Use **Download .md** for a copy. Reading or choosing a proposal makes no model call.
-4. Use **Discuss this arc** or **Refine this arc**. For example, “Take the opening from B and the close from A. Save one revised pitch and explain what we lose.” Review and send the message. This uses the coordinator. A revision creates a new round and preserves the earlier options.
-5. Click **Choose this arc**. Storybench fills an empty Story or untouched template with the opening, beats and close. Your brief stays intact. If you have written beats, preview the alternatives and choose **Keep my beats** or **Replace with this arc**. Replacing also replaces notes and links on those beats. Your files stay where they are.
-6. Use **Edit Story** to change the order, add detail or remove a beat. Your current Story guides the next cut. You can reapply the original proposal from Arcs. When ready, use **Make draft** in Arcs or **Draft from Story** in Story, review the message, add any timing or style instructions and send. The selection alone never starts a cut. A transcript-only pitch needs the matching source before rendering.
-7. Review the actual output and leave notes. For a precise trim, ask for a **fix** on the named draft. The [iteration workflow](iteration.md) can skip new design and reuse unchanged shots.
+Choose **Suggest story options**. Review the message in the Agent sidebar, add any requirements and send it. The agent considers your current Story and [creative decisions](creative-decisions.md).
 
-![A Sonnet proposal with three alternative stories and the selected document](story-arcs.png)
+- **Slide deck** — Start with the brief. For example, “Pitch two structures for a five-minute talk. Compare opening with the result against opening with the question.” The coordinator can suggest deck structures without footage, a transcript or a video worker.
+- **Video** — Add a recording, timed transcript or existing cut. Try “Pitch three ways to tell this story in one minute. Keep the surprising correction and the limitation. Stop before making a cut.” Specify the spoken language if needed. Storybench can [check for audio and transcribe locally](video-ingest.md). A proposal round uses one research worker from your [delegation preset](agents.md#choose-who-does-the-work).
 
-**More options → Explore with a stronger model** prepares a request for another design pass. It can cost more. The worker receives the saved summaries, your current Story and creative direction, the transcript brief when available and your request. Storybench asks for approval even with **Allow all**. New suggestions still need a decision. **Dismiss arc selection** lets you move on. Direct instructions for an already agreed cut can skip proposals.
+## Compare and refine
+
+1. Open **Proposed options** in **Story**. Each card shows the pitch. Select one to preview the opening, ordered beats, ending and reasoning. Choose **Compare** to read alternatives side by side. **More options → Download .md** saves a copy.
+2. Use **Discuss** to ask about the trade-offs or **Refine** to prepare a revision request. Try “Take the opening from B and the close from A. Save one revised pitch and explain what we lose.” Review and send the message. A revision creates a new round. Use the round selector to revisit earlier options.
+3. Choose **Use these beats** to turn the opening, beats and ending into editable Story beats. If you have written beats, review the replacement before confirming. The options collapse and your brief stays intact. For video, **More options → Use sources only** keeps your written beats and selects the proposal’s source material.
+4. Edit or reorder beats, add visual ideas and speaker notes, or remove anything you no longer want. **Make draft** prepares a message for the current video or deck. Review it and send it when ready. Your latest edits and beat order guide the draft. A transcript-only video proposal needs its matching source before rendering.
+
+Reading, comparing and choosing options make no model calls. Choosing never starts a draft. You can **Dismiss** a round or **Clear choice** later and keep your current beats. To apply the same option again, reopen its card and choose **Reapply beats**.
+
+For video, **More options → Explore with a stronger model** prepares a request for another design pass. It can cost more. The worker receives the saved summaries, current Story and creative direction, the transcript brief when available and your request. Storybench asks for approval even with **Allow all**. New suggestions still need a decision.
+
+## Restore previous beats
+
+Before replacing a nonempty Story, Storybench saves the beats, their order, speaker notes, visual ideas and file links. Select **Restore previous beats** beside **Proposed options**, choose the saved version by date, beat count and opening title, then confirm **Restore beats**. Storybench saves the current beats first and clears the proposal choice. Links to files still in this production return with the beats. Restoring leaves the brief, files, drafts and proposal rounds alone.
 
 ## For footage without speech
 
-Ask “Look at these silent clips. Show me two different visual stories with source names and times. Tell me what you couldn’t see.” The coordinator can pass up to 50 project videos. Storybench asks before sharing unmasked samples of new footage for proposals. Confirm only for footage cleared for model review. A worker can start with one [numbered scene overview](video-scout.md) and ask for a more detailed grid. Grid pages hold ten images, one from each ten-second interval. A sample can miss events between frames. The coverage information identifies gaps and unsampled sources.
+Ask “Look at these silent clips. Show me two different visual stories with source names and times. Tell me what you couldn’t see.” The coordinator can pass up to 50 production videos. Storybench asks before sharing unmasked samples of new footage for proposals. Confirm only for footage cleared for model review. A worker can start with one [numbered scene overview](video-scout.md) and ask for a more detailed grid. Grid pages hold ten images, one from each ten-second interval. A sample can miss events between frames. The coverage information identifies gaps and unsampled sources.
 
-A visual-only assembly is muted, even when some files have audio tracks. Use the transcript workflow for a spoken edit. When pitching from a transcript, previews of new footage are optional. If approved, the worker can request up to three unmasked frames at cited passages. A rethink of a visual draft uses the existing rendered output.
+A visual-only assembly is muted, even when some files have audio tracks. Use the transcript workflow for a spoken edit. When pitching from a transcript, previews of new footage are optional. If approved, the worker can request up to three unmasked frames at cited passages. A rethink of a visual draft uses the existing rendered cut.
 
 ## What gets saved
 
-Each document lives in the production at `Arcs/<round-id>/A.md`, `B.md` or `C.md`. A scoped [MD Converter fork](../lib/md-converter/README.md) checks the structure and renders each proposal before publication. Every document has a title and five headings in order, **TLDR Summary**, **Open**, **Beats**, **Close** and **Why this arc**. Beats require two to eight list items. Raw HTML, external links and images are rejected. The checks verify structure and rendering. Review the facts, evidence and creative choices yourself.
+Both formats store the proposals inside the production at `Arcs/<round-id>/A.md`, `B.md` or `C.md`. A scoped [MD Converter fork](../lib/md-converter/README.md) checks the structure and renders each proposal. Every document has a title and five headings in order, **TLDR Summary**, **Open**, **Beats**, **Close** and **Why this arc**. Beats require two to eight list items. Raw HTML, external links and images are rejected. Review the facts, evidence and creative choices yourself.
 
-The app keeps the chosen option, evidence versions and revision history separately. Use the in-app revision flow to change pitches. A modified document, source, transcript or prior cut can invalidate a round. A selected arc stays fixed while workers use it. Stop the job or wait for it to finish to change your decision. Agents can discuss and propose changes, while only the local browser can record your choice through Storybench.
+The app keeps the chosen option, evidence versions, revision history and previous beats in `.storybench-video/arcs/`. Use the in-app revision flow to change pitches. A modified document, video source, transcript or prior cut can invalidate a round. A selected option stays fixed while video workers use it. Stop the job or wait for it to finish to change your decision. Only the local browser can record your choice through Storybench.
 
-## Measuring the cost
+## Agent tools
 
-Open the [usage report](usage.md) to compare the coordinator with each worker. The [model comparison](arc-trials.md) and [edit trials](iteration-trials.md) use synthetic material. They show how to measure a workload without assuming the same savings on your footage.
+In a deck chat, the coordinator reads `story_options` with the production’s `projectId` to get the latest revision. It sends two or three Markdown `documents` with that `baseRevision` for a new round. For a refinement, it includes the parent `round` and sends one to three documents. A read with `round` and a zero-based `index` returns the full pitch. For video, the coordinator uses `delegate_iteration` with scope `arcs` and can discuss or revise options with `video_arcs`.
+
+Open the [usage report](usage.md) to compare the coordinator with each worker. The [model comparison](arc-trials.md) and [edit trials](iteration-trials.md) use synthetic material. After making a cut, the [iteration workflow](iteration.md) can skip new design and reuse unchanged shots for precise trims.

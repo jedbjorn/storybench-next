@@ -9,8 +9,12 @@ import { directoryLink, windows } from './test-platform.js'
 
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'storybench-style-'))
-  t.after(() => fs.rmSync(root, { force: true, recursive: true }))
-  return new Store(root)
+  const store = new Store(root)
+  t.after(() => {
+    store.close()
+    fs.rmSync(root, { force: true, recursive: true })
+  })
+  return store
 }
 
 const fields = { title: 'Brand guide', role: 'requirement', instructions: 'Only the palette' }
@@ -31,6 +35,24 @@ function proposal(ref, specimens = []) {
     specimens
   }
 }
+
+test('Shared style changes invalidate pending production proposals in the catalog and on approval', async (t) => {
+  const store = workspace(t)
+  const { id, productionId } = await store.create({
+    name: 'Talks',
+    projectOnly: true,
+    initial: { name: 'Keynote', mode: 'slides' }
+  })
+  const ref = await store.reference(id, 'add', { ...fields, url })
+  const pending = await store.propose(id, proposal(await analyzed(store, id, ref)))
+  const stale = async () =>
+    (await store.catalog()).projects.find((item) => item.id === id).proposal.stale
+  assert.equal(await stale(), false)
+  await store.update(productionId, { style: { visuals: 'Must use green' } })
+  assert.equal(await stale(), true)
+  assert.equal((await store.get(id)).proposal.stale, true)
+  await assert.rejects(store.decide(id, pending.id, 'approve'), { status: 409 })
+})
 
 test('Scoped references require explicit preparation and current versions', async (t) => {
   const store = workspace(t)

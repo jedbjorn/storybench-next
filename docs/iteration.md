@@ -4,7 +4,7 @@ The in-app video lead runs the workflow with the active [delegation preset](agen
 
 ## Decide on the story in chat
 
-Ask for [two or three story options](arc-proposals.md) from a recording, a timed transcript, an existing cut or silent footage. The coordinator can use `video_ingest` for local speech or metadata. A single research worker drafts checked Markdown documents. Discuss them in the same chat and use **Arcs** to choose. Ask separately for the cut.
+Ask for [two or three story options](arc-proposals.md) from a recording, a timed transcript, an existing cut or silent footage. The coordinator can use `video_ingest` for local speech or metadata. A single research worker drafts checked Markdown documents. Discuss them in the same chat and choose under **Story → Proposed options**. Ask separately for the cut.
 
 The lead requests `delegate_iteration` with scope `arcs` and a proposed draft name. Pass `transcript` with optional `source`, `sources` with `glance: true` for silent footage, or `from` for a rethink. With a transcript and cleared source, optional `glance: true` permits up to three unmasked frames at citations. New footage previews need explicit approval. The proposal turn stops before production. A later request for `first-cut` or `edit` should pass the chosen `round`, a fresh name and the creator’s latest direction. Supply the synchronized source if the pitches used a transcript alone. A fully specified cut can skip proposals.
 

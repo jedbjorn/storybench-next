@@ -218,7 +218,7 @@ try {
     'PASS global guide upload, URL isolation, explicit preparation, PDF extraction, MCP findings and preserved profile'
   )
 
-  await tab('Productions')
+  await tab('Projects')
   await page.locator('.production').click()
   await tab('Style')
   await tab('References')

@@ -50,7 +50,7 @@ The bundled Windows video tools support individual thumbnails. Use **Assets → 
 | --- | --- | --- | --- |
 | Main chat | Sol or Sonnet · Client effort | Same defaults | Same defaults |
 | Creative design (`design`) | Astra, Fable, Opus · High | Same order · Medium | Same order · High |
-| Briefs and story arcs (`research`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
+| Briefs and story options (`research`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
 | Edit assembly and technical checks (`bulk`) | Sonnet, Sol · High | Same order · Medium | Same order · High |
 | Output QA (`review`) | Astra, Fable, Opus · High | Opus · Low, Sol · Medium | Opus, Astra, Fable · High |
 
@@ -176,7 +176,7 @@ Try asking your agent to
 > keep the company style, and show me the proposed opening before rendering.
 > We need a feature walkthrough and captions only.
 
-Or, with a video in the same production
+Or, after choosing **Create companion slide deck** from the video’s menu, ask in the new deck
 
 > Use the slide outline skill. Reuse the approved screenshots and beats.
 > Produce an offline deck and register its live draft. Let me step through the reveals.
@@ -222,6 +222,8 @@ handoffs include an optional path to the sample's editable source.
 
 ### How to keep an assignment small
 
+For organizing work across a project, use [workspace administration](browser-tools.md#agent-administration). The tool loads detailed schemas one operation at a time. Read batch receipts before retrying individual failures.
+
 * `workspace_overview` finds a production by name. Use its ID for subsequent calls.
 * `project_context` returns the summary or a selected scope. Read `story`, `files`,
   `style`, `feedback` or `history` as needed. Filter files or notes by mode and file
@@ -232,7 +234,12 @@ handoffs include an optional path to the sample's editable source.
   the command prints the location of a private temporary PNG. Remove it
   after inspection. The installed equivalent is
   `storybench-next frame --root LIBRARY --project PROJECT_ID --note NOTE_ID`.
-* `create_project` starts with a template. `update_project` requires a current
+* In an external session, `create_project` starts a new project with one production.
+  For an existing project, use `workspace_overview` with `projectsOnly: true`
+  to find its `parentId`. Pass that ID, a name and a mode to `create_production`.
+  Include a production's `sourceId` to copy its Story and attached assets.
+  Choose the other format for a companion. Sidebar chats stay in one production.
+* `update_project` requires a current
   revision. A stale write fails. A beats array replaces the whole story, so
   retrieve all pages first and preserve unchanged IDs, body text and attachments.
   Style keys merge. An empty value restores inheritance. For approved changes
@@ -254,7 +261,7 @@ handoffs include an optional path to the sample's editable source.
 * For a staged video, use `project_context` with scope `files`, kind `release`
   and the selected file ID. Call `update_release` with projectId, the release
   fileId, a fresh revision and a patch containing just the requested changes.
-  The patch supports titles, description, canvaUrl, thumbnailIds and captionId.
+  The patch supports format, tags, titles, description, canvaUrl, thumbnailIds and captionId.
   Register approved exports individually under Assets before attaching them.
   Keep the creator’s chosen thumbnail in the list. Only the creator can
   select the final title and thumbnail, stage a draft or record consumption.
@@ -349,14 +356,14 @@ URLs or send source files. A client with a suitable reader can perform the
 same work itself. Existing clients can restart to discover the new tools
 without replacing any local skill files.
 
-1. Open **Global style** for a library-wide convention, or **Style** in a
+1. Open **Global style** for a library-wide convention, **Style & memory** for a project, or **Style** in a
    production for one override. In **References**, attach files or save links.
    A production can also use its existing assets. Give each source a role.
    A **requirement** constrains the design, an **example** illustrates a
    pattern, and **inspiration** suggests qualities worth exploring. Specify
    what to study or ignore.
 2. Select **Prepare** for the material to inspect. Ask your agent to carry out
-   the reading. **Copy agent brief** gives you a prompt scoped to this library
+   the reading. **Copy agent brief** gives you a prompt scoped to this library, project
    or production. Preparing a source does not grant permission to upload, reuse
    or publish it. Authorize any external access separately.
 3. The agent saves its findings with each reference. Ask it to apply the
@@ -370,8 +377,10 @@ For example, ask the agent
 
 #### Agent handoff
 
-Every style tool requires `projectId`. Use a production ID for project references
-or JSON `null` for the whole library. Keep source versions within their scope.
+Every style tool requires `projectId`. Use a production ID for local references,
+the project ID from **Copy agent brief** for shared references, or JSON `null`
+for the whole library. A production chat can read shared references and record findings for prepared ones. Use
+`shared: true` with both `style_references` and `record_findings` and the current production ID. Keep source versions within their scope.
 
 - `add_style_reference` records a requested URL or an existing project file ID
   alongside a title, role and optional instructions. New references wait for
