@@ -1,29 +1,56 @@
-name: Desktop checks
+name: Storybench 3.3.0 with prebuilt Mac media tools
 on:
   workflow_dispatch:
   push:
-    branches: ['desktop-check/**']
+    branches: ['desktop-check/3.3.0-macnode']
 permissions:
   contents: read
 
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: c4b4d4765d4a97b9972f1fe841b1f420161da722
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.24.0
-      - name: Verify native app, signature, sample and removal
+      - name: Select Node 24 in the disposable Intel runner's default prefix
         run: |
-          brew install ffmpeg poppler
+          set -eu
+          node -v
+          node -e 'if (+process.versions.node.split(".")[0] < 24) process.exit(1)'
+          for tool in node npm npx; do
+            target="/usr/local/bin/$tool"
+            selected=$(command -v "$tool")
+            if [ "$selected" != "$target" ]; then
+              if [ -e "$target" ] || [ -L "$target" ]; then sudo mv "$target" "$target.before-storybench"; fi
+              sudo ln -s "$selected" "$target"
+            fi
+          done
+          /usr/local/bin/node -v
+      - name: Get prebuilt FFmpeg and Poppler
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-osx-64 -o micromamba
+          echo '8421462a1ef1df9f7acd114f9e2a24c1332ce4f4e29f44465b4acb44e2755172  micromamba' | shasum -a 256 -c -
+          chmod +x micromamba
+          ./micromamba create -y --no-rc -p "$RUNNER_TEMP/media" -c conda-forge ffmpeg poppler
+          echo "$RUNNER_TEMP/media/bin" >> "$GITHUB_PATH"
+      - name: Verify native app, signature and CLI
+        run: |
+          ffmpeg -version
+          pdfinfo -v
           npm ci --ignore-scripts
           node --test test/macos-launcher.test.js test/platform.test.js
           bash install.sh --no-open
           bash install.sh --verify
+      - name: Check browser workflows
+        run: |
           node test/sample.browser.js
           node test/deliverables.browser.js
           node test/assets.browser.js
@@ -31,40 +58,17 @@ jobs:
           node test/production.browser.js
           node test/project.browser.js
           node test/admin.browser.js
+          node test/deck.browser.js
+          node test/references.browser.js
           node test/arcs.browser.js
           node test/chat.browser.js
+      - name: Exercise installed app and editor tools
+        run: |
           app="$HOME/.local/share/storybench-next/current"
           cp -R test "$app/"
-          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/delegation.test.js)
+          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/chat-learning.test.js test/distillation.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/delegation.test.js)
           test ! -L "$HOME/Applications/Storybench Next.app"
           if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
-          bash install.sh --uninstall
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Test with installed media tools
-        shell: powershell
+      - name: Verify removal
         run: |
-          ./scripts/windows/build.ps1
-          $p = Start-Process ./dist/Storybench-Setup-x64.exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=media'
-          if ($p.ExitCode) { throw 'Installation failed' }
-          $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
-          $env:Path = "$app\runtime;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
-          python -m pip install --only-binary=:all: Pillow==13.0.0
-          if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
-          $env:TEMP = "$env:LOCALAPPDATA\Temp"
-          $env:TMP = $env:TEMP
-          Copy-Item test "$app\app\test" -Recurse
-          Set-Location "$app\app"
-          node --test "test/*.test.js"
-          $failed = @()
-          if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','library.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
-            node "test/$script.js"
-            if ($LASTEXITCODE) { $failed += $script }
-          }
-          if ($failed) { throw "Failed suites: $failed" }
+          bash install.sh --uninstall
