@@ -1,4 +1,5 @@
 import { launchBrowser } from './browser-driver.js'
+import { canvaFixture } from './canva-fixture.js'
 import { start } from '../lib/server.js'
 import { clientName, fixtureClient } from './test-platform.js'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -10,7 +11,9 @@ const home = await mkdtemp(join(tmpdir(), 'storybench-delegation-'))
 const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 for (const id of ['codex', 'claude', 'opencode']) await fixtureClient(home, id)
+const canva = canvaFixture()
 const { url, store, server } = await start(join(home, 'Library'), 0, {
+  canvaFetch: canva.canvaFetch,
   home,
   env: { PATH: home },
   listModels: async ({ executable }) => {
@@ -125,6 +128,88 @@ try {
   await text('Use Storybench from your own client')
   await text('OpenCode')
   assert.ok((await $('[data-do=copy]').count()) >= 3)
+  await text('Not connected')
+  assert.match(await $('.dg-canva').innerText(), /Canva sign-in from Codex/)
+  await shot('mcp-setup')
+  assert.equal(canva.requests.length, 0)
+  // Simulate an existing Codex connection without reading any local sign-in.
+  const found = Promise.withResolvers()
+  const redirectUrl = url + '/oauth/callback'
+  let local = { connected: true, codex: true, redirectUrl }
+  let checks = 0
+  await page.route('**/api/canva', async (route) => {
+    const { action } = route.request().postDataJSON()
+    if (action === 'connect') await found.promise
+    if (action === 'check' && ++checks === 1)
+      return route.fulfill({ status: 400, json: { error: 'Could not verify access.' } })
+    if (action === 'disconnect') local = { connected: false, redirectUrl }
+    return route.fulfill({ json: local })
+  })
+  await click('Connect Canva')
+  await $('.dg-canva [role=status]')
+    .filter({ hasText: /20 seconds/ })
+    .waitFor()
+  assert.equal(await $('.dg-canva [data-canva=connect]').count(), 0)
+  found.resolve()
+  await text('Connected')
+  assert.equal(page.url(), url + '/#agents/setup')
+  await page.reload()
+  await text('Connected')
+  assert.match(await $('.dg-canva').innerText(), /Using your Canva connection in Codex/)
+  await click('Check connection')
+  await text('Needs attention')
+  await text('Could not verify access.')
+  await click('Try again')
+  await text('Connected')
+  assert.equal(checks, 2)
+  local = { connected: false, invalid: true, message: 'Invalid Canva settings.', redirectUrl }
+  await page.reload()
+  await text('Needs attention')
+  await text('Invalid Canva settings.')
+  page.once('dialog', (dialog) => dialog.accept())
+  await click('Disconnect')
+  await text('Not connected')
+  await page.unroute('**/api/canva')
+  await page.route('https://mcp.canva.com/authorize**', async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const target = new URL(params.get('redirect_uri'))
+    target.searchParams.set('state', params.get('state'))
+    target.searchParams.set('code', 'fake')
+    await route.fulfill({
+      contentType: 'text/html',
+      body: `<a href="${target.href}">Approve access</a>`
+    })
+  })
+  await click('Connect Canva')
+  await link('Approve access')
+  await text('Connected')
+  assert.equal(page.url(), url + '/#agents/setup')
+  await click('Check connection')
+  await text('Canva connection verified')
+  page.once('dialog', (dialog) => dialog.accept())
+  await click('Disconnect')
+  await text('Not connected')
+  assert.deepEqual(canva.calls, [])
+  canva.blocked = true
+  await click('Connect Canva')
+  await page.getByLabel('Client ID').waitFor()
+  assert.equal(await $('.dg-canva code').innerText(), redirectUrl)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: (value) => {
+          window.copiedUrl = value
+        }
+      }
+    })
+  })
+  await click('Copy redirect URL')
+  await text('Redirect URL copied')
+  assert.equal(await page.evaluate(() => window.copiedUrl), redirectUrl)
+  await shot('canva-setup')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot('canva-setup-mobile')
+  await page.setViewportSize({ width: 1366, height: 950 })
   await link('Delegation')
   await text('Delegation presets')
   await $('.dg-presets [data-preset=balanced][aria-pressed=true]').waitFor()
@@ -220,7 +305,7 @@ try {
   await shot('plugins-mobile')
   assert.deepEqual(errors, [])
   console.log(
-    'PASS plugin consent and removal, MCP setup, editable routing, presets, switching and restoring presets'
+    'PASS plugin consent and removal, Codex and OAuth Canva setup, retry, editable routing, presets, switching and restoring presets'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'delegation-error.png') }).catch(() => {})

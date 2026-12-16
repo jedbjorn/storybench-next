@@ -1,4 +1,4 @@
-# Storybench 3.4.0
+# Storybench 3.5.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -117,7 +117,7 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. Use **Retire** to hide an old draft and silence its feedback. You can restore it later. You decide when to resolve each note.
 6. Choose **Production actions → Create companion slide deck**. Your production notes, beats and attached source files and assets are copied. The project brief stays shared. Edit the new Story and choose **Make draft** to request a live presentation. Each build belongs in a fresh draft folder.
-7. Return to your video in the sidebar. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** to prepare missing title options, a description and three Canva thumbnails, or **Not now** to work manually.
+7. Return to your video in the sidebar. Choose **Copy to Release** or add a finished video directly in **Release**. Choose **Launch agent** or open the staged video and select **Generate Publish Info**. The agent fills in missing title options, a description and three thumbnails. It uses native tools by default. With Canva connected, it also saves the editable design link.
 8. Open a release card in the current tab. Use Back to return to the list. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
@@ -141,7 +141,7 @@ Search **Projects** for project and production names, filenames, tags, publishin
 
 Under **Assets → Compare images**, add PNG, JPEG, SVG or WebP assets and choose one for the production. Your agent can register previews directly. Check them at 320 or 168 pixels, click to enlarge and make your pick. Replacing the selected file on disk clears that choice.
 
-Canva is optional. Ask your agent to supply local proofs and, if you opt in to its Canva connector, approved edit links or locally saved page exports. A local proof can differ from a Canva import. Storybench displays the supplied source label and opens **Edit in Canva** only when clicked. The app has no Canva login, automatic sync or upload. See [the agent workflow](docs/agents.md).
+For editable Canva thumbnails, open **Connect agents → MCP setup → Connect Canva** to use your existing Codex connection or sign in to Canva. Then ask the agent in a production to create or edit a design. Connecting uploads nothing. You can still compare local proofs and open saved links with **Edit in Canva** without connecting. See [Canva setup](docs/agents.md#connect-canva).
 
 ![Two locally stored graphic options and the selected design](docs/compare.png)
 

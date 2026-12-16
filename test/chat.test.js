@@ -512,6 +512,96 @@ test('in-app workers start automatically while external workers need separate ap
   assert.equal((await status(external.workerId)).report, 'Denied')
 })
 
+const generate = (...files) => ({
+  action: 'send',
+  text: 'Generate Publish Info',
+  surface: { mode: 'video', page: 'release', publishing: true, files: files.map((f) => f.id) }
+})
+
+test('Generate Publish Info follows Canva availability at execution and stays scoped to staged videos', async (t) => {
+  const calls = []
+  const finish = Promise.withResolvers()
+  const { store, p, options, cleanup } = await setup(t, async ({ prompt, mcp, onText }) => {
+    calls.push({ prompt, canva: mcp.env.STORYBENCH_CANVA })
+    if (calls.length === 1) await finish.promise
+    onText('Done')
+  })
+  let connected = true
+  const service = chatService(store, {
+    ...options,
+    canva: { forTurn: () => (connected ? async () => {} : undefined) }
+  })
+  service.connect(1234)
+  cleanup.push(() => service.close())
+  const call = (data) => service.action(p.id, data)
+  await writeFile(join(store.root, p.folder, 'Drafts/Video/Cut.mp4'), 'fixture')
+  const draft = (await store.get(p.id)).files.find((f) => f.name === 'Cut.mp4')
+  const first = await store.release(p.id, draft.id)
+  const second = await store.release(p.id, draft.id)
+  await store.deliverable(p.id, second.id, { canvaUrl: 'https://www.canva.com/design/Saved/edit' })
+  await assert.rejects(call(generate(draft)), { status: 409 })
+  await assert.rejects(call(generate(first, first)), /only once/)
+  const { current: id, live } = await call(generate(first))
+  assert.deepEqual(live.publishing, [first.id])
+  await assert.rejects(call(generate(first)), { status: 409, message: /already in progress/ })
+  await assert.rejects(call({ ...generate(second, first), id, action: 'queue' }), { status: 409 })
+  const pending = await call({ ...generate(second), id, action: 'queue' })
+  assert.deepEqual(pending.queue[0].publishing, [second.id])
+  assert.deepEqual(pending.publishingQueue, [second.id])
+  connected = false
+  finish.resolve()
+  for (let i = 0; i < 100 && service.busy(); i++) await delay(10)
+  assert.equal(calls.length, 2)
+  for (const { prompt } of calls) {
+    assert.match(prompt, /three title options and a finished description/)
+    assert.match(prompt, /three distinct thumbnail images/)
+    assert.match(prompt, /register_artifact/)
+    assert.match(prompt, /update_release/)
+    assert.match(prompt, /thumbnailIds/)
+  }
+  assert.equal(calls[0].canva, '1')
+  assert.match(calls[0].prompt, /canva tool/)
+  assert.match(calls[0].prompt, /canvaUrl/)
+  assert.match(calls[0].prompt, /export-design/)
+  assert.match(calls[0].prompt, /save-page/)
+  assert.match(calls[0].prompt, /Ask before uploading files/)
+  assert.equal(calls[1].canva, undefined)
+  assert.match(calls[1].prompt, /native thumbnail\.py/)
+  assert.match(calls[1].prompt, /source local/)
+  assert.doesNotMatch(calls[1].prompt, /export-design|save-page/)
+  await store.deliverable(p.id, first.id, { consumed: true })
+  await assert.rejects(call(generate(first)), { status: 409 })
+})
+
+test('overlapping publish requests share one queue reservation across chats in the same production', async (t) => {
+  const { call, chat, input, store, p, other } = await setup(t)
+  await writeFile(join(store.root, p.folder, 'Drafts/Video/Cut.mp4'), 'fixture')
+  const draft = (await store.get(p.id)).files.find((f) => f.name === 'Cut.mp4')
+  const first = await store.release(p.id, draft.id)
+  const second = await store.release(p.id, draft.id)
+  const a = await call(input)
+  const b = await call(input)
+  const queue = (chat, ...files) => call({ ...generate(...files), action: 'queue', id: chat.current })
+  const attempts = await Promise.allSettled([queue(a, first), queue(b, first)])
+  assert.equal(attempts.filter((r) => r.status === 'fulfilled').length, 1)
+  assert.equal(attempts.find((r) => r.status === 'rejected').reason.status, 409)
+  const [owner, idle] = attempts[0].status === 'fulfilled' ? [a, b] : [b, a]
+  const readIdle = () => call({ action: 'read', id: idle.current, since: idle.key })
+  const state = await readIdle()
+  assert.deepEqual(state.queue, [])
+  assert.deepEqual(state.publishingQueue, [first.id])
+  assert.deepEqual((await chat.action(other.id, { action: 'read' })).publishingQueue, [])
+  await assert.rejects(queue(idle, second, first), { status: 409 })
+  await assert.rejects(call(generate(second, first)), { status: 409 })
+  const pending = await queue(idle, second)
+  assert.deepEqual(pending.queue[0].publishing, [second.id])
+  await call({ action: 'dequeue', id: idle.current, queueId: pending.queue[0].id })
+  assert.deepEqual((await readIdle()).publishingQueue, [first.id])
+  await call({ action: 'resume-queue', id: owner.current, last: owner.turns.at(-1).id })
+  assert.deepEqual((await readIdle()).publishingQueue, [])
+  assert.equal((await queue(idle, first)).queue.length, 1)
+})
+
 test('queued follow-ups persist across restarts without running on startup, and belong to one chat', async (t) => {
   const calls = []
   const { chat, store, options, p, other, input, call, cleanup } = await setup(t, async (x) => {

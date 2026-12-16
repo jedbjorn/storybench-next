@@ -182,6 +182,32 @@ test('Interrupted releases never expose a partial package or overwrite existing 
   assert.equal((await store.get(id)).files.length, 2)
 })
 
+test('Canva short edit links are saved without credentials on options and staged releases', async (t) => {
+  const { store, id, folder, add } = await workspace(t)
+  const draft = await add('tour.mp4')
+  const release = await store.release(id, draft.id)
+  const cover = await add('page.png', 'asset')
+  const canonical = 'https://www.canva.com/d/Abc_123-X'
+  const editUrl = canonical + '/?token=private#fragment'
+  const updated = await store.update(id, {
+    options: [{ fileId: cover.id, title: 'Page 1', source: 'canva', editUrl, page: 1 }]
+  })
+  assert.equal(updated.options[0].editUrl, canonical)
+  const saved = await store.updateRelease(
+    id,
+    release.id,
+    { canvaUrl: editUrl, thumbnailIds: [cover.id] },
+    updated.revision
+  )
+  assert.equal(saved.canvaUrl, canonical)
+  assert.doesNotMatch(
+    fs.readFileSync(path.join(folder, '.storybench.json'), 'utf8'),
+    /token=private|#fragment/
+  )
+  for (const canvaUrl of [canonical + '/view', 'https://www.canva.com.evil.test/d/abc'])
+    await assert.rejects(store.deliverable(id, release.id, { canvaUrl }), { status: 400 })
+})
+
 test('Legacy draft publishing data survives and the release keeps its Canva design independently', async (t) => {
   const { store, id, folder, add, read } = await workspace(t)
   const draft = await add('old.mp4')

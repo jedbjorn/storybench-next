@@ -7,7 +7,7 @@ import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
 import { mountGallery, openNotes, releaseFiles } from './gallery.js'
-import { editDetails, packageIds, videoPackage } from './delivery.js'
+import { editDetails, packageIds, videoPackage, needsPublishing, publishHint } from './delivery.js'
 import { isDeck, publishDeckDialog } from './deck.js'
 import {
   mountLibrary,
@@ -621,7 +621,8 @@ async function render() {
       teardown = mountGallery(view, {
         page,
         api,
-        launchPublishing,
+        launchPublishing: chat.publish,
+        watchPublishing: chat.watchPublishing,
         picked,
         post,
         render,
@@ -688,21 +689,11 @@ async function changeBeat(index, delta) {
   else beats.splice(index + delta, 0, beats.splice(index, 1)[0])
   await save({ beats })
 }
-function launchPublishing(file) {
-  return chat.publish([file.id])
-}
-
 function offerPublishing(staged) {
   const videos = [staged]
     .flat()
     .filter(
-      (file) =>
-        file.kind === 'release' &&
-        !file.consumed &&
-        videoPackage(file) &&
-        (file.titles?.length !== 3 ||
-          !file.description?.trim() ||
-          (!file.canvaUrl && file.thumbnailIds?.length !== 3))
+      (file) => file.kind === 'release' && !file.consumed && videoPackage(file) && needsPublishing(file)
     )
   if (!videos.length || !p || !videos.every((file) => p.files.some((f) => f.id === file.id))) return
   const projectId = pid
@@ -710,10 +701,11 @@ function offerPublishing(staged) {
   const name = batch.length === 1 ? batch[0].title || batch[0].name : batch.length + ' videos'
   show(`<h2>Launch agent for thumbnails and details?</h2>
     <p><strong>${esc(name)}</strong> ${batch.length === 1 ? 'is' : 'are'} staged in Release.</p>
-    <p>Your agent will fill in missing details with three title options, a description and three editable Canva thumbnails per video. You can change them before publishing.</p>
+    <p data-publish-hint></p>
     <p>It will ask before uploading files. Nothing will be published.</p>
     ${videos.length > batch.length ? '<p>Start with these 40 videos. Open the others in Release to prepare them individually.</p>' : ''}
     <footer><button class="btn" data-do="close">Not now</button><button class="btn primary" data-prepare>${icon('messages-square', 16)} Launch agent</button></footer>`)
+  publishHint(modal.querySelector('[data-publish-hint]'), api, batch.length === 1 ? batch[0] : null)
   modal.querySelector('[data-prepare]').onclick = async () => {
     modal.close()
     if (projectId !== pid) return

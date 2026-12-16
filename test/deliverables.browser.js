@@ -1,5 +1,6 @@
 import { launchBrowser, codec, movieType } from './browser-driver.js'
 import { fixtureClient } from './test-platform.js'
+import { canvaFixture } from './canva-fixture.js'
 import { start } from '../lib/server.js'
 import { mkdtemp, mkdir, writeFile, rm, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
@@ -13,28 +14,36 @@ const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 await fixtureClient(home, 'codex')
 const calls = []
+const exportReady = Promise.withResolvers()
 const design = 'https://www.canva.com/design/StudioTour/edit'
+const lightDesign = 'https://www.canva.com/d/Lighting'
 const titles = ['Studio tour', 'Inside the studio', 'Making the tour']
 const { server, url, store } = await start(join(home, 'Library'), 0, {
   home,
+  canvaFetch: canvaFixture().canvaFetch,
   env: { PATH: home, HOME: home },
   listModels: async () => [{ id: 'studio', name: 'Studio', efforts: ['high'], default: true }],
-  async runAgent({ prompt, onText }) {
+  async runAgent({ prompt, onText, mcp }) {
     const context = JSON.parse(prompt.split('\n').find((line) => line.startsWith('{"projectId"')))
     calls.push({ prompt, context })
-    if (calls.length === 1) {
+    if (prompt.includes('Generate Publish Info')) {
       const current = await store.get(context.projectId)
-      await store.updateRelease(
-        current.id,
-        context.selected[0].id,
-        {
-          titles,
-          description: 'A look behind the scenes.',
-          canvaUrl: design,
-          thumbnailIds: current.files.filter((f) => f.kind === 'asset').map((f) => f.id)
-        },
-        current.revision
-      )
+      const release = current.files.find((f) => f.id === context.selected[0].id)
+      const thumbnailIds = current.files
+        .filter((f) => /^cover\d\.svg$/.test(f.name) && f.kind === 'asset')
+        .map((f) => f.id)
+      let patch
+      if (!mcp.env.STORYBENCH_CANVA)
+        patch = { titles: ['Light', 'Glow', 'Shine'], description: 'The lighting setup.', thumbnailIds }
+      else if (release.thumbnailIds?.length === 3) patch = { canvaUrl: lightDesign }
+      else if (!release.canvaUrl)
+        patch = { titles, description: 'A look behind the scenes.', canvaUrl: design }
+      else {
+        // Simulate retrying an incomplete Canva export once the design is linked.
+        await exportReady.promise
+        patch = { thumbnailIds }
+      }
+      await store.updateRelease(current.id, release.id, patch, current.revision)
     }
     onText('Finished request ' + calls.length)
   }
@@ -80,6 +89,21 @@ try {
   page.on('pageerror', (err) => errors.push(err.message))
   const $ = (selector) => page.locator(selector)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const generate = page.getByRole('button', { name: 'Generate Publish Info', exact: true })
+  const canva = async (action) => {
+    const response = await page.request.post(url + '/api/canva', {
+      headers: { origin: url, 'x-storybench': '1' },
+      data: { action }
+    })
+    assert.ok(response.ok())
+    return response.json()
+  }
+  const connectCanva = async () => {
+    const { authorizationUrl } = await canva('connect')
+    const state = new URL(authorizationUrl).searchParams.get('state')
+    assert.ok((await page.request.get(url + '/oauth/callback?state=' + state + '&code=fake')).ok())
+  }
+  await connectCanva()
   const shot = async (label) => {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: join(out, label + '.png') })
@@ -129,6 +153,7 @@ try {
   await film.click()
   await $('.rv-toolbar [data-do=release]').click()
   await page.getByText('Launch agent for thumbnails and details?').waitFor()
+  await $('dialog [data-publish-hint]').filter({ hasText: /Canva/ }).waitFor()
   assert.equal(await $('.ga-viewer').count(), 0)
   assert.equal(calls.length, 0)
   const staged = (await store.get(id)).files.find((f) => f.sourceId)
@@ -143,21 +168,39 @@ try {
   await click('Launch agent')
   await expectRelease()
   await page.getByText('Finished request 1').waitFor()
-  await $('[data-thumb]').first().waitFor()
+  await $('.ga-thumbs .ga-canva a').waitFor()
+  assert.equal(await $('[data-thumb]').count(), 0)
+  await $('.ga-workspace [data-publish-hint]').filter({ hasText: /Canva/ }).waitFor()
   assert.equal(calls.length, 1)
   assert.deepEqual(calls[0].context.selected, [
     { id: staged.id, path: staged.path, format: staged.format ?? 'unclassified', releaseState: 'staged' }
   ])
   assert.equal(calls[0].context.page, 'release')
   assert.match(calls[0].prompt, /update_release/)
-  assert.match(calls[0].prompt, /Canva/)
+  assert.match(calls[0].prompt, /canvaUrl/)
   assert.equal(await $('a.ga-open').count(), 0)
+  await generate.click()
+  await $('[data-launch-publishing]:disabled')
+    .filter({ hasText: /Generating/ })
+    .waitFor()
+  await shot('release-generating')
+  exportReady.resolve()
+  await page.getByText('Finished request 2').waitFor()
+  await $('[data-thumb]').first().waitFor()
+  assert.deepEqual(calls[1].context.selected, calls[0].context.selected)
+  assert.match(calls[1].prompt, /canvaUrl/)
+  assert.match(calls[1].prompt, /thumbnailIds/)
   assert.equal(await $('[data-thumb]').count(), 3)
+  await $('[data-thumb] img').evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
+  assert.equal(await $('.ga-thumbs .ga-canva a').getAttribute('href'), design)
+  assert.equal(await $('.ga-thumbs .ga-canva a').getAttribute('target'), '_blank')
+  assert(await generate.isDisabled())
+  assert.equal(await $('[name=description]').inputValue(), 'A look behind the scenes.')
   await shot('release-agent')
   await page.getByLabel('Message agent').fill('Can we make this title shorter?')
   await click('Send message')
-  await page.getByText('Finished request 2').waitFor()
-  assert.deepEqual(calls[1].context.selected, calls[0].context.selected)
+  await page.getByText('Finished request 3').waitFor()
+  assert.deepEqual(calls[2].context.selected, calls[0].context.selected)
   await click('Agent')
   await page.goBack()
   await film.waitFor()
@@ -174,7 +217,7 @@ try {
   await film.click()
   await expectRelease()
   assert.equal(await $('.ga-thumbs .ga-canva a').getAttribute('href'), design)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   await $('[data-thumb]').nth(1).click()
   await $('[data-thumb][aria-pressed=true]').waitFor()
   await $('[data-title]').first().click()
@@ -214,7 +257,7 @@ try {
   assert.equal(await $('[name=description]').inputValue(), 'Edited by the creator.')
   assert.equal(await $('[name=titles]').nth(2).inputValue(), 'Another studio title')
   assert.equal(await $('[data-thumb][aria-pressed=true] img').getAttribute('alt'), 'tweaked.svg')
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   await shot('release-1280')
   await page.screenshot({ path: join(out, 'release-full.png'), fullPage: true })
   await $('[name=description]').fill('My unsaved change')
@@ -245,6 +288,7 @@ try {
   await $('[data-usage]').waitFor()
   await page.reload()
   await $('[data-usage]').waitFor()
+  assert.equal(await $('[data-launch-publishing]').count(), 0)
   await click('Move to staged')
   await $('.ga-card').first().waitFor()
   const release = (await store.get(id)).files.find((f) => f.sourceId)
@@ -330,28 +374,80 @@ try {
   await page.reload()
   await $('.ga-open').filter({ hasText: titles[1] }).waitFor()
   assert.equal(await $('.ga-card').count(), 1)
+  assert.equal((await canva('disconnect')).connected, false)
   await click('Add files')
   await $('dialog input[type=file]').setInputFiles(
     join(production, 'Drafts/Video', films[1] + '.' + movieType)
   )
   await click('Add to production')
+  await $('dialog [data-publish-hint]')
+    .filter({ hasText: /native/i })
+    .waitFor()
   await click('Not now')
   assert.equal(await $('.ga-card').count(), 2)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   const direct = (await store.get(id)).files.find((f) => f.packaged)
   assert.ok(direct)
   await page.goto(route + '/release/' + direct.id)
-  await click('Ask agent for details')
-  await page.getByText('Finished request 3').waitFor()
-  assert.equal(calls[2].context.selected[0].id, direct.id)
+  await $('.ga-workspace [data-publish-hint]')
+    .filter({ hasText: /native/i })
+    .waitFor()
+  await shot('release-generate-native')
+  await page.setViewportSize({ width: 375, height: 720 })
+  await page.screenshot({ path: join(out, 'release-generate-mobile.png'), fullPage: true })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await $('[name=description]').fill('Unfinished')
+  assert(await generate.isDisabled())
+  await click('Discard')
+  await generate.click()
+  await page.getByText('Finished request 4').waitFor()
+  assert.deepEqual(
+    calls[3].context.selected.map((f) => f.id),
+    [direct.id]
+  )
+  assert.match(calls[3].prompt, /native thumbnail\.py/)
+  assert.doesNotMatch(calls[3].prompt, /export-design|save-page/)
+  await $('[data-thumb]').first().waitFor()
+  assert.equal(await $('[data-thumb]').count(), 3)
+  assert.equal(await $('.ga-canva a').count(), 0)
+  assert.equal(await $('[name=description]').inputValue(), 'The lighting setup.')
+  assert.deepEqual(await $('[name=titles]').evaluateAll((fields) => fields.map((f) => f.value)), [
+    'Light',
+    'Glow',
+    'Shine'
+  ])
+  // Connecting later should add the editable design without replacing any chosen image.
+  assert(await generate.isDisabled())
+  await $('[data-thumb]').nth(1).click()
+  await $('[data-thumb][aria-pressed=true]').waitFor()
+  const readDirect = async () => (await store.get(id)).files.find((f) => f.id === direct.id)
+  const before = await readDirect()
+  await connectCanva()
+  await page.reload()
+  await $('.ga-workspace [data-publish-hint]')
+    .filter({ hasText: /editable Canva design/ })
+    .waitFor()
+  await shot('release-generate-link')
+  await generate.click()
+  await page.getByText('Finished request 5').waitFor()
+  await $('.ga-thumbs .ga-canva a').waitFor()
+  assert.equal(await $('.ga-thumbs .ga-canva a').getAttribute('href'), lightDesign)
+  assert.match(calls[4].prompt, /only the Canva edit link is missing/i)
+  assert.equal(calls[4].context.selected[0].id, direct.id)
+  assert(await generate.isDisabled())
+  const after = await readDirect()
+  for (const field of ['title', 'titles', 'description', 'thumbnailIds', 'thumbnailId'])
+    assert.deepEqual(after[field], before[field])
   assert.deepEqual(errors, [])
   console.log(
-    'PASS 1280×720 grouped reviews, retirement, same-tab releases, agent launch, Canva, manual thumbnails, packaging, consumption and scheduled cleanup'
+    'PASS grouped reviews, retirement, same-tab releases, native and Canva publish info, manual thumbnails, packaging, consumption and scheduled cleanup'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'gallery-failure.png') })
   throw error
 } finally {
+  exportReady.resolve()
   await browser?.close()
   server.close()
   await rm(home, { recursive: true, force: true })

@@ -113,14 +113,17 @@ three title options and a finished description based on their direction and
 brand. Use update_release on that fileId with a fresh project revision. Keep
 publication titles and description on Release. Keep existing creator selections.
 
-After the creator opts in to Canva, prepare one editable design with three
-distinct thumbnail pages for that release. Upload only artwork or copy the
-creator explicitly approves. Save its single design link in canvaUrl. If
-the connector can export the pages, save each export under Assets with a
-unique filename, register it with option source canva and the appropriate
-one-based page, then attach those IDs as thumbnailIds. Label local JPG
-proofs with source local. When the connector cannot export the pages, save
-and return the editable link. If access or consent is pending, finish the
-release copy and report what is missing. Attach optional registered SRT or VTT
-using captionId. Keep all alternatives in Storybench. Skip standalone publish
-steps that duplicate the package or prune thumbnails. The creator makes the final choices and publishes.
+For Generate Publish Info, fill missing slots for three distinct thumbnail
+images. Use the native thumbnails step when disconnected. With Canva connected
+and requested, reuse or create one editable design per release. Send only public
+copy and approved artwork. Ask before uploading files. Save and return the
+verified edit link in canvaUrl and download the individual pages. If exports
+fail, keep the link, use available previews and fill any gaps locally.
+
+Save each new image directly under Assets with a fresh name. Use register_artifact
+with option source canva and a one-based page for genuine exports. Mark local
+proofs and clearly labeled previews as source local. Refresh the release and
+merge the IDs into thumbnailIds. Report incomplete work. Attach optional
+registered SRT or VTT using captionId. Keep all alternatives in Storybench.
+Skip standalone publish steps that duplicate the package or prune thumbnails.
+The creator makes the final choices and publishes.

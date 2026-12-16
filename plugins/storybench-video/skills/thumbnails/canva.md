@@ -1,8 +1,9 @@
 # Canva production
 
-The channel setting `publish.thumbnails.mode = canva` makes the editable design a normal
-deliverable alongside local thumbnails. A direct request for Canva also selects this path.
-Respect local-only instructions. Use the connected Canva app or MCP tools available here.
+Use this workflow for Generate Publish Info with Canva connected, a direct Canva
+request or the channel setting `publish.thumbnails.mode = canva`. Respect local-only
+instructions. Use the connected Canva app or MCP tools available here.
+Ask before uploading files.
 Never use a public intermediary for a file. No credentials belong in the channel or ZIP.
 
 1. Read the channel's guide, master page map and portrait library. Check the connector's
@@ -26,10 +27,11 @@ Never use a public intermediary for a file. No credentials belong in the channel
    leave the new design in place and report its location. Read back page count, 1280×720
    dimensions, text, media slots and the edit link. Inspect rendered previews if possible.
    Record the design ID, page-to-option mapping and evidence in the episode edit notes.
-6. Return one review with edit link, local proof and recommendation. If Canva changed the
-   design, export the chosen page when supported and compare with the proof. Only call
-   an actual export a Canva export. Never post, change shared masters, publish an
-   organization-wide template or delete a remote design as part of routine cleanup.
+6. Save and return the verified edit link. Export each required page separately as PNG
+   or JPG and check it. If exports are unavailable, download page previews when possible
+   and label them as local proofs. Only call an actual export a Canva export.
+   Never post, change shared masters, publish an organization-wide template or delete
+   a remote design as part of routine cleanup.
 
 If unavailable, name the connection or file limitation and deliver local JPGs plus the
 Canva import package when available. Keep pending packages in the episode's `edit/`

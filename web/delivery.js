@@ -6,6 +6,48 @@ import { canvaLinks, designUrls, videoImages, manageThumbnails } from './thumbna
 export const packageIds = (f) =>
   [f.id, f.titlesId, f.descriptionId, ...(f.thumbnailIds || []), f.captionId].filter(Boolean)
 export const videoPackage = (f) => f.mode === 'video' && /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name)
+export const needsPublishing = (file) =>
+  file.titles?.length !== 3 || !file.description?.trim() || file.thumbnailIds?.length !== 3
+
+// Show what the agent will add. A design link alone isn't a downloadable thumbnail.
+export async function publishHint(el, api, file, hasDesign = !!file?.canvaUrl) {
+  const titles = 3 - (file?.titles?.length || 0)
+  const images = 3 - (file?.thumbnailIds?.length || 0)
+  function describe(connected) {
+    const items = []
+    if (titles) items.push(titles + (titles === 1 ? ' title option' : ' title options'))
+    if (!file?.description?.trim()) items.push('a description')
+    if (images) {
+      const provider = connected ? 'Canva ' : connected === false ? 'native ' : ''
+      const noun = images === 1 ? 'thumbnail' : 'thumbnails'
+      items.push(`${images} ${provider}${noun}` + (connected ? ' with an edit link' : ''))
+    } else if (connected && !hasDesign) {
+      if (!items.length) {
+        el.textContent = 'Create an editable Canva design. Your saved images stay in place.'
+        return true
+      }
+      items.push('a Canva edit link')
+    }
+    if (!items.length) {
+      el.textContent = 'Publish info is ready to review.'
+      return false
+    }
+    const list = new Intl.ListFormat('en').format(items)
+    el.textContent = file
+      ? 'Your agent will add ' + list + '.'
+      : 'Your agent will fill in missing details for each video, up to ' + list + '.'
+    return true
+  }
+  if (!images && hasDesign) return describe()
+  if (!file || needsPublishing(file)) describe()
+  else el.textContent = 'Checking Canva…'
+  try {
+    return describe((await api('canva', { action: 'status' })).connected)
+  } catch {
+    // The agent checks again at launch. Keep the provider-neutral hint.
+    return describe()
+  }
+}
 const option = (f, id) =>
   `<option value="${esc(f.id)}" ${id === f.id ? 'selected' : ''}>${esc(draftName(f))}</option>`
 
@@ -191,6 +233,14 @@ const copy = (key, label) =>
 function publishingCopy(file) {
   const title = draftName(file)
   return `<form class="panel ga-copy">
+    ${
+      !file.consumed
+        ? `<div class="ga-assist">
+      <button type="button" class="btn" data-launch-publishing aria-describedby="publish-hint">${icon('sparkles', 16)} <span>Generate Publish Info</span></button>
+      <small id="publish-hint" role="status"><span data-publish-hint></span><span data-other-chat hidden>Open Chat history in Agent to resume or remove this request.</span></small>
+    </div>`
+        : ''
+    }
     <div class="ga-row"><h3>Title options</h3><small>Choose a title for this release</small></div>
     ${[0, 1, 2]
       .map((i) => {
@@ -242,16 +292,20 @@ function bindCopy(el, file, ctx, change) {
   const description = form.elements.description
   const chosen = titles.find((input) => input.value === draftName(file))
   const save = form.querySelector('.ga-save')
+  const launch = form.querySelector('[data-launch-publishing]')
+  let available = needsPublishing(file)
+  let busy = ''
   // Only block actions that would replace the form. Chat, playback and copying
   // remain available while the creator edits an option or description.
   const mutations = el.querySelectorAll(
-    '[data-thumb],[data-manage-thumbs],[data-launch-publishing],[data-state-file],[data-do=edit-file],[data-do=pin],[data-usage]'
+    '[data-thumb],[data-manage-thumbs],[data-state-file],[data-do=edit-file],[data-do=pin],[data-usage]'
   )
   function sync() {
     const dirty = [...titles, description].some((input) => input.value !== input.defaultValue)
     form.toggleAttribute('data-dirty', dirty)
     save.hidden = !dirty
     for (const button of mutations) button.disabled = dirty
+    if (launch) launch.disabled = dirty || !available || !!busy
     for (const button of form.querySelectorAll('[data-title]'))
       button.disabled = dirty || !titles[button.dataset.title].value.trim()
   }
@@ -279,8 +333,29 @@ function bindCopy(el, file, ctx, change) {
   for (const b of el.querySelectorAll('[data-thumb]'))
     b.onclick = () => change({ thumbnailId: b.dataset.thumb })
   el.querySelector('[data-manage-thumbs]').onclick = () => manageThumbnails(file, ctx)
-  if (!file.consumed)
-    el.querySelector('[data-launch-publishing]').onclick = () => ctx.launchPublishing(file)
+  let unwatch
+  if (launch) {
+    const hint = form.querySelector('[data-publish-hint]')
+    publishHint(hint, ctx.api, file, designUrls(file, ctx.project).length > 0).then((canGenerate) => {
+      available = canGenerate
+      launch.disabled = form.hasAttribute('data-dirty') || !available || !!busy
+    })
+    launch.onclick = () => ctx.launchPublishing([file.id])
+    unwatch = ctx.watchPublishing(file.id, (status) => {
+      busy = status
+      launch.setAttribute('aria-busy', String(!!status))
+      launch.querySelector('span').textContent = {
+        starting: 'Starting agent…',
+        running: 'Generating publish info…',
+        queued: 'Publish info queued',
+        elsewhere: 'Publish info queued',
+        '': 'Generate Publish Info'
+      }[status]
+      hint.hidden = status === 'elsewhere'
+      form.querySelector('[data-other-chat]').hidden = !hint.hidden
+      sync()
+    })
+  }
   sync()
   const beforeUnload = (e) => {
     if (form.hasAttribute('data-dirty')) {
@@ -293,7 +368,10 @@ function bindCopy(el, file, ctx, change) {
     if (form.hasAttribute('data-dirty') && !confirm('Discard unsaved release changes?'))
       e.preventDefault()
   }
-  return () => window.removeEventListener('beforeunload', beforeUnload)
+  return () => {
+    unwatch?.()
+    window.removeEventListener('beforeunload', beforeUnload)
+  }
 }
 
 export function mountRelease(el, ctx, file) {
@@ -340,21 +418,7 @@ export function mountRelease(el, ctx, file) {
             ${archive ? '' : `<a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>`}
           </div>
         </div>
-        ${
-          publishing
-            ? `<div>
-          ${publishingCopy(file)}
-          ${
-            !file.consumed
-              ? `<div class="ga-assist">
-            <small>Suggest titles, a description and Canva thumbnails.</small>
-            <button class="btn" data-launch-publishing>${icon('sparkles', 15)} Ask agent for details</button>
-          </div>`
-              : ''
-          }
-        </div>`
-            : ''
-        }
+        ${publishing ? publishingCopy(file) : ''}
       </div>
       ${publishing ? thumbnailSection(file, project, media) : ''}
     </div>

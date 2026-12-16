@@ -59,6 +59,9 @@ export function createChat({ api, toast, refresh }) {
     thread,
     pending,
     live,
+    launching,
+    publishListener,
+    publishingQueue = [],
     threads = [],
     cursor,
     poll,
@@ -227,6 +230,12 @@ export function createChat({ api, toast, refresh }) {
   function stacking() {
     return !!live || (!!queued.length && !answering)
   }
+  function publishingStatus(id) {
+    if (live?.publishing?.includes(id)) return 'running'
+    if (queued.some((item) => item.publishing?.includes(id))) return 'queued'
+    if (publishingQueue.includes(id)) return 'elsewhere'
+    return ''
+  }
   function controls() {
     const client = providers.find((x) => x.id === settings.provider())
     const choosing = settings.checking()
@@ -312,6 +321,7 @@ export function createChat({ api, toast, refresh }) {
   function renderQueue(result, reset) {
     const previous = queued
     queued = result.queue || []
+    publishingQueue = result.publishingQueue || []
     answering = !!queued.length && !live && !!result.question
     queue.hidden = !queued.length
     if (!queued.length) {
@@ -580,6 +590,7 @@ export function createChat({ api, toast, refresh }) {
     activityBar()
     question(live)
     renderQueue(result, reset)
+    publishListener?.()
     const waiting = live?.question || live?.approval
     const previouslyWaiting = wasRunning?.question || wasRunning?.approval
     if (queued.length && !reset && !!waiting !== !!previouslyWaiting) foldQueue(!!waiting)
@@ -658,6 +669,8 @@ export function createChat({ api, toast, refresh }) {
       thread = live = cursor = pending = undefined
       question(null)
       queued = []
+      publishingQueue = []
+      launching = undefined
       answering = false
       queue.hidden = true
       items.replaceChildren()
@@ -1035,20 +1048,43 @@ export function createChat({ api, toast, refresh }) {
       field.focus()
       field.setSelectionRange(field.value.length, field.value.length)
     },
+    watchPublishing(id, changed) {
+      let previous
+      publishListener = () => {
+        const status = publishingStatus(id) || (launching?.includes(id) ? 'starting' : '')
+        if (previous !== status) changed(status)
+        previous = status
+      }
+      publishListener()
+      return () => {
+        publishListener = undefined
+      }
+    },
     async publish(files) {
       const current = project.id
+      if (launching) return
       if (submitting) return toast('Wait for your last message to send, then launch the agent again.')
-      if (!expanded && !(await open())) return
-      if (current !== project?.id || page !== 'release') return
-      if (field.disabled || thread?.provider === 'external')
-        return showError(
-          'Connect a local agent or start a new chat, then launch again. Your release is saved.'
-        )
-      const text =
-        'Fill in the missing titles, description and Canva thumbnails for ' +
-        (files.length === 1 ? 'this release.' : 'these releases.') +
-        ' Ask before uploading files.'
-      await sendMessage(text, { mode: 'video', page: 'release', files, publishing: true })
+      launching = files
+      publishListener?.()
+      try {
+        if (!expanded && !(await open())) return
+        if (current !== project?.id || page !== 'release') return
+        if (files.some(publishingStatus)) return toast('Publish info is already in progress.')
+        if (field.disabled || thread?.provider === 'external')
+          return showError(
+            'Connect a local agent or start a new chat, then launch again. Your release is saved.'
+          )
+        const text =
+          'Complete the titles, description and thumbnails for ' +
+          (files.length === 1 ? 'this release.' : 'these releases.') +
+          ' Use native images unless Canva is connected. With Canva, save images and the edit link. Keep my edits and ask before uploads.'
+        await sendMessage(text, { mode: 'video', page: 'release', files, publishing: true })
+      } finally {
+        if (launching === files) {
+          launching = undefined
+          publishListener?.()
+        }
+      }
     },
     syncPreset(state) {
       if (

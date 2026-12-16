@@ -25,12 +25,123 @@ export function agentSettings(data, section = 'plugins') {
     .join('')}</nav>
   ${
     section === 'setup'
-      ? `<h2>Use Storybench from your own client</h2><p>Copy your client’s setup to connect it to this library through MCP. Your agent can use it even with Storybench closed.</p>
+      ? `<article id="view" class="dg-canva panel" aria-label="Canva"><p role="status">Checking Canva setup…</p></article>
+  <h2>Use Storybench from your own client</h2><p>Copy your client’s setup to connect it to this library through MCP. Your agent can use it even with Storybench closed.</p>
   <div class="stack">${data.connections.map((c) => `<article class="panel"><div class="bar"><h2>${esc(c.name)}</h2><button class="btn" data-do="copy" data-id="${esc(c.id)}">${icon('copy', 15)} Copy setup</button></div><p>${esc(c.instructions)}</p><pre>${esc(c.config)}</pre></article>`).join('')}</div>
   <p>Try asking your agent to open your production and summarize outstanding feedback. For the video or slide pipelines, ask it to call pipeline_skill.</p>`
       : '<div id="view"><p role="status">Reading installed clients…</p></div>'
   }
   </div>`
+}
+
+function canvaSetup(el, { api, toast }) {
+  let state
+  let failedCheck = false
+  function draw(error = '') {
+    const { connected, codex, redirectUrl, invalid, message } = state || {}
+    const attention = failedCheck || invalid
+    const status = !state
+      ? 'Unavailable'
+      : attention
+        ? 'Needs attention'
+        : connected
+          ? 'Connected'
+          : 'Not connected'
+    const disconnect = '<button class="textlink" data-canva="disconnect">Disconnect</button>'
+    const intro = connected
+      ? failedCheck
+        ? 'Try checking again or disconnect Canva to sign in again.'
+        : (codex ? 'Using your Canva connection in Codex. ' : '') +
+          'Ask your agent to create editable thumbnails or work with Canva designs in this library.'
+      : 'Connect for editable thumbnails. Storybench uses your Canva sign-in from Codex when available. Otherwise, you’ll sign in with Canva. Connecting uploads nothing.'
+    el.innerHTML = `<div class="bar"><h2>Canva ${badge(status, connected && !attention)}</h2>
+      <div class="actions">${
+        !state
+          ? '<button class="btn" data-canva="status">Try again</button>'
+          : connected
+            ? `${disconnect}<button class="btn" data-canva="check">${failedCheck ? 'Try again' : 'Check connection'}</button>`
+            : `${invalid ? disconnect : ''}<button class="btn primary" data-canva="connect">${icon('link-2', 16)} Connect Canva</button>`
+      }</div></div>
+      <p>${intro}</p>
+      ${error || message ? `<p class="warning" role="alert">${esc(error || message)}</p>` : ''}
+      ${connected && !attention ? '<small>Available from your next production chat message. Try “Find my latest Canva designs.”</small>' : ''}
+      ${
+        !connected && redirectUrl
+          ? `<details ${error ? 'open' : ''}><summary>Use a Canva developer app</summary>
+        <p>If automatic sign-in is unavailable, enable Canva MCP under <b>Outside Canva</b> in the <a class="textlink" href="https://www.canva.com/developers/apps" target="_blank" rel="noopener noreferrer">Developer Portal ${icon('external-link', 13)}</a>. Add this redirect URL and enter your app credentials.</p>
+        <div class="dg-redirect"><code>${esc(redirectUrl)}</code>
+          <button type="button" class="btn" data-canva="copy">${icon('copy', 15)} Copy redirect URL</button>
+        </div>
+        <form method="post" autocomplete="off">
+          <label>Client ID<input name="client_id" required maxlength="256"></label>
+          <label>Client secret<input name="client_secret" type="password" required maxlength="1024"></label>
+          <button type="submit" class="btn">Continue to Canva</button>
+        </form>
+        <small>Storybench saves credentials on this computer, outside the library. Disconnect to remove them.</small>
+        </details>`
+          : ''
+      }`
+  }
+  async function load(action, credentials) {
+    if (el.hasAttribute('aria-busy')) return
+    el.setAttribute('aria-busy', 'true')
+    const progress = {
+      status: 'Checking Canva setup…',
+      connect: credentials
+        ? 'Opening Canva sign-in…'
+        : 'Looking for your Canva connection in Codex… This can take up to 20 seconds.',
+      check: 'Checking your Canva connection… This can take up to 20 seconds.',
+      disconnect: 'Disconnecting Canva…'
+    }
+    el.innerHTML = `<div class="bar"><h2>Canva</h2><progress aria-label="Canva setup"></progress></div><p role="status">${progress[action]}</p>`
+    try {
+      const result = await api('canva', { action, credentials })
+      if (!el.isConnected) return
+      if (action === 'connect' && result.authorizationUrl)
+        return location.assign(result.authorizationUrl)
+      state = result
+      failedCheck = false
+      draw()
+      if (action === 'check' && state.connected) toast('Canva connection verified')
+      if (action === 'connect' && state.connected) toast('Canva connected')
+      if (action === 'disconnect') toast('Canva disconnected')
+    } catch (error) {
+      if (action === 'check') failedCheck = true
+      draw(error.message)
+    } finally {
+      el.removeAttribute('aria-busy')
+    }
+  }
+  el.onclick = async (event) => {
+    const action = event.target.closest('[data-canva]')?.dataset.canva
+    if (!action) return
+    if (action === 'copy') {
+      try {
+        await navigator.clipboard.writeText(state.redirectUrl)
+        toast('Redirect URL copied')
+      } catch {
+        toast('Select the redirect URL and copy it manually.')
+      }
+      return
+    }
+    if (
+      action === 'disconnect' &&
+      !confirm(
+        state.codex
+          ? 'Disconnect Canva from this library? Your Codex sign-in and Canva designs will stay unchanged.'
+          : 'Disconnect Canva and remove saved credentials for this library? Your designs will stay in Canva.'
+      )
+    )
+      return
+    load(action)
+  }
+  el.onsubmit = (event) => {
+    event.preventDefault()
+    const credentials = Object.fromEntries(new FormData(event.target))
+    event.target.reset()
+    load('connect', credentials)
+  }
+  load('status')
 }
 
 function pluginPage({ ready, source, providers, error }) {
@@ -345,6 +456,7 @@ function delegationEditor(el, { api, toast, edit = false }) {
 }
 
 export function mountSettings(el, options) {
+  if (options.section === 'setup') return canvaSetup(el, options)
   if (options.section === 'delegation') return delegationEditor(el, options)
   pluginManager(el, options)
 }

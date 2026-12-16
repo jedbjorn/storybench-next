@@ -10,7 +10,7 @@ CLI restrictions still apply. New-footage previews for arc proposals and extra d
 
 ## Set up the production tools
 
-The sidebar uses the app’s [native video and slide plugins](native-plugins.md). It loads the step you need through `pipeline_skill`. [Browser tool scope](browser-tools.md) covers the per-session overrides for Codex and Claude Code. Ordinary terminal sessions keep their own configuration. Use a separate client for optional connectors such as Canva.
+The sidebar uses the app’s [native video and slide plugins](native-plugins.md). It loads the step you need through `pipeline_skill`. [Browser tool scope](browser-tools.md) covers the per-session overrides for Codex and Claude Code. Ordinary terminal sessions keep their own configuration. For Canva in production chats, [connect your account](#connect-canva).
 
 For standalone CLI sessions, open **Connect agents → Plugins**. Review the selected clients and confirm once. This step is optional. Codex and Claude Code use the local `storybench-native` marketplace. OpenCode uses two library entry skills. Connect the same library under **MCP setup**. Restart the selected client after a change.
 
@@ -26,7 +26,7 @@ Ask for [local ingestion](video-ingest.md) with `video_ingest`. A probe reports 
 
 ### Windows production tools
 
-For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and click the provider and model beside Send to choose a client for this conversation. The in-app connection is automatic. **MCP setup** is for external clients.
+For a first chat, install a native Windows CLI, sign in from PowerShell, quit Storybench from the tray and reopen it. Confirm that `codex --version` or `claude --version` works under the same Windows account. Open **Agent** in a production and click the provider and model beside Send to choose a client for this conversation. The in-app connection is automatic. **MCP setup** also lets you connect Canva and configure external clients.
 
 The Windows installer includes the two pipeline sources. Select **Install production tools for agents** under the review tools to add Python, Pillow, uv, graphics tools, English OCR and local Whisper. Keep Edge, Chrome or Brave installed. The app supplies its tool paths to agents. To check the bundled copies manually, run these PowerShell commands.
 
@@ -127,6 +127,18 @@ Use **Chat settings → Refresh client and models** after changing an account, p
 * The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.
 * Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
 * Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
+
+## Connect Canva
+
+1. Open **Connect agents → MCP setup** and choose **Connect Canva**. Storybench first checks whether the local Codex account already has an enabled Canva app. If so, it uses that connection for this library. Otherwise, sign in to Canva and review the requested permissions.
+2. If Canva opens, keep Storybench running until you return to MCP setup. Storybench checks that Canva returns tools before showing **Connected**.
+3. In a production, open **Agent** and ask “Find my latest Canva designs” or use **Generate Publish Info** in Release to prepare thumbnails. The connection applies from the next message in this library.
+
+If Canva declines automatic registration, expand **Use a Canva developer app**. Follow [Canva’s MCP setup guide](https://www.canva.dev/docs/apps/quickstart/) to enable Canva MCP in your own app under **Outside Canva**. Add the exact redirect URL shown in Storybench, including the port. Enter the client ID and secret in the setup form and choose **Continue to Canva**. Keep secrets out of chat. If you change ports, update the registered URL before reconnecting.
+
+Connecting and **Check connection** list tools without sending production files. The lead can send content to Canva and use your design permissions. Only request work with approved material. Storybench asks separately before Canva upload and import operations, even with **Allow all**. Respond to a Canva permission prompt within 90 seconds. For other operations, choose **Ask each time** in chat settings if you want to review requests.
+
+When you use Codex, Storybench saves the connection preference and Codex keeps the credentials. The connection follows the active Codex account. For direct Canva sign-in, Storybench stores OAuth tokens and any app credentials in a local file under `~/.local/state/storybench-next/`, keyed by library path. Protect this directory like your other account data. **Disconnect** removes the saved connection for this library, including any direct Canva credentials. Your Codex account stays connected. Designs, saved links and exported files stay in place. To revoke account access, also remove the integration in Canva.
 
 ## External agents
 
@@ -307,21 +319,17 @@ plugin creates the project, resolves a paper edit and renders the cut.
 
 ### Thumbnail and slide graphic options
 
-**Copy to Release** stages a video independently of the review. Adding a finished
-video in Release works too. When details are missing, **Launch agent** asks
-your connected agent for three title options, a description and three thumbnail
-variations in one editable Canva design per video. Choose **Not now** to skip
-the request. You can use **Ask agent for details** later in the release tab.
+After **Copy to Release** or adding a finished video directly, choose **Launch agent** to prepare the missing details. You can also choose **Not now**, open the staged video and select **Generate Publish Info** above the title options. The agent fills gaps up to three title options, a description and three thumbnail images. Save any edits first. The agent keeps your existing choices and leaves publication to you.
+
+Without Canva, the agent uses the local thumbnail tools and frames from the staged cut. With [Canva connected](#connect-canva), it works on one editable design per release and adds both the edit link and images. **Edit in Canva** beside the thumbnails opens that design. If your connector only returns page previews, the agent can save them as local proofs. Download final artwork in Canva and use **Manage thumbnails** to replace those proofs. A design link alone still leaves the image slots open. If you connect after generating local thumbnails, use **Generate Publish Info** to add an editable design while keeping all three images. If a Canva operation fails, the agent is instructed to finish locally and explain what remains.
 
 Click a release card to open it in the current tab. Use Back to return to the filtered list. Edit and save the copy beside
 the player. Select a title and thumbnail for that release. The **Agent** sidebar
 includes this release's ID with every follow-up. The production-wide Compare
 choice is independent.
 
-**Edit in Canva** on the card or in the release tab opens the design. You can
-also paste a link in **Edit details**. Canva requires a connected account.
-If the connector cannot export full-size images, download your edited image in
-Canva. In **Manage thumbnails**, choose **Browse files** or pick an image in
+You can also paste a design link in **Edit details**. To change the images
+manually, open **Manage thumbnails**, choose **Browse files** or pick an image in
 Assets. If all three slots are full, choose **Replace** on the image to change.
 Select the preferred thumbnail and choose **Save thumbnails**.
 
@@ -343,8 +351,7 @@ Use an existing option's file ID to look up that one option. Check this list
 before generating alternatives or making a delivery. Re-registering an image
 with the same path updates its option metadata in place.
 
-Canva is optional through a separate client’s connector after opt-in. No automatic
-uploads. Share only explicitly approved artwork and public copy. When approved,
+Canva is optional. External clients use their own connectors. Share only explicitly approved artwork and public copy. When approved,
 add `editUrl` such as `https://www.canva.com/design/DESIGN_ID/edit` and a
 one-based `page` inside the option. A local proof stays `local` even with a
 link. Reserve `source: "canva"` for a genuine Canva export downloaded to

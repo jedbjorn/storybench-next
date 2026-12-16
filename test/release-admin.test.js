@@ -81,7 +81,9 @@ test('one revision records a batch with independent metadata, package copies and
   assert.equal(result.productionId, id)
   assert.equal(result.revision, revision + 1)
   assert.equal(result.updated, 3)
-  assert.deepEqual(result.items[0].missing, [])
+  // An editable design alone doesn't put the exported images in the package.
+  assert.equal(result.items[0].hasCanva, true)
+  assert.deepEqual(result.items[0].missing, ['thumbnailIds'])
   assert.equal(result.items[0].title, chosen.title)
   assert.equal(result.items[0].thumbnailId, chosen.thumbnailId)
   assert.notEqual(result.items[0].captionId, captions.id)

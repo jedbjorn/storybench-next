@@ -455,6 +455,9 @@ body:has(.ga-backdrop) {
 .ga-thumbs {
   padding: 18px 20px;
 }
+.ga-copy {
+  align-self: start;
+}
 .ga-copy .ga-option {
   flex-wrap: nowrap;
   margin: 9px 0;
@@ -491,11 +494,38 @@ body:has(.ga-backdrop) {
   margin-right: auto;
 }
 .ga-assist {
-  justify-content: space-between;
-  margin-top: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px 14px;
+  flex-wrap: wrap;
 }
-.ga-assist .btn svg {
-  color: var(--accent);
+.ga-assist small {
+  flex: 1 1 145px;
+}
+.ga-assist .btn {
+  color: #b73512;
+  background: #fff3ec;
+  border-color: #f7c5b6;
+  padding-inline: 12px;
+}
+.ga-assist .btn:hover:not(:disabled) {
+  background: #ffe8de;
+  border-color: #ebac96;
+}
+.ga-assist .btn[aria-busy='true'] {
+  opacity: 1;
+  cursor: progress;
+}
+.ga-thumbs > .ga-row {
+  flex-wrap: wrap;
+}
+.ga-thumbs > .ga-row h3 {
+  flex: initial;
+  margin-right: 6px;
+}
+.ga-thumbs [data-manage-thumbs] {
+  margin-left: auto;
 }
 .ga-canva {
   display: flex;
@@ -510,6 +540,17 @@ body:has(.ga-backdrop) {
 }
 .ga-canva a:hover {
   text-decoration: underline;
+}
+.ga-thumbs .ga-canva a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #f2effc;
+}
+.ga-thumbs .ga-canva a:hover {
+  background: #e8e1fa;
 }
 .ga-card .ga-canva {
   margin: 0 15px 12px;
@@ -570,9 +611,6 @@ body:has(.ga-backdrop) {
   .ga-workspace .rv-toolbar h2 {
     max-width: 45%;
   }
-  .ga-assist {
-    flex-wrap: wrap;
-  }
 }
 @container package (max-width:820px) {
   .ga-release:has(.ga-copy) {
@@ -580,9 +618,6 @@ body:has(.ga-backdrop) {
   }
   .ga-copy {
     margin-top: 20px;
-  }
-  .ga-thumbs > .ga-row {
-    flex-wrap: wrap;
   }
 }
 

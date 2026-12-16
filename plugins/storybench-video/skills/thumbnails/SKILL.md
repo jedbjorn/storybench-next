@@ -5,15 +5,34 @@ description: Offer thumbnail options in Storybench.
 
 # Offer thumbnail options
 
-Work on a staged release. Follow the [direction guide](direction.md) and
-reuse approved stills. Give the creator distinct readable alternatives.
-Use [individual local JPG proofs](../publish/thumbnails.md). If the creator
-provides `thumbnail-templates/layouts.json` beside the brand JSON, use
-`thumbnail_set.py` for layout sets. Save previews under Assets with fresh
-names. Check legibility at small size and verify private details are absent.
+Work on the selected staged release. Follow the [direction guide](direction.md)
+and reuse approved stills. Fill missing slots for three distinct images.
+Keep existing choices. Check legibility at small size and verify private details
+are absent.
 
-Register options with source local. An editable package is local until the
-creator explicitly requests an upload. If an authorized Canva connector is
-available use the [editable guide](canva.md) with approved material only.
-Label only genuine page exports as Canva. When unavailable provide the local
-proofs and say what remains. Keep every option and let the creator select.
+For Generate Publish Info with Canva connected, follow the [editable
+guide](canva.md) if images or the edit link are missing. Ask before uploading
+files. Save the verified edit link in `canvaUrl` and download only missing images.
+Keep existing images when creating editable versions. Fill any remaining
+image slots locally if Canva fails. Explain what remains.
+
+Otherwise work locally. Use [individual local JPG proofs](../publish/thumbnails.md)
+or `thumbnail_set.py` for custom `thumbnail-templates/layouts.json` sets. For
+a standalone release, use the tools directory from `pipeline_skill`. Run these
+commands with Python, quoting paths. Choose a safe frame time in seconds and
+fresh paths for the still and the final image.
+
+```text
+frames.py still VIDEO TIME STILL.jpg
+thumbnail.py BRAND.json Assets/NAME.jpg --layout hero --image STILL.jpg --line "Headline"
+```
+
+Use the channel's brand file when available. Without a configured channel,
+use `../templates/brand/brand.json` relative to the tools directory as a
+starting point. Adapt a working copy to project style. Leave the template intact.
+
+Save each image directly under Assets with a fresh name. Use `register_artifact`
+with option title and source local for proofs, including clearly labeled Canva
+previews. Use source canva and a one-based page only for genuine page exports.
+Refresh the release revision. Merge the returned IDs into `thumbnailIds` with
+`update_release` and verify the images are attached. Let the creator select.
