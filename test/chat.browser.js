@@ -110,7 +110,7 @@ try {
   await page.screenshot({ path: path.join(out, 'chat-permission.png') })
   const t = turns[0]
   assert.equal(t.model, 'gpt-6.2-sol')
-  assert.equal(t.effort, '')
+  assert.equal(t.effort, 'high')
   assert.equal(t.cwd, path.join(store.root, sample.folder))
   const selection = JSON.parse(t.prompt.split('\n')[1])
   assert.equal(selection.draft.stage, 2)
