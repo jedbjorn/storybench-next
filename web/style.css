@@ -500,14 +500,12 @@ main {
   overflow: hidden;
   box-shadow: 0 2px 3px #1c170805;
 }
-.template,
-.production {
+.template {
   transition:
     transform 0.18s,
     box-shadow 0.18s;
 }
-.template:hover,
-.production:hover {
+.template:hover {
   box-shadow: 0 8px 20px #34260913;
   transform: translateY(-3px);
 }
@@ -566,9 +564,15 @@ main {
 .context p {
   margin-bottom: 15px;
 }
-.library small {
-  display: block;
-  margin-top: 16px;
+.library .card > :first-child {
+  flex: 1;
+  outline-offset: -3px;
+}
+.library .card > :first-child > div:last-child {
+  padding: 18px;
+}
+.library .ga-foot button {
+  padding: 8px;
 }
 .templates {
   grid-template-columns: repeat(4, minmax(0, 1fr));

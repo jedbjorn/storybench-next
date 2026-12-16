@@ -186,6 +186,7 @@ function sidebar() {
   const libraryNav = `<nav>${nav('home', 'Projects', 'layout-grid')}</nav>
     <div class="recent"><h4>Recent projects</h4>${
       groups
+        .filter((g) => !g.owner.retired)
         .slice(0, 6)
         .map((g) => nav(g.href.slice(1), g.name, 'folder', false))
         .join('') || '<p>Your projects will appear here.</p>'
@@ -271,10 +272,11 @@ function sampleButton() {
 }
 const agentButton = (scope) =>
   `<button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane" title="Open ${scope} chat">${icon('messages-square', 16)} Agent</button>`
-function home() {
-  const onboarding = localStorage.getItem('agents-setup:' + data.root)
-    ? ''
-    : `<aside class="dg-welcome">${icon('workflow', 22)}
+function home(retired) {
+  const onboarding =
+    retired || localStorage.getItem('agents-setup:' + data.root)
+      ? ''
+      : `<aside class="dg-welcome">${icon('workflow', 22)}
     <div><h3>Bring your agents</h3><p>Install video and slide plugins or customize your delegation preset.</p></div>
     <a class="btn" href="#agents">Set up agents ${icon('arrow-right', 15)}</a>
     <button class="icon-btn" data-do="skip-setup" aria-label="Dismiss setup">${icon('x', 16)}</button></aside>`
@@ -455,7 +457,14 @@ async function render() {
     picked.clear()
     assetState = assetDefaults()
   }
-  p = route === 'p' ? data.projects.find((x) => x.id === id) : null
+  p = route === 'p' ? outputs.get(id) : null
+  let retired = route === 'home' && id === 'retired'
+  if (p?.retired || p?.production?.retired) {
+    // Old bookmarks, including links to a production, should lead to Restore.
+    history.replaceState(null, '', '#home/retired')
+    p = null
+    retired = true
+  }
   pid = p?.id
   // An item link can point to the other mode without changing the saved default.
   const sample =
@@ -501,7 +510,7 @@ async function render() {
     (p
       ? project()
       : page === 'home'
-        ? home()
+        ? home(retired)
         : page === 'agents'
           ? agentSettings(data, id)
           : '<div id="view"></div>') +
@@ -517,7 +526,7 @@ async function render() {
     syncEditor = mountSettings(view, { api, section: id, edit: tab === 'edit', promptForm, toast })
   }
   if (page === 'home' && data.projects.length)
-    teardown = mountLibrary($('#library'), data.projects, groups, api)
+    teardown = mountLibrary($('#library'), data.projects, groups, api, retired)
   if (page === 'style' || page === 'direction') {
     const section = p ? detail : id
     const base = p ? '#p/' + pid + '/direction' : '#style'
@@ -797,6 +806,30 @@ document.addEventListener('click', async (e) => {
     case 'duplicate':
     case 'companion':
       return copyProduction(action === 'companion')
+    case 'retire-project': {
+      const { owner, name } = id ? groups.find((g) => g.owner.id === id) : group
+      return promptForm(
+        'Retire project?',
+        `<p><strong>${esc(name)}</strong> will move to Retired.</p>
+        <p class="warning">In 3 days, Storybench will permanently delete the project and all its productions, including archived ones. This removes chats and every file in those folders, including source files, releases, pinned files, hidden files and files Storybench doesn’t track.</p>
+        <p>Restore it in Projects → Retired before then to cancel deletion.</p>`,
+        'Retire project',
+        async (_, form) => {
+          await api('update/' + owner.id, { revision: owner.revision, patch: { retired: true } })
+          if (!form.isConnected || !modal.open) return
+          if (p) location.hash = 'home'
+          else await render()
+          toast('Project retired · Restore within 3 days to cancel deletion')
+        }
+      )
+    }
+    case 'restore-project': {
+      const { owner } = groups.find((g) => g.owner.id === id)
+      await api('update/' + owner.id, { revision: owner.revision, patch: { retired: false } })
+      if (!b.isConnected) return
+      await render()
+      return toast('Project restored')
+    }
     case 'archive': {
       const owner = group.owner.id
       return promptForm(

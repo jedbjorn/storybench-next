@@ -128,6 +128,21 @@ try {
   assert(loads.includes(id))
   assert(loads.includes(''))
   assert(!loads.includes(null))
+
+  // Legacy projects have a production menu instead of a project overview.
+  await page.goto(url + '/#p/' + other.id)
+  await $('.production-menu summary').click()
+  await $('.production-menu').getByRole('button', { name: 'Retire project' }).click()
+  await $('dialog button.primary').click()
+  await search.fill('beacon')
+  await $('#none').waitFor()
+  assert.equal(await matches.count(), 0)
+  await page.getByRole('link', { name: 'Retired 1', exact: true }).click()
+  await $('.library')
+    .filter({ hasText: 'Walking tours' })
+    .getByRole('button', { name: 'Restore' })
+    .click()
+  await $('.empty').filter({ hasText: 'No retired projects' }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'PASS compact library, paged projects, cross-project search, targeted assets, feedback, release links and storage totals'

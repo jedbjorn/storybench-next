@@ -37,6 +37,7 @@ export function productionHeading(p, modes) {
       <div>
         <button data-do="rename">${icon('pencil', 16)} Rename production</button>
         <button data-do="folder">${icon('folder-open', 16)} Open folder</button>
+        ${!p.productionId ? `<button data-do="retire-project">${icon('archive', 16)} Retire project</button>` : ''}
         ${
           p.fixedMode && p.production
             ? `<button data-do="duplicate">${icon('copy', 16)} Duplicate production</button>
@@ -217,7 +218,8 @@ export function storagePage(data, plan) {
  ${data.detached.files ? `<p>Global references include ${size(data.detached.bytes)} in ${data.detached.files} unlinked file${data.detached.files === 1 ? '' : 's'}. Review them in the <b>Style references</b> folder. Automatic cleanup leaves them alone.</p><button class="btn" data-do="root">Open library</button>` : ''}</div>
  <div class="panel"><div class="bar"><h2>${size(plan.bytes)} reclaimable</h2><button class="btn" data-do="clean" ${plan.items.length ? '' : 'disabled'}>Review cleanup</button></div>
  ${plan.items.length ? '<div class="filelist">' + plan.items.map((x) => '<div>' + esc(x.path) + ' · ' + size(x.size) + '</div>').join('') + '</div>' : '<p>No files eligible for cleanup.</p>'}</div></div>
- <form id="policy" class="panel"><h3>Consumed videos</h3><p>You can schedule cleanup for a consumed video in Release. Storybench automatically removes the selected unused assets after three days, independently of the settings below.</p><h3>Work and legacy drafts</h3><p>New and retired drafts stay protected. Draft cleanup applies only to older versions already superseded before the gallery update.</p>
+ <form id="policy" class="panel"><h3>Retired projects</h3><p>Storybench permanently deletes retired projects and all their files after three days, regardless of the settings below. <a class="textlink" href="#home/retired">Restore a project</a> before then to cancel deletion.</p>
+ <h3>Consumed videos</h3><p>You can schedule cleanup for a consumed video in Release. Storybench automatically removes the selected unused assets after three days, independently of the settings below.</p><h3>Work and legacy drafts</h3><p>In active projects, new and retired drafts stay protected. Draft cleanup applies only to older versions already superseded before the gallery update.</p>
  <label>Keep work files (days)<input name="workDays" type="number" min="0" max="3650" required value="${policy.workDays}"></label>
  <label>Keep superseded legacy drafts (days)<input name="draftDays" type="number" min="0" max="3650" required value="${policy.draftDays}"></label>
  <label class="check"><input name="automatic" type="checkbox" ${policy.automatic ? 'checked' : ''}> Automatic cleanup</label><p>When enabled, permanently deletes eligible files on startup and hourly while running. Zero days allows immediate removal.</p>

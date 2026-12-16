@@ -274,3 +274,27 @@ test('batch ingest measures local media and reports bad entries without hiding s
   assert.equal(items[1].height, 64)
   await assert.rejects(admin('ingest', { items: [{ productionId, source: '../other/test.mp4' }] }))
 })
+
+test('Retired projects disappear from agent discovery and release lists until restored', async (t) => {
+  const store = await setup(t)
+  const child = await store.create({
+    name: 'Guide',
+    projectOnly: true,
+    initial: { name: 'Talk', mode: 'video' }
+  })
+  await store.addFile(
+    child.id,
+    { kind: 'release', name: 'Movie.mp4', mode: 'video' },
+    Readable.from('release')
+  )
+  const { call, admin } = await connect(t, store)
+  const owner = await store.get(child.productionId)
+  const retired = await store.retireProject(owner.id, true, owner.revision)
+  for (const projectsOnly of [true, false])
+    assert.equal((await call('workspace_overview', { projectsOnly })).total, 0)
+  assert.equal((await admin('discover', { includeArchived: true })).total, 0)
+  assert.equal((await admin('releases', {})).total, 0)
+  await store.retireProject(owner.id, false, retired.revision)
+  assert.equal((await admin('discover', {})).total, 2)
+  assert.equal((await admin('releases', {})).total, 1)
+})

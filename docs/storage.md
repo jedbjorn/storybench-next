@@ -144,6 +144,31 @@ the corresponding text in the app. Consumed releases stay on disk.
 
 ## Cleanup
 
+### Retired projects
+
+Choose **Retire** on a project card or **Retire project** in its overview.
+Confirm to move the whole project out of Active, recent projects and search.
+**Projects → Retired** shows the local deletion deadline. Choose **Restore**
+before that deadline to cancel. Archived productions stay archived.
+
+**After 72 hours**, Storybench permanently deletes the project folder and
+all linked production folders, including archived productions. This includes
+originals, pinned files, releases, hidden files, untracked files, local chats
+and project inbox uploads. Back up anything you want to keep **outside** these
+folders first. Links are removed without following them. Other projects,
+library chat, global references and copies outside these folders stay in place.
+
+This runs independently of the Storage switch. Storybench checks on startup
+and hourly while running. If the app is closed, deletion can start as soon as
+you reopen it. Regular file cleanup waits while a project is retired. Restoring
+resumes those rules, including any previous consumed-video schedules.
+
+Storybench signs the list of folders and files when you confirm. Missing
+productions, changed files or a missing cleanup key can pause deletion.
+If **Cleanup paused** appears, check your files, restore the project and
+retire it again to start a new three-day period. Avoid editing or moving
+folders during cleanup. An interruption can leave some files already removed.
+
 ### When a video is consumed
 
 **Mark consumed** shows the exact files and estimated space savings. Review
@@ -190,7 +215,7 @@ Pin anything you need to keep.
   file identity, size, timestamps or link count cancels management. The eligibility
   check uses filesystem metadata and does not hash large video payloads.
 - Cleanup rechecks the plan at confirmation. It unlinks individual eligible
-  regular files with one link, never directories. A preview is an estimate based
+  regular files with one link. Only retiring an entire project removes directories. A preview is an estimate based
   on file sizes. The filesystem may retain blocks in snapshots.
 - Keep backups. Do not edit the manifest, replace files or move directories
   during a sweep. A system interruption may leave some eligible files removed

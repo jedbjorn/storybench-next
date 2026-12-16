@@ -218,22 +218,41 @@ export function mountProductionPicker(nav, group, current) {
 
 function card({ group, item }) {
   const { owner, name, active, archived, updatedAt } = group
+  const { retired, retirementDueAt } = owner
   const videos = active.filter((row) => row.mode === 'video').length
   const decks = active.length - videos
   const badge = [videos && count(videos, 'video'), decks && count(decks, 'deck')]
     .filter(Boolean)
     .join(' · ')
-  return `<a href="${esc(item?.href ?? group.href)}" class="card production">
-    <div class="cover">${artwork(item || owner)}
+  const content = `<div class="cover">${artwork(item || owner)}
     <span>${icon('layers', 15)} ${badge || (archived.length ? archived.length + ' archived' : 'Empty project')}</span></div>
     <div><h3>${esc(name)}</h3>
     ${
       item
-        ? `<p class="library-output">${icon(modeIcon(item), 14)} ${esc(item.name)} ${icon('arrow-right', 14)}</p>
+        ? `<p class="library-output">${icon(modeIcon(item), 14)} ${esc(item.name)} ${retired ? '' : icon('arrow-right', 14)}</p>
       <p>${progress(active)}</p>`
-        : '<p>Open project overview</p>'
+        : retired
+          ? ''
+          : '<p>Open project overview</p>'
     }
-    <small>${when(updatedAt)}</small></div></a>`
+    </div>`
+  const date = !retired
+    ? when(updatedAt)
+    : retirementDueAt
+      ? `Deletes <time datetime="${esc(retirementDueAt)}">${when(retirementDueAt)}</time>`
+      : 'Cleanup paused'
+  const action = retired ? 'Restore' : 'Retire'
+  return `<article class="ga-card card">
+    ${retired ? `<div>${content}</div>` : `<a href="${esc(item?.href ?? group.href)}" class="production">${content}</a>`}
+    <div class="ga-foot">
+      <small>${date}</small>
+      ${
+        owner.productionId
+          ? ''
+          : `<button class="textlink" data-do="${retired ? 'restore' : 'retire'}-project" data-id="${esc(owner.id)}" title="${action} project · ${esc(name)}">
+      ${icon(retired ? 'rotate-ccw' : 'archive', 15)} ${action}</button>`
+      }
+    </div></article>`
 }
 
 function continueWorking({ name, last }) {
@@ -264,7 +283,8 @@ export function overview({ owner, name, active, archived }, agentButton) {
   return `<header class="heading project-heading"><div><div class="eyebrow">Project overview</div>
     <div class="title"><h1 title="${esc(name)}">${esc(name)}</h1>
     <button class="icon-btn" data-do="rename" aria-label="Rename project" title="Rename project">${icon('pencil', 16)}</button>
-    <button class="icon-btn" data-do="folder" aria-label="Open folder" title="Open folder">${icon('folder-open', 16)}</button></div>
+    <button class="icon-btn" data-do="folder" aria-label="Open folder" title="Open folder">${icon('folder-open', 16)}</button>
+    <button class="icon-btn" data-do="retire-project" aria-label="Retire project" title="Retire project">${icon('archive', 16)}</button></div>
     </div><div class="actions">${agentButton}<button class="btn primary" data-do="add-production">${icon('plus', 17)} Add production</button></div></header>
     <div class="project-links">
       <a class="panel" href="${base}/brief">${icon('notebook-pen', 21)}<h3>Project brief</h3><p>Set the goals and audience for every production.</p></a>
@@ -313,17 +333,31 @@ function fileMatch(item, production) {
     <span class="library-place">${place} ${icon('arrow-right', 14)}</span></a>`
 }
 
-export function mountLibrary(el, projects, groups, api) {
-  const recent = groups.find((group) => group.last)
-  el.innerHTML = `${recent ? continueWorking(recent) : ''}<div class="bar"><h2></h2>
+export function mountLibrary(el, projects, groups, api, retired) {
+  const active = groups.filter((group) => !group.owner.retired)
+  const visible = retired ? groups.filter((group) => group.owner.retired) : active
+  const recent = !retired && active.find((group) => group.last)
+  const tabs = `<nav class="ga-status" aria-label="Project status">
+      <a href="#home" ${retired ? '' : 'aria-current="page"'}>Active <small>${active.length}</small></a>
+      <a href="#home/retired" ${retired ? 'aria-current="page"' : ''}>Retired <small>${groups.length - active.length}</small></a>
+    </nav>`
+  if (!visible.length) {
+    const empty = retired
+      ? 'No retired projects.'
+      : 'No active projects. Restore a retired project or create a new one.'
+    el.innerHTML = `<div class="bar">${tabs}</div><div class="empty">${empty}</div>`
+    return
+  }
+  el.innerHTML = `${recent ? continueWorking(recent) : ''}<div class="bar">${tabs}
     <label class="search">${icon('search', 16)}
-    <input type="search" maxlength="512" aria-label="Search projects" placeholder="Search projects, productions and files"></label></div>
+    <input type="search" maxlength="512" aria-label="Search projects" placeholder="${retired ? 'Search projects and productions' : 'Search projects, productions and files'}"></label></div>
+    ${retired ? '<p>Restore a project before its deadline to cancel permanent deletion. If cleanup is paused, restore and retire it again to set a new deadline.</p>' : ''}
     <div class="library-sections">
       <section class="library-projects"><h3 hidden></h3>
         <div class="cards library"></div>
         <button class="btn library-more" hidden></button></section>
       <section class="library-results" aria-live="polite" hidden></section>
-    </div><p id="none" hidden>No matching projects, productions or files.</p>`
+    </div><p id="none" hidden>${retired ? 'No matching projects or productions.' : 'No matching projects, productions or files.'}</p>`
   const $ = (sel) => el.querySelector(sel)
   const input = $('input')
   const grid = $('.library')
@@ -368,7 +402,7 @@ export function mountLibrary(el, projects, groups, api) {
     cancel()
     const query = input.value.toLowerCase().trim()
     matches = []
-    for (const group of groups) {
+    for (const group of visible) {
       const match = query && group.active.find((item) => item.name.toLowerCase().includes(query))
       if (group.name.toLowerCase().includes(query) || match)
         matches.push({ group, item: match || group.last })
@@ -377,15 +411,12 @@ export function mountLibrary(el, projects, groups, api) {
     shown = 0
     grid.replaceChildren()
     appendCards(count)
-    $('.bar h2').innerHTML = query
-      ? 'Search results'
-      : `Recent projects <small>${matches.length}</small>`
     panel.hidden = !matches.length
     panel.querySelector('h3').hidden = !query
     panel.querySelector('h3').innerHTML = `Projects <small>${matches.length}</small>`
-    $('#none').hidden = true
-    results.hidden = !query
-    if (!query) {
+    $('#none').hidden = !retired || !!matches.length
+    results.hidden = !query || retired
+    if (!query || retired) {
       results.replaceChildren()
       return
     }
@@ -396,7 +427,7 @@ export function mountLibrary(el, projects, groups, api) {
   // Restore the search and visible cards on Back without putting feedback
   // or other private text into the browser's location bar.
   el.onclick = (event) => {
-    if (event.target.closest('a'))
+    if (event.target.closest('a, .ga-foot button'))
       history.replaceState({ libraryQuery: input.value, libraryShown: shown }, '')
   }
   input.value = history.state?.libraryQuery || ''
