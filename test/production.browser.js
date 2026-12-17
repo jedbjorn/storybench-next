@@ -184,6 +184,7 @@ try {
   await active.filter({ hasText: original }).waitFor()
 
   await tab('Story')
+  await $('.story-notes summary').click()
   await $('.brief .prose').filter({ hasText: first.brief }).waitFor()
   await shot('story')
   await page.setViewportSize({ width: 1366, height: 900 })
@@ -334,6 +335,7 @@ try {
   }
   await ask('Save the new brief and draft')
   await $('.context').getByText('Evening.svg').waitFor()
+  await $('.story-notes summary').click()
   await $('.brief').getByText('The last train of the day.').waitFor()
   const option = (title) => `# ${title}
 
@@ -375,6 +377,7 @@ Return to the first image.
     assert(await $(selector).isVisible())
     assert.equal(await $('.brief').getByText(brief).count(), 0)
     await $('#alert [data-do=refresh]').click()
+    await $('.story-notes summary').click()
     await $('.brief').getByText(brief).waitFor()
   }
   // A refinement still needs to reach the creator previewing its parent round.

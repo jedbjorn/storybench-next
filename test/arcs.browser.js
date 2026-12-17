@@ -167,6 +167,7 @@ try {
     index: 1
   })
   await collapsed()
+  await page.locator('.story-notes summary').click()
   await page.locator('.brief').getByText(brief).waitFor()
   const beats = page.locator('.beat')
   const editBeat = async (text) => {

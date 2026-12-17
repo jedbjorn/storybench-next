@@ -10,7 +10,7 @@ export async function mountBrief(view, { project, api, promptForm, render, toast
     if (!view.isConnected) return
     const hasText = !!brief.trim()
     view.innerHTML = inline
-      ? `<div class="bar"><h3>${icon('notebook-pen', 18)} Project brief</h3>
+      ? `<div class="bar"><h3>${icon('folder', 18)} Project brief</h3>
         <button type="button" class="icon-btn" data-brief aria-label="Edit project brief" title="Edit project brief">${icon('pencil', 16)}</button></div>
         <small>Shared by all productions in ${esc(project.name)}</small>
         ${

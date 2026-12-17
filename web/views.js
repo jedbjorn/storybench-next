@@ -59,9 +59,14 @@ export function story(p, media, poster, parent) {
  ${parent ? '<section class="panel brief story-project" aria-label="Shared project brief"></section><nav class="story-productions" aria-label="Production stories"></nav>' : ''}
  ${
    p.brief
-     ? `<div class="panel brief"><div class="bar"><h3>Production notes</h3>${btn('brief', '', 'Edit production notes', 'pencil')}</div>
-       <div class="prose">${esc(p.brief)}</div></div>`
-     : `<button class="textlink production-notes" data-do="brief">${icon('plus', 15)} Add production notes</button>`
+     ? `<div class="panel brief story-notes">
+       <details>
+         <summary><h3>${icon('notebook-pen', 18)} Production notes</h3>${icon('chevron-down', 16)}</summary>
+         <div class="prose">${esc(p.brief)}</div>
+       </details>
+       ${btn('brief', '', 'Edit production notes', 'pencil')}
+       </div>`
+     : `<button class="textlink production-notes" data-do="brief">${icon('notebook-pen', 16)} Add production notes</button>`
  }
  <div id="arcs"></div>
  <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><div class="actions">

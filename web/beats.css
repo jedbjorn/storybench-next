@@ -23,6 +23,28 @@
   display: block;
   color: var(--accent);
 }
+.story-notes {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.story-notes details {
+  flex: 1;
+  min-width: 0;
+}
+.story-notes summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+}
+.story-notes summary::-webkit-details-marker {
+  display: none;
+}
+.story-notes details[open] summary > svg {
+  transform: rotate(180deg);
+}
 .production-notes {
   font-size: 13px;
   margin-bottom: 16px;
