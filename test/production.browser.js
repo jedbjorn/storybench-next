@@ -311,13 +311,29 @@ try {
   assert(before > 1000)
   await lateBeat.getByRole('button', { name: 'Edit beat' }).click()
   await field('title').fill('Evening departure')
+  // A file arriving while the dialog is open advances the production revision.
+  await writeFile(join(folder, 'Assets', 'schedule.txt'), 'Platform 3')
   await submit('Save beat')
+  assert((await store.get(deckId)).files.some((file) => file.name === 'schedule.txt'))
   await lateBeat.getByText('Evening departure').waitFor()
   await $('.arc-empty').waitFor()
   assert(
     Math.abs((await page.evaluate(() => scrollY)) - before) < 3,
     'Editing a late beat should preserve the reading position'
   )
+
+  await click('Add production notes')
+  await field('brief').fill('My unsaved notes')
+  await store.update(deckId, { brief: 'Agent notes' }, 'agent')
+  await click('Save production notes')
+  await $('dialog .dialog-error').waitFor()
+  assert.equal(await field('brief').inputValue(), 'My unsaved notes')
+  assert.equal((await store.get(deckId)).brief, 'Agent notes')
+  await submit('Cancel')
+  await $('.story-notes summary').waitFor({ timeout: 15000 })
+  await $('.story-notes summary').click()
+  await $('.story-notes').getByText('Agent notes').waitFor()
+  await $('.story-notes summary').click()
 
   // Ordinary Story activity refreshes after chat. Reviewing a proposal must
   // keep its place until the creator deliberately accepts the pending changes.

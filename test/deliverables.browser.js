@@ -318,10 +318,6 @@ try {
     unused.push(await store.addFile(id, { kind, name }, Readable.from('Test')))
   }
   await click('Mark consumed')
-  await $('.toast').filter({ hasText: 'Refresh before marking' }).waitFor()
-  assert.equal(await $('dialog[open]').count(), 0)
-  await page.reload()
-  await click('Mark consumed')
   const remove = page.getByLabel('Remove these unused files after 3 days')
   assert(await remove.isChecked())
   assert.match(await $('#cleanup-warning').innerText(), /permanently delete.*72 hours/)

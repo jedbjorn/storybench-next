@@ -137,7 +137,52 @@ const chat = createChat({
     } else await render()
   }
 })
-const post = (op, body = {}) => api(op + (p ? '/' + p.id : ''), body)
+// A disk scan or an agent can advance the revision while a form is open.
+// Retry once only when the edit still applies to the same unchanged content.
+function independentEdit(op, body, base, fresh) {
+  if (!fresh || fresh.revision <= base.revision || fresh.retired || fresh.mode !== base.mode)
+    return false
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const file = (project, id) => project.files.find((item) => item.id === id)
+  if (op === 'deliverable') {
+    const target = file(base, body.fileId)
+    return target && same(target, file(fresh, body.fileId))
+  }
+  const fields = Object.keys(body.patch)
+  if (
+    !fields.every(
+      (key) => ['name', 'brief', 'beats', 'style', 'notes'].includes(key) && same(base[key], fresh[key])
+    )
+  )
+    return false
+  if (body.patch.notes) {
+    const targets = new Set(
+      body.patch.notes.filter((note, i) => !same(note, base.notes[i])).map((note) => note.fileId)
+    )
+    for (const id of targets) if (!file(base, id) || !same(file(base, id), file(fresh, id))) return false
+  }
+  return true
+}
+
+async function post(op, body = {}) {
+  const base = p
+  const url = op + (base ? '/' + base.id : '')
+  try {
+    return await api(url, body)
+  } catch (error) {
+    if (
+      error.status !== 409 ||
+      !['update', 'deliverable'].includes(op) ||
+      !body.patch ||
+      body.revision !== base.revision
+    )
+      throw error
+    const state = await api('state?project=' + base.id)
+    const fresh = state.projects.find((item) => item.id === base.id)
+    if (p !== base || !independentEdit(op, body, base, fresh)) throw error
+    return api(url, { ...body, revision: fresh.revision })
+  }
+}
 const media = (f) => '/media/' + p.id + '/' + f.id
 const poster = (f) => '/poster/' + p.id + '/' + f.id
 const nav = (to, label, n, active = page === to) =>
@@ -429,13 +474,30 @@ async function save(patch) {
     throw e
   }
 }
-async function render() {
+function canSync() {
+  if (
+    modal.open ||
+    $('.rail input')?.value ||
+    $('#view [data-dirty]') ||
+    $('#app input:focus, #app textarea:focus, #app select:focus')
+  )
+    return false
+  if (page === 'home') return !$('#library input')?.value && !$('#library details[open]')
+  if (page === 'story') return !$('#arc-list:not([hidden]) #arc-preview > *, .production-menu[open]')
+  if (page === 'assets') return !$('.file-search input')?.value
+  if (page === 'review' || page === 'release')
+    return !!$('.ga-bar') && !$('.ga-bar input[type=search]')?.value
+  return ['overview', 'history', 'brief'].includes(page)
+}
+
+async function render({ background = false } = {}) {
   const seq = ++renderId
   const [path, query] = location.hash.slice(1).split('?')
   const [route, id, tab, detail] = path.split('/')
   const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
-  if (seq !== renderId) return
+  if (seq !== renderId || (background && !canSync())) return
   const previous = {
+    notesOpen: background && $('.story-notes details')?.open,
     pid,
     page,
     top: window.scrollY,
@@ -606,6 +668,8 @@ async function render() {
     if (page === 'story') {
       const parent = group.owner.projectOnly ? group.owner : null
       view.innerHTML = story(p, media, poster, parent)
+      if (previous.pid === pid && previous.notesOpen && $('.story-notes details'))
+        $('.story-notes details').open = true
       let closePicker
       if (parent) {
         const brief = view.querySelector('.story-project')
@@ -1218,8 +1282,10 @@ setInterval(async () => {
   if (document.hidden || pending || !data) return
   pending = true
   try {
+    const seq = renderId
     const decisions = $('#view [data-posture-revision]')
     const next = await api(decisions ? 'changes?project=' + encodeURIComponent(pid) : 'changes')
+    if (seq !== renderId) return
     chat.syncPreset(next.presetState)
     syncEditor?.(next.presetState)
     chat.activity(next.approvals || [], [libraryScope, ...data.projects], next.questions || [])
@@ -1235,12 +1301,13 @@ setInterval(async () => {
       JSON.stringify(next.referenceVersions) !== JSON.stringify(data.references.map((r) => r.version)) ||
       JSON.stringify(next.style) !== JSON.stringify(data.style) ||
       JSON.stringify(next.policy) !== JSON.stringify(data.policy)
-    )
+    ) {
+      if (canSync()) return await render({ background: true })
       $('#alert').innerHTML =
         '<button class="btn" data-do="refresh">' +
         icon('refresh-cw', 16) +
         ' Library changed · Refresh</button>'
-    else if ($('#alert')) $('#alert').replaceChildren()
+    } else if ($('#alert')) $('#alert').replaceChildren()
   } catch {
     if ($('#alert')) $('#alert').textContent = 'Storybench is offline. Reopen the app to reconnect.'
   } finally {

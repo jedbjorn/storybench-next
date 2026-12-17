@@ -159,16 +159,27 @@ function cleanupFields(file, project, plan) {
 export async function recordUse(file, ctx, button) {
   const { project, post, promptForm, render, toast } = ctx
   let plan
+  let revision = project.revision
   if (!file.consumed && videoPackage(file)) {
     button.disabled = true
     try {
       plan = await ctx.api('consumption/' + project.id + '?fileId=' + encodeURIComponent(file.id))
+      if (plan.revision !== revision) {
+        const state = await ctx.api('state?project=' + project.id)
+        const fresh = state.projects.find((item) => item.id === project.id)
+        const current = fresh?.files.find((item) => item.id === file.id)
+        if (
+          fresh?.revision !== plan.revision ||
+          fresh.retired ||
+          JSON.stringify(current) !== JSON.stringify(file)
+        )
+          return toast('This release changed. Review it again before marking it consumed.')
+        revision = plan.revision
+      }
     } finally {
       button.disabled = !!document.querySelector('#view [data-dirty]')
     }
     if (!button.isConnected || button.disabled || document.querySelector('dialog[open]')) return
-    if (plan.revision !== project.revision)
-      return toast('This production changed. Refresh before marking the video consumed.')
   }
   const today = new Date()
   const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString()
@@ -187,7 +198,7 @@ export async function recordUse(file, ctx, button) {
       }
       if (plan?.digest && values.has('cleanup')) patch.cleanupDigest = plan.digest
       if (file.assetCleanup && !values.has('cleanup')) patch.cleanupDigest = ''
-      await post('deliverable', { fileId: file.id, revision: project.revision, patch })
+      await post('deliverable', { fileId: file.id, revision, patch })
       await render()
       toast(file.consumed ? 'Usage updated' : 'Marked consumed')
     }
