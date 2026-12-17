@@ -647,13 +647,12 @@ export function createChat({ api, toast, refresh }) {
       if (live) poll = setTimeout(() => read(live.chat, false), 1500)
     }
   }
-  function open() {
+  function open(id = thread?.id ?? (field.value || attachments.length || pending ? null : undefined)) {
     expanded = true
     document.body.classList.add('with-agent')
     panel.hidden = false
     context()
-    if (!submitting)
-      return read(thread?.id ?? (field.value || attachments.length || pending ? null : undefined))
+    if (!submitting) return read(id)
   }
   function hide() {
     expanded = false
@@ -1068,14 +1067,22 @@ export function createChat({ api, toast, refresh }) {
         publishListener = undefined
       }
     },
-    async publish(files) {
+    async publish(files, { newChat = false } = {}) {
       const current = project.id
       if (launching) return
       if (submitting) return toast('Wait for your last message to send, then launch the agent again.')
+      if (newChat && upload) return toast('Finish attaching files before starting a new chat.')
       launching = files
       publishListener?.()
       try {
-        if (!expanded && !(await open())) return
+        if (newChat) {
+          if (!(await open(null))) return
+          // A live run takes precedence over a new chat. Never queue this on the cut.
+          if (thread || live)
+            return showError(
+              'Wait for the agent to finish, then start a new chat and choose Generate Publish Info.'
+            )
+        } else if (!expanded && !(await open())) return
         if (current !== project?.id || page !== 'release') return
         if (files.some(publishingStatus)) return toast('Publish info is already in progress.')
         if (field.disabled || thread?.provider === 'external')

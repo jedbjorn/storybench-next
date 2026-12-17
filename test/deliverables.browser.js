@@ -25,6 +25,7 @@ const { server, url, store } = await start(join(home, 'Library'), 0, {
   listModels: async () => [{ id: 'studio', name: 'Studio', efforts: ['high'], default: true }],
   async runAgent({ prompt, onText, mcp }) {
     const context = JSON.parse(prompt.split('\n').find((line) => line.startsWith('{"projectId"')))
+    if (context.page === 'review') return onText('Cut finished')
     calls.push({ prompt, context })
     if (prompt.includes('Generate Publish Info')) {
       const current = await store.get(context.projectId)
@@ -151,6 +152,12 @@ try {
   assert.equal(await $('.rv-compose').isVisible(), false)
   await click('Restore')
   await film.click()
+  await click('Agent')
+  await page.getByLabel('Message agent').fill('Finish the cut')
+  await click('Send message')
+  await page.getByText('Cut finished').waitFor()
+  await $('[data-chat=stop]').waitFor({ state: 'hidden' })
+  await click('Close chat')
   await $('.rv-toolbar [data-do=release]').click()
   await page.getByText('Launch agent for thumbnails and details?').waitFor()
   await $('dialog [data-publish-hint]').filter({ hasText: /Canva/ }).waitFor()
@@ -172,6 +179,11 @@ try {
   assert.equal(await $('[data-thumb]').count(), 0)
   await $('.ga-workspace [data-publish-hint]').filter({ hasText: /Canva/ }).waitFor()
   assert.equal(calls.length, 1)
+  assert.equal(await page.getByText('Cut finished').count(), 0)
+  await click('Chat history')
+  assert.equal(await $('[data-chat=resume]').count(), 2)
+  await $('[data-chat=resume]').filter({ hasText: 'Finish the cut' }).waitFor()
+  await click('Chat history')
   assert.deepEqual(calls[0].context.selected, [
     { id: staged.id, path: staged.path, format: staged.format ?? 'unclassified', releaseState: 'staged' }
   ])

@@ -797,7 +797,7 @@ function offerPublishing(staged) {
   show(`<h2>Launch agent for thumbnails and details?</h2>
     <p><strong>${esc(name)}</strong> ${batch.length === 1 ? 'is' : 'are'} staged in Release.</p>
     <p data-publish-hint></p>
-    <p>It will ask before uploading files. Nothing will be published.</p>
+    <p>The agent will start a new chat and ask before uploading files. Nothing will be published.</p>
     ${videos.length > batch.length ? '<p>Start with these 40 videos. Open the others in Release to prepare them individually.</p>' : ''}
     <footer><button class="btn" data-do="close">Not now</button><button class="btn primary" data-prepare>${icon('messages-square', 16)} Launch agent</button></footer>`)
   publishHint(modal.querySelector('[data-publish-hint]'), api, batch.length === 1 ? batch[0] : null)
@@ -811,7 +811,7 @@ function offerPublishing(staged) {
       window.scrollTo(0, 0)
       await render()
     }
-    if (pid === projectId && location.hash === target) await chat.publish(ids)
+    if (pid === projectId && location.hash === target) await chat.publish(ids, { newChat: true })
   }
 }
 
