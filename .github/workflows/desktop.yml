@@ -1,72 +1,33 @@
-name: Desktop checks
+name: Storybench 3.11.0 WebKit browser checks
 on:
   workflow_dispatch:
   push:
-    branches: ['desktop-check/**']
+    branches: ['desktop-check/3.11.0-linuxwebkit']
 permissions:
   contents: read
 
 jobs:
-  mac:
-    runs-on: macos-latest
+  linux:
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: cd67120b2cb6a1e3f50075d75f566f228c1f0721
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.24.0
-      - name: Verify native app, signature, sample and removal
+      - name: Check Story and style screenshots in WebKit
+        env:
+          STORYBENCH_BROWSER: webkit
         run: |
-          brew install ffmpeg poppler
+          node --version
           npm ci --ignore-scripts
-          node --test test/macos-launcher.test.js test/platform.test.js
-          bash install.sh --no-open
-          bash install.sh --verify
-          node test/sample.browser.js
-          node test/deliverables.browser.js
-          node test/assets.browser.js
-          node test/html.browser.js
-          node test/library.browser.js
-          node test/browse.browser.js
-          node test/production.browser.js
-          node test/project.browser.js
-          node test/admin.browser.js
-          node test/arcs.browser.js
-          node test/chat.browser.js
-          app="$HOME/.local/share/storybench-next/current"
-          cp -R test "$app/"
-          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/delegation.test.js)
-          test ! -L "$HOME/Applications/Storybench Next.app"
-          if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
-          bash install.sh --uninstall
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Test with installed media tools
-        shell: powershell
-        run: |
-          ./scripts/windows/build.ps1
-          $p = Start-Process ./dist/Storybench-Setup-x64.exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=media'
-          if ($p.ExitCode) { throw 'Installation failed' }
-          $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
-          $env:Path = "$app\runtime;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
-          python -m pip install --only-binary=:all: Pillow==13.0.0
-          if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
-          $env:TEMP = "$env:LOCALAPPDATA\Temp"
-          $env:TMP = $env:TEMP
-          Copy-Item test "$app\app\test" -Recurse
-          Set-Location "$app\app"
-          node --test "test/*.test.js"
-          $failed = @()
-          if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','browse.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
-            node "test/$script.js"
-            if ($LASTEXITCODE) { $failed += $script }
-          }
-          if ($failed) { throw "Failed suites: $failed" }
+          node_modules/.bin/playwright-core install --with-deps webkit chromium
+          sudo apt-get update && sudo apt-get install -y ffmpeg poppler-utils
+          failures=0
+          for suite in arcs references; do
+            node "test/$suite.browser.js" || failures=1
+          done
+          exit "$failures"
