@@ -207,6 +207,7 @@ test('cross-production staged inventory and single item MCP handoff agree on for
       Readable.from('sample')
     )
     await store.release(p.id, file.id, { format: 'short' })
+    await store.deliverable(p.id, file.id, { retired: false })
     await store.release(p.id, file.id)
   }
   const list = await admin('releases', {})

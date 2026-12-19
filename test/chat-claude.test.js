@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promi
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { claudeModels, runClaude } from '../lib/chat-claude.js'
+import { claudeModels, compactClaude, runClaude } from '../lib/chat-claude.js'
 import { nativeFixtureTest } from './test-platform.js'
 
 async function workspace(t) {
@@ -721,3 +721,60 @@ nativeFixtureTest('Sonnet distillation has no tools, MCP or persisted session', 
   assert.equal(args[args.indexOf('--tools') + 1], '')
   assert.ok(!args.includes('--mcp-config'))
 })
+
+nativeFixtureTest(
+  'Claude sessions compact at 400k, report their context and run /compact without tools',
+  async (t) => {
+    const { run, wire, executable, cwd } = await fixture(
+      t,
+      `
+    record({ window: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, off: process.env.DISABLE_COMPACT ?? null })
+    if (frame.message.content === '/compact') {
+      send({type:'system',subtype:'status',status:'compacting',session_id:'sid'})
+      send({type:'system',subtype:'compact_boundary',session_id:'sid',
+        compact_metadata:{trigger:'manual',pre_tokens:212000,post_tokens:18000}})
+      return done()
+    }
+    send({type:'assistant',session_id:'sid',parent_tool_use_id:'tool',message:{id:'sub',
+      usage:{input_tokens:900000,output_tokens:1}, content:[]}})
+    send({type:'assistant',session_id:'sid',message:{id:'m1',
+      usage:{input_tokens:12,cache_read_input_tokens:150000,cache_creation_input_tokens:30000,output_tokens:88},
+      content:[{type:'text',text:'Hi'}]}})
+    done('Hi')
+  `
+    )
+    const sizes = []
+    await run({ onContext: (n) => sizes.push(n) })
+    assert.deepEqual(sizes, [180100])
+    const compacted = await compactClaude({
+      executable,
+      cwd,
+      env: { PATH: dirname(process.execPath), HOME: cwd, DISABLE_COMPACT: '1' },
+      sessionId: 'sid',
+      signal: AbortSignal.timeout(6000)
+    })
+    assert.deepEqual(compacted, { before: 212000, after: 18000, trigger: 'manual' })
+    const records = await wire()
+    const launches = records.filter((r) => r.args)
+    assert.equal(launches.length, 2)
+    const [, compact] = launches
+    assert.ok(!compact.args.includes('--disable-slash-commands'))
+    assert.ok(!compact.args.includes('--mcp-config'))
+    assert.deepEqual(
+      compact.args.slice(compact.args.indexOf('--tools'), compact.args.indexOf('--tools') + 2),
+      ['--tools', '']
+    )
+    assert.deepEqual(compact.args.slice(-2), ['--resume', 'sid'])
+    // The compaction keeps the lead's plugin and connector isolation.
+    assert.ok(compact.args.includes('--settings'))
+    assert.deepEqual(
+      records.filter((r) => 'off' in r).map((r) => r.off),
+      [null, null]
+    )
+    assert.equal(records.filter((r) => r.message?.content === '/compact').length, 1)
+    assert.deepEqual(
+      records.filter((r) => 'window' in r).map((r) => r.window),
+      ['400000', '400000']
+    )
+  }
+)

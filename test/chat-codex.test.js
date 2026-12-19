@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { writeFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { codexModels, runCodex } from '../lib/chat-codex.js'
+import { codexModels, compactCodex, runCodex } from '../lib/chat-codex.js'
 import { nativeFixtureTest } from './test-platform.js'
 
 function workspace(t) {
@@ -409,6 +409,18 @@ createInterface({input:process.stdin}).on('line',line=>{
      note('unknown/request',{},'last')
      return
    }
+   case 'thread/compact/start': {
+     // The compaction turn can start before the request's empty reply.
+     note('turn/started',{turn:{id:'compaction',status:'inProgress'}})
+     reply({})
+     const scope={turnId:'compaction'}
+     if(scenario!=='compact-none'){
+       note('item/started',{item:{id:'c',type:'contextCompaction'},...scope})
+       note('thread/tokenUsage/updated',{tokenUsage:{last:{inputTokens:0,cachedInputTokens:0,outputTokens:0,reasoningOutputTokens:0,totalTokens:14853},total:{}},...scope})
+       note('item/completed',{item:{id:'c',type:'contextCompaction'},...scope})
+     }
+     return note('turn/completed',{turn:{id:'compaction',status:'completed'},...scope})
+   }
    case 'turn/interrupt':return finish('interrupted')
    default: if(m.id==='last')finish()
  }
@@ -446,14 +458,18 @@ nativeFixtureTest(
 nativeFixtureTest(
   'Codex scopes cumulative token snapshots to the current turn and ignores repeats',
   async (t) => {
-    const usage = []
+    const usage = [],
+      sizes = []
     await runCodex({
       ...fixture(t, 'usage'),
       sessionId: 'thread',
       model: 'new-model',
       effort: 'low',
-      onUsage: (snapshot) => usage.push(snapshot)
+      onUsage: (snapshot) => usage.push(snapshot),
+      onContext: (n) => sizes.push(n)
     })
+    // The latest request of the current turn approximates the context.
+    assert.deepEqual(sizes, [23, 37, 37])
     assert.equal(usage[0].total, 23)
     assert.ok(usage.every((snapshot) => snapshot.total <= 60))
     assert.deepEqual(usage.at(-1), {
@@ -733,5 +749,29 @@ nativeFixtureTest(
     assert.equal(params.sandbox, 'read-only')
     assert.equal(params.ephemeral, true)
     assert.deepEqual(params.config.mcp_servers, { example: { enabled: false } })
+  }
+)
+
+nativeFixtureTest(
+  'Codex compacts a saved thread read-only without MCP servers or a user turn',
+  async (t) => {
+    const options = fixture(t, 'compact')
+    const { executable, cwd, env, signal } = options
+    assert.deepEqual(await compactCodex({ executable, cwd, env, signal, sessionId: 'thread' }), {})
+    const messages = options.log().slice(1)
+    const methods = messages.map((m) => m.method)
+    assert.ok(methods.includes('thread/compact/start'))
+    assert.ok(!methods.includes('turn/start'))
+    const resume = messages.find((m) => m.method === 'thread/resume').params
+    assert.equal(resume.threadId, 'thread')
+    // The compaction turn runs no tools and leaves the thread's sandbox alone.
+    assert.equal(resume.sandbox, undefined)
+    assert.deepEqual(resume.config.mcp_servers, { example: { enabled: false } })
+    assert.deepEqual(messages.find((m) => m.method === 'thread/compact/start').params, {
+      threadId: 'thread'
+    })
+    const none = fixture(t, 'compact-none')
+    await assert.rejects(compactCodex({ ...none, sessionId: 'thread' }), /did not compact/)
+    await assert.rejects(compactCodex({ ...none, sessionId: undefined }), /no thread/)
   }
 )

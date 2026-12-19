@@ -537,6 +537,7 @@ test('Generate Publish Info follows Canva availability at execution and stays sc
   await writeFile(join(store.root, p.folder, 'Drafts/Video/Cut.mp4'), 'fixture')
   const draft = (await store.get(p.id)).files.find((f) => f.name === 'Cut.mp4')
   const first = await store.release(p.id, draft.id)
+  await store.deliverable(p.id, draft.id, { retired: false })
   const second = await store.release(p.id, draft.id)
   await store.deliverable(p.id, second.id, { canvaUrl: 'https://www.canva.com/design/Saved/edit' })
   await assert.rejects(call(generate(draft)), { status: 409 })
@@ -578,6 +579,7 @@ test('overlapping publish requests share one queue reservation across chats in t
   await writeFile(join(store.root, p.folder, 'Drafts/Video/Cut.mp4'), 'fixture')
   const draft = (await store.get(p.id)).files.find((f) => f.name === 'Cut.mp4')
   const first = await store.release(p.id, draft.id)
+  await store.deliverable(p.id, draft.id, { retired: false })
   const second = await store.release(p.id, draft.id)
   const a = await call(input)
   const b = await call(input)
@@ -1191,4 +1193,100 @@ test('an invalid preset file leaves history readable but blocks model sends', as
   assert.deepEqual(chat.presetState(), { revision: 'unavailable' })
   assert.equal((await call({ action: 'read' })).current, sent.current)
   await assert.rejects(call(input), /Unreadable delegation/)
+})
+
+test('a large lead session compacts once before the first message after a long idle', async (t) => {
+  const calls = []
+  let sizes = [200000, 32000, 40000, 160000]
+  let compactResult = async () => ({ after: 30000 })
+  let gate
+  const { home, call, input, cleanup } = await setup(t, async (x) => {
+    if (x.compact) {
+      calls.push(['compact', x.sessionId])
+      await gate
+      return compactResult()
+    }
+    calls.push(['turn'])
+    x.onSession('session')
+    x.onContext(sizes.shift())
+    x.onText('Answered')
+  })
+  let db
+  // Close before setup removes the folder. Windows cannot delete an open file.
+  cleanup.push(() => db?.close())
+  const settle = async () => {
+    let state
+    for (let i = 0; i < 200; i++) {
+      state = await call({ action: 'read' })
+      if (!state.live) return state
+      await delay(5)
+    }
+    throw Error('The turn did not finish')
+  }
+  const age = (minutes) => db.prepare('UPDATE chat_context SET idle=idle-?').run(minutes * 60000)
+  const send = async (state) => call({ ...input, id: state.current, last: state.turns.at(-1).id })
+
+  let state = await call(input)
+  state = await settle()
+  db = new DatabaseSync(join(home, '.local/state/storybench-next', 'chats.sqlite'))
+  const context = () => db.prepare('SELECT tokens,idle FROM chat_context').get()
+  assert.equal(context().tokens, 200000)
+  // Codex waits 20 minutes. Nothing happens before that.
+  age(19)
+  await send(state)
+  state = await settle()
+  assert.deepEqual(calls, [['turn'], ['turn']])
+  assert.equal(state.turns.at(-1).compaction, undefined)
+  assert.equal(context().tokens, 32000)
+
+  // Below the 150k floor, even a long idle sends the message unchanged.
+  age(90)
+  await send(state)
+  state = await settle()
+  assert.equal(calls.length, 3)
+  assert.equal(context().tokens, 40000)
+
+  db.prepare('UPDATE chat_context SET tokens=?').run(210000)
+  age(21)
+  let open
+  gate = new Promise((resolve) => (open = resolve))
+  await send(state)
+  const live = await call({ action: 'read' })
+  for (let i = 0; i < 100 && !live.live?.compacting; i++) {
+    await delay(5)
+    Object.assign(live, await call({ action: 'read' }))
+  }
+  assert.equal(live.live.compacting, true)
+  assert.equal(live.live.status, 'Compacting conversation')
+  assert.deepEqual(live.turns.at(-1).compaction, {
+    idleMinutes: 21,
+    before: 210000,
+    status: 'running'
+  })
+  open()
+  state = await settle()
+  assert.deepEqual(calls.slice(3), [['compact', 'session'], ['turn']])
+  assert.deepEqual(state.turns.at(-1).compaction, {
+    idleMinutes: 21,
+    before: 210000,
+    status: 'done',
+    after: 30000
+  })
+  assert.equal(context().tokens, 160000)
+
+  // A failed compaction still sends the message with the full conversation.
+  db.prepare('UPDATE chat_context SET tokens=?').run(180000)
+  age(25)
+  sizes = [181000]
+  compactResult = async () => {
+    throw Error('offline')
+  }
+  await send(state)
+  state = await settle()
+  assert.deepEqual(calls.slice(5), [['compact', 'session'], ['turn']])
+  assert.equal(state.turns.at(-1).compaction.status, 'failed')
+  assert.equal(state.turns.at(-1).reply, 'Answered')
+  // The saved line survives a fresh read of the whole chat.
+  const all = await call({ action: 'read', id: state.current })
+  assert.equal(all.turns.at(-2).compaction.after, 30000)
 })

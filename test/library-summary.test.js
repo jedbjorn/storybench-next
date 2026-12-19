@@ -246,3 +246,18 @@ test('Empty productions and pending work are derived separately for each categor
   assert.equal(browse().videos.pending, false)
   assert.equal(browse().videos.open, 0)
 })
+
+test('a staged video keeps the cover after Copy to Release retires its review draft', () => {
+  const project = production()
+  const cover = () => summarizeLibraryProject(project).stats.cover
+  assert.deepEqual(cover(), { id: 'draft', name: 'Review.mp4' })
+  project.files.find((f) => f.id === 'draft').retired = true
+  // The newest staged package wins. Package sidecars and images never do.
+  const staged = project.files.find((f) => f.id === 'package')
+  staged.createdAt = '2026-01-04T10:00:00.000Z'
+  assert.deepEqual(cover(), { id: 'package', name: 'Cut.mp4' })
+  staged.retired = true
+  assert.deepEqual(cover(), { id: 'older-package', name: 'Cut.mp4' })
+  project.files.find((f) => f.id === 'older-package').retired = true
+  assert.equal(cover(), undefined)
+})
