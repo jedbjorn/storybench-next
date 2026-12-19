@@ -2,7 +2,7 @@
 
 For custom channel layouts use [the thumbnails skill](../thumbnails/SKILL.md). The following describes the classic renderer. Pill, chips and subtitle are optional.
 
-**Shorts are portrait.** A Short's thumbnails are 1080×1920: crop the still 9:16 (for example
+**Shorts are portrait.** A Short (release format `short`) gets 1080×1920 thumbnails: crop the still 9:16 (for example
 `crop=ih*9/16:ih:X:0`, or a tall region of a vertical export) and pass `--layout vertical` instead of the brand's
 layout. Long videos stay 1280×720.
 

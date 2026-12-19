@@ -169,10 +169,17 @@ def main():
     elif layout == "vertical":
         weight, font = brand.thumbnail["headline_weight"], brand.thumbnail["headline_font"]
         size = brand.fit([(t, False) for t, _ in lines], font, a.size or 136, W - 168, -0.035, weight)
-        top = 440 + size if a.pill else 380 + size
+        start = 440 if a.pill else 380
+        size = min(size, int((1000 - start) / (1 + 1.06 * (len(lines) - 1))))   # the words end above y=1000
+        top = start + size
         last = top + (len(lines) - 1) * size * 1.06
-        fx, fr = W - 84 - 170, 170
-        fy = max(1250, last + (130 if a.sub else 60) + fr)
+        sub = brand.fit([(a.sub, True)], "display", 60, W - 176, -0.012) if a.sub else 0
+        chip = brand.fit([(brand.label(a.chips), False)], "label", 30, W - 176, 0.1) if a.chips else 0
+        # The feed covers the bottom quarter. Chips end above it and the face above the chips.
+        floor = 1420 - (chip + 40 if a.chips else 0)
+        room = floor - (last + (sub + 70 if a.sub else 60))
+        fr = max(90, min(170, int(room / 2)))
+        fx, fy = W - 84 - fr, floor - fr
         body = (f'<defs><linearGradient id="head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{c["background"]}" stop-opacity="0.94"/>'
                 f'<stop offset="{min(0.6, (last + 140) / H):.3f}" stop-color="{c["background"]}" stop-opacity="0.82"/>'
                 f'<stop offset="{min(0.75, (last + 420) / H):.3f}" stop-color="{c["background"]}" stop-opacity="0"/></linearGradient>'
@@ -183,14 +190,14 @@ def main():
                 f'<rect width="{W}" height="{H}" fill="url(#head)"/><rect width="{W}" height="{H}" fill="url(#foot)"/>'
                 f'<rect width="{W}" height="{H}" fill="url(#glow)" opacity="0.6"/>'
                 + (pill(88, 330, a.pill) if a.pill else "") + headline(84, top, size)
-                + (f'<text x="88" y="{last + 100:.0f}" font-family="{f["display"]}"{ital} font-size="60" '
+                + (f'<text x="88" y="{last + 30 + sub:.0f}" font-family="{f["display"]}"{ital} font-size="{sub}" '
                    f'letter-spacing="-0.7" fill="{c["text"]}">{e(a.sub)}</text>' if a.sub else "")
                 + (f'<circle cx="{fx}" cy="{fy:.0f}" r="{fr}" fill="{c["background"]}"/>'
                    f'<image href="{data_uri(images[1][0])}" x="{fx - fr}" y="{fy - fr:.0f}" width="{2 * fr}" height="{2 * fr}" '
                    f'preserveAspectRatio="xMidYMid slice" clip-path="url(#fc)"/>'
                    f'<circle cx="{fx}" cy="{fy:.0f}" r="{fr}" fill="none" stroke="{c["text"]}" stroke-width="6"/>'
                    if len(images) > 1 else "")
-                + (f'<text x="88" y="{H - 500}" font-family="{f["label"]}" font-size="30" letter-spacing="3" '
+                + (f'<text x="88" y="1420" font-family="{f["label"]}" font-size="{chip}" letter-spacing="{chip * 0.1:.1f}" '
                    f'fill="{c["text"]}" fill-opacity="0.9">{e(brand.label(a.chips))}</text>' if a.chips else ""))
     else:
         size = a.size or 100

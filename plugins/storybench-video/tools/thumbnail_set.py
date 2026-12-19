@@ -153,7 +153,13 @@ def render(args):
         if not isinstance(concepts, list) or not concepts:
             raise ValueError('Expected an ordered list of concepts')
     else:
-        concepts = [{'layout':key} for key in layouts]
+        keys = list(layouts)
+        if args.layout is None:
+            # One set is one Canva design. Preview layouts that share the first canvas.
+            keys = [key for key in keys if canvas(layouts[key]) == canvas(layouts[keys[0]])]
+            for key in layouts.keys() - set(keys):
+                print(f'Skipped {key}: another canvas. Render it with --layout {key}', file=sys.stderr)
+        concepts = [{'layout':key} for key in keys]
         if args.fields:
             concepts[0]['fields'] = json.loads(args.fields.read_text(encoding='utf-8'))
     source = args.episode or args.fields
@@ -176,7 +182,7 @@ def render(args):
             key = f'{number:02d}-{key}'
         validate(layout, brand)
         if sections and canvas(layout) != size:
-            raise ValueError('Keep every page of one set on the same canvas. Render Short layouts separately with --layout')
+            raise ValueError('Keep every page of one episode spec on the same canvas. Put Short pages in their own spec')
         size = canvas(layout)
         fields = concept.get('fields', {})
         if not isinstance(fields,dict) or not all(isinstance(s,str) for s in fields.values()):
