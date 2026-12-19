@@ -1200,7 +1200,7 @@ test('a large lead session compacts once before the first message after a long i
   let sizes = [200000, 32000, 40000, 160000]
   let compactResult = async () => ({ after: 30000 })
   let gate
-  const { home, call, input } = await setup(t, async (x) => {
+  const { home, call, input, cleanup } = await setup(t, async (x) => {
     if (x.compact) {
       calls.push(['compact', x.sessionId])
       await gate
@@ -1212,7 +1212,8 @@ test('a large lead session compacts once before the first message after a long i
     x.onText('Answered')
   })
   let db
-  t.after(() => db?.close())
+  // Close before setup removes the folder. Windows cannot delete an open file.
+  cleanup.push(() => db?.close())
   const settle = async () => {
     let state
     for (let i = 0; i < 200; i++) {
