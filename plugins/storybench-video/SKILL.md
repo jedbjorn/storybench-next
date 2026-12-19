@@ -150,7 +150,7 @@ brand. Use update_release on that fileId with a fresh project revision. Keep
 publication titles and description on Release. Keep existing creator selections.
 
 For Generate Publish Info, fill missing slots for three distinct thumbnail
-images. Use the native thumbnails step when disconnected. With Canva connected
+images. A Short's thumbnails are portrait 1080×1920; long videos are 1280×720. Use the native thumbnails step when disconnected. With Canva connected
 and requested, reuse or create one editable design per release. Send only public
 copy and approved artwork. Ask before uploading files. Save and return the
 verified edit link in canvaUrl and download the individual pages. If exports

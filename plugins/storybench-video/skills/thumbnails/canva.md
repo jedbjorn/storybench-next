@@ -17,7 +17,7 @@ Never use a public intermediary for a file. No credentials belong in the channel
    locally. Only include the public-facing words and reviewed JPEG or PNG crops. Check
    for sensitive metadata too. Exclude source videos, personal identifiers, working
    paths, raw stills, transcripts and the profile. Never attach the entire workspace.
-4. Import that ZIP as a new YouTube thumbnail design through the supported local file
+4. Import that ZIP as a new YouTube thumbnail design (a 1080×1920 portrait design for a Short) through the supported local file
    input. Give it a topic and revision. If the host only supports remote references,
    use existing Canva media and the design creation tool with the relevant master as
    a style reference. Specify a real presenter and evidence by asset ID, exact words,
@@ -25,7 +25,7 @@ Never use a public intermediary for a file. No credentials belong in the channel
    and job instructions. Never substitute stock people, invented results or a fake UI.
 5. File the episode in `canva.drafts`. If unavailable use the configured folder or
    leave the new design in place and report its location. Read back page count, 1280×720
-   dimensions, text, media slots and the edit link. Inspect rendered previews if possible.
+   dimensions (1080×1920 for a Short), text, media slots and the edit link. Inspect rendered previews if possible.
    Record the design ID, page-to-option mapping and evidence in the episode edit notes.
 6. Save and return the verified edit link. Export each required page separately as PNG
    or JPG and check it. If exports are unavailable, download page previews when possible
@@ -56,7 +56,8 @@ of a channel with a discussion master, with relative paths starting at the spec 
 ```
 
 For custom composition, include a new `bg` hex colour and a full ordered `layers` array
-on that page. Start from the channel layout JSON. Adjust the placement, number of slots
+on that page. For a Short, set `"canvas": [1080, 1920]` on the page or layout. All pages
+of one set share a canvas. Start from the channel layout JSON. Adjust the placement, number of slots
 and type to suit the episode. The base layout remains unchanged. Each box is
 `[left,top,width,height]` in pixels. A solid needs `color`. An image needs `slot` and
 `file` set to an empty string, with the path in fields. Text needs `slot`, empty `text`,
