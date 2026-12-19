@@ -72,6 +72,17 @@ test('A copy across filesystems is verified before the original is removed', asy
   assert.equal(fs.readFileSync(path.join(folder, 'Source/Screen.mkv'), 'utf8'), 'screen capture')
 })
 
+test('A read-only original copies into Source with an ordinary mode', async (t) => {
+  const { store, id, folder, outside } = await workspace(t)
+  const original = write(path.join(outside, 'Card.mp4'), 'card footage')
+  fs.chmodSync(original, 0o444)
+  const result = await store.importSource(id, { paths: [original] }, 'user', { copyOnly: true })
+  assert.equal(result.files[0].method, 'copied')
+  const target = path.join(folder, 'Source/Card.mp4')
+  assert.equal(fs.readFileSync(target, 'utf8'), 'card footage')
+  if (process.platform !== 'win32') assert.equal(fs.statSync(target).mode & 0o777, 0o644)
+})
+
 test('A failed copy keeps the original and leaves no partial file', async (t) => {
   const { store, id, folder, outside } = await workspace(t)
   const original = write(path.join(outside, 'Interview.mov'), 'interview')
@@ -152,7 +163,11 @@ test('Import refuses workspace files, links, relative paths and unsafe names', a
     /Not found/
   )
   const dotted = write(path.join(outside, 'clip.mp4.'), 'x')
-  await assert.rejects(store.importSource(id, { paths: [dotted] }), /plain file name/)
+  // Windows rejects the trailing dot as a workspace path before the name check.
+  await assert.rejects(
+    store.importSource(id, { paths: [dotted] }),
+    /plain file name|Invalid workspace path/
+  )
   await assert.rejects(
     store.importSource(id, { paths: [real], folder: '../x' }),
     /Invalid workspace path/
@@ -197,9 +212,15 @@ test('Import refuses hidden paths and the home folder itself', async (t) => {
   // Point HOME at a throwaway folder so a failing guard can only touch test files.
   const home = path.join(outside, 'home')
   const take = write(path.join(home, 'Videos/take.mp4'), 'take')
-  const saved = process.env.HOME
+  // os.homedir() reads USERPROFILE on Windows and HOME elsewhere.
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
   process.env.HOME = home
-  t.after(() => (process.env.HOME = saved))
+  process.env.USERPROFILE = home
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+  })
   await assert.rejects(store.importSource(id, { paths: [home] }), /not your home folder/)
   await assert.rejects(store.importSource(id, { paths: [outside] }), /not your home folder/)
   assert.equal(fs.readFileSync(take, 'utf8'), 'take')
