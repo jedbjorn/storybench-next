@@ -119,7 +119,7 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 
 ## Try a walkthrough
 
-1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly.
+1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly. **Import from disk…** moves recordings into `Source` and removes the originals, so you keep one copy. An agent can ask for the same move with `import_source`. You approve it in Assets.
 2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.

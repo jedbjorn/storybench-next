@@ -1,6 +1,7 @@
 import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
+import { importFromDisk, importRequests } from './source-import.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
@@ -770,6 +771,7 @@ async function render({ background = false } = {}) {
         if (detail && !target) toast('That file is no longer available.')
       }
       mountAssets(view, p, assetState, picked, media, poster)
+      void importRequests(view, p, { api, render, toast })
     }
   }
   // Measuring the shell while #view is empty clamps a long document to the top.
@@ -1006,6 +1008,8 @@ document.addEventListener('click', async (e) => {
       return post('open', { fileId: id })
     case 'html-folder':
       return addHtmlFolder(p, { api, promptForm, render, toast, assetState })
+    case 'import-source':
+      return importFromDisk(p, { api, promptForm, render, toast, assetState })
     case 'option': {
       const fields = optionEditor(p, id)
       if (!fields) return toast('Add a new PNG, JPEG, WebP or SVG asset first.')

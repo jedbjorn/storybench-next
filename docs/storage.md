@@ -124,6 +124,48 @@ to removed files are dropped and existing notes retain the previous ID.
 Renaming the entire production folder preserves the production ID. Keep one
 copy of a production per workspace.
 
+### Import from disk
+
+Recordings are the largest files in a workspace. Keep one copy. Choose
+**Import from disk…** in Assets or Shared assets to pick files in a native
+dialog on this computer. Confirm the list and Storybench moves the files into
+`Source/`, or a folder you name inside it. Each file is staged in the hidden
+`.storybench/import/` folder, listed in the production and only then removed
+from its previous location. On the same drive the move links the same data,
+so nothing is copied. From another drive Storybench copies each file, checks
+its size and SHA-256 and flushes it to disk before deleting the original. If
+anything fails before the production lists the files, every original stays in
+place. Leftover staging from an interrupted import is removed after six hours.
+Duplicate names get a number.
+
+An agent can only ask. Its `import_source` request appears at the top of
+Assets with the file list, the total size and a reminder that the originals
+will be moved. **Approve and move** runs the same import. **Dismiss** removes
+the request and leaves the files alone. A request expires after 24 hours.
+Approval stops if files were added, removed or resized since the request.
+Background workers can't make requests.
+
+A chosen folder keeps its name and layout. Storybench never removes the folder
+you chose or folders that were already empty. It only removes subfolders that
+the import emptied. Hidden files, links and other entries a folder can't
+contribute stay where they are and are listed as skipped. Storybench refuses
+files inside the workspace, hidden paths, your whole home folder, links and
+files with other hard links. On macOS and Linux it also refuses files owned by
+another user and folders that other accounts can write to without the sticky
+bit, anywhere above the file. A folder writable by your own private group is
+fine. Windows has no equivalent ownership check. If an
+original can't be deleted, for example on a read-only card, the result says
+so and the workspace copy stays. **Add files** uploads through the browser,
+which can't remove the original. Use it for small files. The native dialog
+reports a file name containing a line break as separate paths, and a dialog
+that fails to open can look like Cancel. On macOS and Linux an original in a
+folder you can't write to is copied and kept, and the result says so.
+
+Approving a request is a call to the local Storybench API. Like every
+Storybench endpoint, it relies on the loopback API's browser protections. An
+unsandboxed local agent with network access could approve its own request.
+Keep agents sandboxed or in manual permission mode.
+
 ## Interactive HTML
 
 Use **Add files** for a self-contained `.html` or `.htm` file. For a page that

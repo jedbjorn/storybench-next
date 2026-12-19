@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,14 @@ const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 let browser, page, server
 try {
-  const instance = await start(join(home, 'Library'), 0, { home, env: { HOME: home, PATH: home } })
+  const picked = []
+  const instance = await start(
+    join(home, 'Library'),
+    0,
+    { home, env: { HOME: home, PATH: home } },
+    undefined,
+    { picker: async () => picked.splice(0) }
+  )
   server = instance.server
   const { store, url } = instance
   const { id, folder } = await store.create({ name: 'Coastal trails', mode: 'video' })
@@ -165,9 +173,54 @@ try {
     distance: 14
   })
   await click('Close dialog')
+
+  const camera = join(home, 'Camera')
+  await mkdir(camera)
+  const take = join(camera, 'Take 7.mp4')
+  await writeFile(take, 'take seven')
+  picked.push(take)
+  await click('Import from disk…')
+  const dialog = $('dialog')
+  await dialog.getByText('The originals are moved out of their current location.').waitFor()
+  await dialog.getByText('Take 7.mp4 · 10 B').waitFor()
+  await dialog.locator('[name=folder]').fill('recordings')
+  await click('Move into Source')
+  await $('.toast').filter({ hasText: 'Moved 1 file into Source' }).waitFor()
+  assert.equal(existsSync(take), false)
+  assert.equal(readFileSync(join(root, 'Source/recordings/Take 7.mp4'), 'utf8'), 'take seven')
+  assert.ok((await store.get(id)).files.some((f) => f.path === 'Source/recordings/Take 7.mp4'))
+  await click('Import from disk…')
+  assert.equal(await $('dialog[open]').count(), 0)
+
+  const agentTake = join(camera, 'Agent take.mp4')
+  await writeFile(agentTake, 'agent take')
+  const asked = await store.requestImport(id, { paths: [agentTake], folder: 'recordings' })
+  const leftover = await store.requestImport(id, { paths: [join(camera, 'Take 7.mp4')] }).catch((e) => e)
+  assert.match(leftover.message, /Not found/)
+  const extra = join(camera, 'Spare.mp4')
+  await writeFile(extra, 'spare')
+  await store.requestImport(id, { paths: [extra] })
+  await page.reload()
+  const requests = $('.import-requests article')
+  await requests.first().waitFor()
+  assert.equal(await requests.count(), 2)
+  assert.match(await requests.first().innerText(), /An agent asks to import 1 file/)
+  assert.equal(await requests.first().locator('.import-paths code').innerText(), agentTake)
+  assert.match(await requests.first().innerText(), /originals are moved out of their current location/)
+  assert.equal(existsSync(agentTake), true)
+  await requests.first().getByRole('button', { name: 'Approve and move' }).click()
+  await $('.toast').filter({ hasText: 'Moved 1 file into Source' }).waitFor()
+  assert.equal(existsSync(agentTake), false)
+  assert.equal(readFileSync(join(root, 'Source/recordings/Agent take.mp4'), 'utf8'), 'agent take')
+  await $('.import-requests article').getByRole('button', { name: 'Dismiss' }).click()
+  await page.getByText('Import request dismissed').waitFor()
+  assert.equal(await $('.import-requests').count(), 0)
+  assert.equal(readFileSync(extra, 'utf8'), 'spare')
+  assert.deepEqual(await store.importRequests(id), [])
+  assert.equal(asked.files.length, 1)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS grouped Assets, type and location filters, deep search, ZIP selection and JSON preview'
+    'PASS grouped Assets, type and location filters, deep search, ZIP selection, JSON preview and import from disk'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'assets-failure.png') })
