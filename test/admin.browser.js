@@ -186,7 +186,7 @@ try {
   await composer.fill('One more question')
   await click('Send message')
   await chat.getByText('Who is this for?').waitFor()
-  await page.locator('.production').filter({ hasText: 'Atlas' }).click()
+  await page.locator('.resume').filter({ hasText: 'Atlas' }).click()
   await chat.waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 390, height: 790 })
   await click('Answer question · Library')

@@ -565,7 +565,8 @@ export function mountLibrary(el, projects, groups, api, retired) {
     $('.browse-filters').hidden = global
     sort.options[0].hidden = list
     if (list && sort.value === 'recent') sort.value = 'updated'
-    if (recent) $('.resume').hidden = !!query || !global
+    const resuming = recent && global && !query
+    if (recent) $('.resume').hidden = !resuming
     matches = retired
       ? visible
           .filter((group) =>
@@ -575,6 +576,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
           )
           .map((group) => ({ group, item: group.last }))
       : browse(active, { scope, query, status: status.value, sort: sort.value }).rows
+    if (resuming) matches = matches.filter((row) => row.group !== recent)
     shown = 0
     grid.className = list ? 'panel browse-list' : 'cards library'
     grid.innerHTML = list ? listHeader : ''
@@ -586,7 +588,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
     panel.querySelector('h3').innerHTML =
       `${global ? 'Projects' : scopes[scope]} <small>${matches.length}${summary}</small>`
     const files = query && !retired && scope !== 'projects'
-    $('#none').hidden = !!files || !!matches.length
+    $('#none').hidden = !!resuming || !!files || !!matches.length
     $('#none h3').textContent =
       query || status.value !== 'all'
         ? 'No matching ' +
