@@ -411,3 +411,37 @@ test('A later release unlocks originals masked for a shared series in the visibl
   assert.ok(found.paths.includes(owner.folder + '/Source/rec.mp4'))
   assert.equal(byLabel((await storage('review-cache')).items, 'Episode work files').length, 0)
 })
+
+test('A read-only shared recording copies into a production with an ordinary mode', async (t) => {
+  const { root, owner, video, store } = await setup(t)
+  const file = join(root, owner.folder, 'Source', 'locked.mp4')
+  fs.mkdirSync(join(root, owner.folder, 'Source'), { recursive: true })
+  fs.writeFileSync(file, 'read-only footage')
+  fs.chmodSync(file, 0o444)
+  const record = (await store.get(owner.id)).files.find((f) => f.path === 'Source/locked.mp4')
+  const copy = await store.copyAsset(video.id, record.id)
+  const target = join(root, video.folder, copy.path)
+  assert.equal(fs.readFileSync(target, 'utf8'), 'read-only footage')
+  if (process.platform !== 'win32') assert.equal(fs.statSync(target).mode & 0o777, 0o644)
+})
+
+test('Changing the audit, seal or masked scan after review stops deletion of the original', async (t) => {
+  const { root, owner, video, storage, store } = await setup(t)
+  const f = pipelineFixture(root, owner)
+  await release(root, store, video)
+  const offered = async () => byLabel((await storage('review-cache')).items, 'Original recording')
+  for (const [file, data] of [
+    [f.audit, 'audit of source-masked.mp4\n\nRESULT    FOUND: 1 stretches\n'],
+    [f.maskedScan, f.scan('source-masked.mp4', 30)],
+    [f.seal, '{}']
+  ]) {
+    const before = fs.readFileSync(file)
+    const [item] = await offered()
+    fs.writeFileSync(file, data)
+    await assert.rejects(storage('clear-cache', [item.id]), { status: 409 })
+    assert.ok(fs.existsSync(f.raw))
+    fs.writeFileSync(file, before)
+    fs.utimesSync(file, f.day(3), f.day(3))
+  }
+  assert.equal((await offered()).length, 1)
+})
