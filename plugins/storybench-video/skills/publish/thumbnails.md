@@ -2,6 +2,10 @@
 
 For custom channel layouts use [the thumbnails skill](../thumbnails/SKILL.md). The following describes the classic renderer. Pill, chips and subtitle are optional.
 
+**Shorts are portrait.** A Short's thumbnails are 1080×1920: crop the still 9:16 (for example
+`crop=ih*9/16:ih:X:0`, or a tall region of a vertical export) and pass `--layout vertical` instead of the brand's
+layout. Long videos stay 1280×720.
+
 For whoever renders them. The ideas are decided already: each thumbnail's headline, sub, pill, chips and the
 moment of the recording its graphic comes from. This file is how to make the files. Change no wording; if a
 line does not fit, say so and send the numbers back.
@@ -40,7 +44,7 @@ quotes around `"$P"`, `"$B"` and every path you type.
 
    The `b:` prefix puts a line in the brand's highlight colour. For a library portrait, substitute its path for `thumbnails/headshot.jpg`. Omit the face argument when disabled.
 
-3. **Look at them** together, at full size and scaled to 320 px wide. Fix anything that collides or cannot be
+3. **Look at them** together, at full size and scaled to 320 px wide (180 px wide for a Short). Fix anything that collides or cannot be
    read by changing the crop or the size; a headline or sub that is too long goes back to whoever wrote it.
 
 4. Keep every proof under Assets. Attach options to the staged release in Storybench.

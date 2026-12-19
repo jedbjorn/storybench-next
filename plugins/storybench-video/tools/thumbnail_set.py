@@ -13,9 +13,16 @@ from tempfile import TemporaryDirectory
 
 from kit import Brand
 
+CANVASES = ([1280, 720], [1080, 1920])   # long video, Short
+
+
+def canvas(layout):
+    return layout.get('canvas', CANVASES[0])
+
 
 def page(layout, root, brand, fields, assets):
     esc = html.escape
+    W, H = canvas(layout)
     html_parts, svg = [], []
     names = {node['slot'] for node in layout['layers'] if 'slot' in node}
     if fields.keys() - names:
@@ -61,8 +68,8 @@ def page(layout, root, brand, fields, assets):
         value = esc(text)
         k = round(tracking*size,2)
         height = round(size * 1.16)
-        if y + height > 720:
-            raise ValueError(f"Outside 1280x720 canvas: {node['slot']}")
+        if y + height > H:
+            raise ValueError(f"Outside {W}x{H} canvas: {node['slot']}")
         css = (f'position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{height}px;'
                f'font-family:{font},sans-serif;font-size:{size}px;font-weight:{weight};font-style:{style};'
                f'letter-spacing:{k}px;color:{col};white-space:nowrap;line-height:1.04')
@@ -71,10 +78,10 @@ def page(layout, root, brand, fields, assets):
                    f'font-style="{style}" letter-spacing="{k}" fill="{col}">{value}</text>')
     bg = esc(layout['bg'])
     title = esc(layout['title'])
-    section = (f'<section data-document-role="page" data-label="{title}" style="position:relative;width:1280px;'
-               f'height:720px;overflow:hidden;background-color:{bg}">{"".join(html_parts)}</section>')
-    proof = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">'
-             f'<rect width="1280" height="720" fill="{bg}"/>{"".join(svg)}</svg>')
+    section = (f'<section data-document-role="page" data-label="{title}" style="position:relative;width:{W}px;'
+               f'height:{H}px;overflow:hidden;background-color:{bg}">{"".join(html_parts)}</section>')
+    proof = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}">'
+             f'<rect width="{W}" height="{H}" fill="{bg}"/>{"".join(svg)}</svg>')
     return section, proof
 
 
@@ -84,6 +91,9 @@ def validate(layout, brand):
         raise ValueError('Expected a non-empty page title')
     if not isinstance(layout.get('layers'), list) or not layout['layers']:
         raise ValueError('Expected a non-empty list of layers')
+    if canvas(layout) not in CANVASES:
+        raise ValueError('Expected canvas [1280,720] or [1080,1920] for a Short')
+    W, H = canvas(layout)
     for color in [layout['bg']] + [n['color'] for n in layout['layers'] if 'color' in n]:
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
             raise ValueError('Expected #RRGGBB colour')
@@ -94,8 +104,8 @@ def validate(layout, brand):
             x,y,w,h = n['x'],n['y'],n['w'],n['size']
             if n['font'] not in brand.f:
                 raise ValueError('Use a brand font role')
-        if not all(type(v) is int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<1 or x+w>1280 or y+h>720:
-            raise ValueError(f'Outside 1280x720 canvas: {x}, {y}, {w}, {h}')
+        if not all(type(v) is int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<1 or x+w>W or y+h>H:
+            raise ValueError(f'Outside {W}x{H} canvas: {x}, {y}, {w}, {h}')
 
 
 def main():
@@ -147,7 +157,7 @@ def render(args):
         if args.fields:
             concepts[0]['fields'] = json.loads(args.fields.read_text(encoding='utf-8'))
     source = args.episode or args.fields
-    assets, sections, previews = {}, [], {}
+    assets, sections, previews, size = {}, [], {}, None
     for number, concept in enumerate(concepts, 1):
         if not isinstance(concept, dict):
             raise ValueError(f'Expected an object for page {number}')
@@ -161,8 +171,13 @@ def render(args):
                 layout['bg'] = concept['bg']
             if 'layers' in concept:
                 layout['layers'] = concept['layers']
+            if 'canvas' in concept:
+                layout['canvas'] = concept['canvas']
             key = f'{number:02d}-{key}'
         validate(layout, brand)
+        if sections and canvas(layout) != size:
+            raise ValueError('Keep every page of one set on the same canvas. Render Short layouts separately with --layout')
+        size = canvas(layout)
         fields = concept.get('fields', {})
         if not isinstance(fields,dict) or not all(isinstance(s,str) for s in fields.values()):
             raise ValueError('Fields must be an object with string values')

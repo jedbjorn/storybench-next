@@ -10,6 +10,11 @@ and reuse approved stills. Fill missing slots for three distinct images.
 Keep existing choices. Check legibility at small size and verify private details
 are absent.
 
+Match the release format. A Short (release format `short`) gets portrait
+1080×1920 (9:16) thumbnails built from 9:16 stills. Never deliver a landscape image
+for a Short. Long videos keep 1280×720 (16:9). Check the dimensions of every image
+before registering it.
+
 For Generate Publish Info with Canva connected, follow the [editable
 guide](canva.md) if images or the edit link are missing. Ask before uploading
 files. Save the verified edit link in `canvaUrl` and download only missing images.
@@ -25,7 +30,11 @@ fresh paths for the still and the final image.
 ```text
 frames.py still VIDEO TIME STILL.jpg
 thumbnail.py BRAND.json Assets/NAME.jpg --layout hero --image STILL.jpg --line "Headline"
+thumbnail.py BRAND.json Assets/NAME.jpg --layout vertical --image TALL.jpg --line "Headline"
 ```
+
+Use `--layout vertical` for every Short, whatever the brand's default layout. Crop
+its still to 9:16 first. A channel layout for Shorts sets `"canvas": [1080, 1920]`.
 
 Use the channel's brand file when available. Without a configured channel,
 use `../templates/brand/brand.json` relative to the tools directory as a

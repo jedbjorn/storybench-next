@@ -30,7 +30,8 @@ before adding an annotation. If the sub repeats the headline, remove it. If a nu
 needs a paragraph of caveats, choose a different hook. If two pages only differ in colour,
 revisit the premise. Prefer one meaningful gesture to decorative chrome.
 
-Read the title and thumbnail together at 168 px. In a one-second glance, what is the
+Read the title and thumbnail together at 168 px (a Short's portrait thumbnail at about
+180 px wide, with its bottom quarter covered by the feed's title). In a one-second glance, what is the
 subject? What will be learned? Look for the face, important digits, duration overlap,
 accidental private details, label clutter and an exaggerated implication. Inspect the
 result at 320 px and full size too. Recommend a page for a specific reason and show all
