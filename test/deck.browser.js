@@ -82,7 +82,7 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   const link = (name) => page.getByRole('link', { name, exact: true }).first()
   await page.goto(url)
-  await page.locator('.resume').click()
+  await page.locator('.production').click()
   await click('Add beat')
   const beat = {
     title: 'Organise the work',
