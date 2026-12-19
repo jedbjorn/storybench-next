@@ -1080,10 +1080,6 @@ def cmd_audit(a):
 
     n_stretches = sum(total.values())
     n_found = sum(1 for v in total.values() if v)
-    listing_path = os.path.join(a.workdir, f"audit-{base}.txt")
-    with open(listing_path, "w", encoding="utf-8") as f:
-        f.write(f"audit of {video}\nPRIVATE: this file holds the matched text.\n\n" + "\n".join(listing) + "\n")
-    print(f"listing   {listing_path}  (matched text and boxes; private)")
     if not control_found:
         verdict, code = "FAILED: control not found, so the reader cannot be trusted to see; nothing else counts", 1
     elif n_stretches:
@@ -1091,6 +1087,12 @@ def cmd_audit(a):
         code = 0 if a.expect == "hits" else 1
     else:
         verdict, code = f"CLEAN: 0 stretches of {n} pattern{'s' if n != 1 else ''}, control found", 0
+    # The verdict closes the listing: Storybench reads it before it offers to delete an original.
+    listing_path = os.path.join(a.workdir, f"audit-{base}.txt")
+    with open(listing_path, "w", encoding="utf-8") as f:
+        f.write(f"audit of {video}\nPRIVATE: this file holds the matched text.\n\n" + "\n".join(listing)
+                + f"\n\nRESULT    {verdict}\n")
+    print(f"listing   {listing_path}  (matched text and boxes; private)")
     print(f"RESULT    {verdict}")
     sys.exit(code)
 

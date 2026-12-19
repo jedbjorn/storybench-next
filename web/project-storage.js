@@ -34,7 +34,7 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
     const controller = new AbortController()
     const cancel = () => controller.abort()
     modal.addEventListener('close', cancel, { once: true })
-    show(`<h2>${esc(title)}</h2><p role="status">${cleanup ? 'Checking pipeline caches and their inputs…' : scan ? 'Comparing files of the same size…' : 'Measuring project folders…'}</p>
+    show(`<h2>${esc(title)}</h2><p role="status">${cleanup ? 'Checking pipeline caches, approved cuts and masked recordings…' : scan ? 'Comparing files of the same size…' : 'Measuring project folders…'}</p>
       <footer><button class="btn" data-do="close">Cancel</button></footer>`)
     const pending = modal.querySelector('[role=status]')
     try {
@@ -43,10 +43,10 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
       if (cleanup) {
         const { items } = report
         const safe =
-          '<p>Originals, masked recordings, mask instructions, audit reports, edits and releases stay in place. Storybench skips retired productions.</p>'
+          '<p>Masked masters, mask instructions, audit reports, transcripts, edits and releases stay in place. An original recording appears only after its masked copy was scanned, audited and a video release followed. Storybench skips retired productions, pins and files attached to the story.</p>'
         if (!items.length) {
           show(
-            '<h2>No eligible pipeline caches</h2><p>No verified render segments or screen text scans with matching recordings were found.</p>' +
+            '<h2>Nothing to clean up</h2><p>No verified render segments, screen text scans, approved episode work or replaceable original recordings were found.</p>' +
               safe
           )
           return
@@ -54,41 +54,44 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
         const total = items.reduce((sum, item) => sum + item.bytes, 0)
         promptForm(
           'Review pipeline cleanup',
-          `<p><strong>${size(total)} in rebuildable caches</strong> · ${esc(project.name)}</p>` +
+          `<p><strong>${size(total)} eligible</strong> · ${esc(project.name)}</p>` +
             safe +
-            '<p class="warning">Selected files will be deleted permanently as soon as you confirm. Finish any edits and exports first. Rebuilding scans or rendering again can take time.</p>' +
+            '<p class="warning">Selected files will be deleted permanently as soon as you confirm. Finish any edits and exports first. A deleted original recording cannot be masked again. Check that the masked copy hides only what it should.</p>' +
             `<div class="checks duplicate-list">${items
               .map(
                 (
                   item
                 ) => `<article><label><input type="checkbox" name="cache" value="${item.id}"><strong>${item.label} · ${size(item.bytes)}</strong></label>
             ${item.paths.map((p) => `<small>${esc(p)}</small>`).join('')}
-            ${item.input ? `<small>Keep recording · ${esc(item.input)}</small>` : ''}</article>`
+            ${item.input ? `<small>${esc(item.keep || 'Keep')} · ${esc(item.input)}</small>` : ''}
+            ${item.note ? `<small>${esc(item.note)}</small>` : ''}</article>`
               )
               .join('')}</div>
-            <label class="check"><input type="checkbox" data-all-caches> Select all eligible caches</label><output></output>`,
-          'Delete selected caches',
+            <label class="check"><input type="checkbox" data-all-caches> Select all except original recordings</label><output></output>`,
+          'Delete selected files',
           async (values, form) => {
             const selected = values.getAll('cache')
-            if (!selected.length) throw Error('Select at least one cache.')
+            if (!selected.length) throw Error('Select at least one item.')
             const { bytes } = await api(url, { action: 'clear-cache', selected })
             if (!form.isConnected) return
             await render()
-            toast('Removed ' + size(bytes) + ' of pipeline caches')
+            toast('Removed ' + size(bytes) + ' from the project')
           },
           true
         )
         const all = modal.querySelector('[data-all-caches]')
         const boxes = [...modal.querySelectorAll('[name=cache]')]
+        // Deleting an original is irreversible. Each one needs its own tick.
+        const bulk = boxes.filter((_, index) => items[index].label !== 'Original recording')
         const update = () => {
           const picked = items.filter((_, index) => boxes[index].checked)
-          all.checked = picked.length === items.length
+          all.checked = bulk.length > 0 && bulk.every((box) => box.checked)
           modal.querySelector('output').textContent =
             picked.length + ' selected · ' + size(picked.reduce((sum, item) => sum + item.bytes, 0))
           modal.querySelector('button.primary').disabled = !picked.length
         }
         all.onchange = () => {
-          for (const box of boxes) box.checked = all.checked
+          for (const box of bulk) box.checked = all.checked
           update()
         }
         modal.querySelector('.duplicate-list').onchange = update

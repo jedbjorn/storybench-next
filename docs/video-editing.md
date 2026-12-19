@@ -3,8 +3,10 @@
 Use the Storybench MCP tools for an existing production. All input paths are
 relative to that production folder and source times are in seconds. Use
 `project_context` with scope `feedback` when revising an active draft. Keep the
-original recording and its transcript in the production so later edits can use
-the same inputs.
+recording you edit from and its transcript in the production so later edits can
+use the same inputs. For a privacy-sensitive recording that is the masked copy:
+once a cut is approved the creator may delete the original, and a timeline bound
+to the original keeps it out of that cleanup.
 
 For a simple cut with a privacy-safe recording, use `video_rough_cut`. Supply a
 fresh lowercase `name`, project-relative `source` and optional `transcript`,

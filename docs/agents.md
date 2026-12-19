@@ -307,8 +307,9 @@ For organizing work across a project, use [workspace administration](browser-too
 
 ### Retire video pipeline intermediates in place
 
-When the creator has accepted the release, check that the original footage,
-edit decisions and rebuild instructions remain. For each regenerable file
+When the creator has accepted the release, check that the footage the cut was
+made from (the original, or the sealed masked copy that replaces it), edit
+decisions and rebuild instructions remain. For each regenerable file
 that is no longer needed, call `register_artifact` once with its exact path.
 
 ```json
