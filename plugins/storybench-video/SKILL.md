@@ -17,6 +17,12 @@ in Storybench. It schedules permanent deletion after 72 hours.
 Never substitute whole-project retirement, which
 schedules deletion, or retire an individual draft to archive a production.
 
+For “all Shorts” or a batch revision, read every page of `project_context`
+scope `files` with `kind: draft` and `mode: video`. Work on active cuts only.
+If a Short was replaced, revise its active successor. Never restore, re-render
+or recreate retired Shorts under any name unless the creator explicitly asks
+for those retired Shorts. Ignore gaps in numbering and outdated plans.
+
 For a work list use workspace_admin discover with section set to productions,
 videos, shorts or decks and status set to pending, unpublished, published or done.
 Published means marked consumed in Storybench. A newer draft, open note or

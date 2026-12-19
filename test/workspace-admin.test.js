@@ -287,6 +287,32 @@ test('workspace proposals stay in the target Story and preserve the current beat
     await assert.rejects(admin('propose', input), /changed/)
     assert.deepEqual((await store.get(p.id)).beats, p.beats)
   }
+  const productionId = video.id
+  const story = (storyFormat) => admin('production', { productionId, scope: 'story', storyFormat })
+  const baseRevision = (await story('long')).baseRevision
+  const shortBaseRevision = (await story('short')).baseRevision
+  const both = {
+    productionId,
+    storyFormat: 'both',
+    baseRevision,
+    shortBaseRevision,
+    transcript,
+    documents: ['One', 'Two', 'Three'].map(pitch),
+    shortDocuments: ['Mini', 'Micro', 'Small'].map(pitch)
+  }
+  await assert.rejects(admin('propose', { ...both, shortBaseRevision: 1 }), /changed/)
+  await assert.rejects(
+    admin('propose', { ...both, shortDocuments: ['invalid', ...both.shortDocuments.slice(1)] })
+  )
+  assert.equal((await story('long')).baseRevision, baseRevision)
+  assert.equal((await story('short')).baseRevision, shortBaseRevision)
+  const saved = await admin('propose', both)
+  assert.equal(saved.options.length, 3)
+  assert.equal(saved.shortOptions.length, 3)
+  assert.equal(
+    readArcState(store.projectFolder(video.id), video.id, undefined, 'short').round.id,
+    saved.shortRound
+  )
 })
 
 test('batch ingest measures local media and reports bad entries without hiding successful results', async (t) => {

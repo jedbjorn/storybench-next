@@ -87,8 +87,29 @@ async function fixture(t) {
           assert.equal(preview.mimeType, 'image/jpeg')
           assert.equal(JSON.parse(data.text).coverage.sampledSources, 2)
         }
-        await call('video_arcs', { documents: [pitch('Red then blue'), pitch('Blue then red')] })
-        onText('Two pitches.')
+        const documents = [pitch('Red then blue'), pitch('Blue then red')]
+        if (expected === 'both') {
+          assert.match(prompt, /shortDocuments/)
+          documents.push(pitch('Side by side'))
+          await assert.rejects(call('video_arcs', { documents }), /shortDocuments/)
+          await call('video_arcs', {
+            documents,
+            shortDocuments: ['Red', 'Blue', 'Purple'].map(pitch)
+          })
+        } else {
+          if (expected === 'short' || expected === 'long') {
+            assert.match(
+              prompt,
+              expected === 'short'
+                ? /three distinct shorts series plans/
+                : /three distinct long video plans/
+            )
+            await assert.rejects(call('video_arcs', { documents }), /three distinct/)
+            documents.push(pitch('Side by side'))
+          }
+          await call('video_arcs', { documents })
+        }
+        onText('Submitted the pitches.')
       } else if (mode === 'escalate') {
         assert.equal(stage, 'design')
         assert.deepEqual(names.sort(), ['project_context', 'video_arcs'])
@@ -236,14 +257,14 @@ async function fixture(t) {
   const state = () => request('arcs/' + projectId)
   const choose = (data, origin) => request('arcs/' + projectId, data, origin)
   const chat = (body) => request('chat/' + projectId, body)
-  async function send(fn, { approval, expectedWork, page = 'arcs', view } = {}) {
+  async function send(fn, { approval, expectedWork, page = 'arcs', view, surface } = {}) {
     expected = expectedWork
     current = undefined
     work = fn
     let history = await chat({
       action: 'send',
       text: 'Discuss the proposed direction.',
-      surface: { mode: 'video', page, arc: view }
+      surface: { mode: 'video', page, arc: view, ...surface }
     })
     let asked = false
     for (let i = 0; history.live && i < 400; i++) {
@@ -428,3 +449,87 @@ test(
     assert.equal(models.length, 0)
   }
 )
+
+test('one approved scouting pass proposes three independent plans for each video format', async (t) => {
+  const { folder, projectId, store, models, workflow, state, choose, send } = await fixture(t)
+  const result = await workflow(propose, {
+    approval: sharing,
+    expectedWork: 'both',
+    page: 'story',
+    surface: { propose: true, storyFormat: 'both' }
+  })
+  assert.equal(result.result[0].status, 'Completed', JSON.stringify(result.result))
+  assert.equal(models.length, 1)
+  const long = await state()
+  const short = readArcState(folder, projectId, undefined, 'short')
+  assert.equal(long.both, true)
+  assert.equal(long.round.documents.length, 3)
+  assert.equal(short.round.documents.length, 3)
+  assert.equal(short.round.inputs.samples.length, long.round.inputs.sampleCount)
+  const pick = async (round, storyFormat, index) =>
+    choose({
+      action: 'choose',
+      storyFormat,
+      index,
+      round: round.id,
+      revision: 1,
+      projectRevision: (await store.get(projectId)).revision
+    })
+  await pick(long.round, 'long', 2)
+  await pick(short.round, 'short', 1)
+  assert.equal((await state()).chosen.index, 2)
+  assert.equal(readArcState(folder, projectId, undefined, 'short').chosen.index, 1)
+  await store.update(projectId, { shortBeats: [{ title: 'Short opening' }] })
+  await send(
+    async ({ call, prompt }) => {
+      assert.match(prompt, /Short opening/)
+      assert.doesNotMatch(prompt, /Next beat\./)
+      const context = await call('project_context', { scope: 'story' })
+      assert.equal(context.items[0].title, 'Short opening')
+      const options = await call('video_arcs', { index: 1 })
+      assert.equal(options.round, short.round.id)
+      assert.match(options.markdown, /Blue/)
+      await call('video_arcs', {
+        round: short.round.id,
+        baseRevision: 2,
+        documents: [pitch('Faster blue')]
+      })
+    },
+    {
+      page: 'story',
+      surface: { storyFormat: 'short', arc: { round: short.round.id, index: 1, revision: 2 } }
+    }
+  )
+  assert.equal(
+    readArcState(folder, projectId, undefined, 'short').round.documents[0].title,
+    'Faster blue'
+  )
+  assert.equal((await state()).chosen.index, 2)
+})
+
+test('single-format requests only populate the requested Story', async (t) => {
+  const { folder, projectId, workflow, state } = await fixture(t)
+  const request = async (storyFormat) => {
+    const { result } = await workflow(propose, {
+      approval: sharing,
+      expectedWork: storyFormat,
+      page: 'story',
+      surface: { propose: true, storyFormat }
+    })
+    assert.equal(result[0].status, 'Completed', JSON.stringify(result))
+    return result[0].arcRound
+  }
+  const short = await request('short')
+  const single = await state()
+  assert.equal(single.storyFormat, 'short')
+  assert.equal(single.both, false)
+  assert.equal(single.round.id, short)
+  assert.equal(single.round.documents.length, 3)
+  assert.equal(readArcState(folder, projectId).round, null)
+  const long = await request('long')
+  const both = await state()
+  assert.equal(both.both, true)
+  assert.equal(both.round.id, long)
+  assert.equal(both.round.documents.length, 3)
+  assert.equal(readArcState(folder, projectId, undefined, 'short').round.id, short)
+})

@@ -640,6 +640,7 @@ test('queued follow-ups persist across restarts without running on startup, and 
   await store.deliverable(p.id, fileId, { retired: true })
   const brief = await act({ action: 'brief', surface: input.surface })
   assert.doesNotMatch(brief.brief, /Open feedback on active reviews|Queued.mp4/)
+  assert.match(brief.brief, /recreate retired Shorts.*creator explicitly requests/)
   assert.equal(final.queue.length, 0)
   assert.equal(final.turns.length, 12)
   assert.deepEqual(

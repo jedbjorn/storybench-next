@@ -1,8 +1,16 @@
 import { esc, icon, when } from './ui.js'
 
 const letters = ['A', 'B', 'C']
-const route = (projectId, round) =>
-  '#p/' + encodeURIComponent(projectId) + '/story' + (round ? '/' + encodeURIComponent(round) : '')
+const formatQuery = (format) => (format === 'short' ? '?storyFormat=short' : '')
+export const storyRoute = (projectId, round, format) =>
+  '#p/' +
+  encodeURIComponent(projectId) +
+  '/story' +
+  (round ? '/' + encodeURIComponent(round) : formatQuery(format))
+export const optionsUrl = (projectId, round, format) =>
+  'arcs/' +
+  encodeURIComponent(projectId) +
+  (round ? '/' + encodeURIComponent(round) : formatQuery(format))
 function button(action, label, symbol, primary = false, disabled = false) {
   const cost = action === 'escalate' && 'arc-escalation-cost'
   return `<button type="button" class="btn${primary ? ' primary' : ''}" data-arc="${action}" ${cost ? 'aria-describedby="' + cost + '"' : ''} ${disabled ? 'disabled' : ''}>${icon(symbol, 16)} ${label}</button>`
@@ -17,7 +25,7 @@ function history(projectId, round, rounds) {
           (
             row,
             i
-          ) => `<option value="${route(projectId, row.id)}" ${row.id === round?.id ? 'selected' : ''}>
+          ) => `<option value="${storyRoute(projectId, row.id)}" ${row.id === round?.id ? 'selected' : ''}>
         Round ${rounds.length - i} · ${esc(row.name)}
       </option>`
         )
@@ -61,8 +69,9 @@ function inputs(round) {
 function preview(doc, count) {
   const rows = doc.beats
     .map(
-      ({ title, body }) =>
+      ({ title, body, episode }) =>
         '<li><strong>' +
+        (episode ? 'Part ' + episode + ' · ' : '') +
         esc(title) +
         '</strong>' +
         (body ? '<div>' + esc(body) + '</div>' : '') +
@@ -82,15 +91,26 @@ const headings = {
   'Why this arc': 'Why it works'
 }
 
-function comparison(documents) {
+function sectionLabel(section, short) {
+  const title = headings[section.heading] ?? section.heading
+  return section.episode ? (short ? 'Short ' : 'Video ') + section.episode + ' · ' + title : title
+}
+
+function comparison(documents, short) {
+  const longest = documents.reduce((a, b) => (a.sections.length >= b.sections.length ? a : b))
   return `<div class="arc-comparison" tabindex="0" role="region" aria-label="Compare story options">
     <table><thead><tr>${documents.map((doc, i) => '<th scope="col">' + letters[i] + ' · ' + esc(doc.title) + '</th>').join('')}</tr></thead>
-    <tbody>${documents[0].sections
+    <tbody>${longest.sections
       .slice(1)
       .map(
-        ({ heading }, i) => `<tr>
-      ${documents.map((doc) => `<td><h4>${esc(headings[heading] ?? heading)}</h4>${doc.sections[i + 1].html}</td>`).join('')}
-    </tr>`
+        ({ heading }, i) =>
+          `<tr>${documents
+            .map(({ sections }) => {
+              const section = heading === 'Why this arc' ? sections.at(-1) : sections[i + 1]
+              if (section?.heading !== heading) return '<td></td>'
+              return `<td><h4>${esc(sectionLabel(section, short))}</h4>${section.html}</td>`
+            })
+            .join('')}</tr>`
       )
       .join('')}</tbody></table>
   </div>`
@@ -111,8 +131,8 @@ function reader(doc, index, state, pending) {
     <div class="arc-document-body">
       ${doc.sections
         .map(
-          ({ heading, html }) => `<section class="arc-section">
-        <h4>${esc(headings[heading] ?? heading)}</h4><div>${html}</div>
+          (section) => `<section class="arc-section">
+        <h4>${esc(sectionLabel(section, state.storyFormat === 'short'))}</h4><div>${section.html}</div>
       </section>`
         )
         .join('')}
@@ -151,7 +171,7 @@ function download(doc, index, round) {
 
 export function mountArcs(
   host,
-  { project, roundId, api, toast, compose, changed, updated, promptForm }
+  { project, roundId, initialOptions, api, toast, compose, changed, updated, promptForm }
 ) {
   const base = 'arcs/' + encodeURIComponent(project.id)
   const controller = new AbortController()
@@ -161,23 +181,52 @@ export function mountArcs(
   let comparing = false
   let pending = false
   let loadId = 0
+  const format = project.storyFormat
+  let target = format ?? 'long'
 
   function draw() {
     const { round, rounds, chosen, versions } = state
     const selected = chosen?.round === round?.id ? chosen?.index : undefined
     const latest = rounds[0]
     const refresh = `<button type="button" class="icon-btn" data-arc="reload" aria-label="Refresh story options" title="Refresh story options" ${pending ? 'disabled' : ''}>${icon('refresh-cw', 15)}</button>`
+    const switcher = state.both
+      ? `<nav class="arc-formats" aria-label="Story format">
+      <a href="${storyRoute(project.id)}" ${!format ? 'aria-current="page"' : ''}>Long videos</a>
+      <a href="${storyRoute(project.id, undefined, 'short')}" ${format ? 'aria-current="page"' : ''}>Shorts</a>
+    </nav>`
+      : ''
+    const suggest = button('propose', 'Suggest story options', 'sparkles')
+    const proposal =
+      project.mode === 'video'
+        ? `<div class="arc-request">
+      <select aria-label="Suggest options for" data-arc="target">
+        ${[
+          ['long', 'Long videos'],
+          ['short', 'Shorts'],
+          ['both', 'Both formats']
+        ]
+          .map(
+            ([value, label]) =>
+              `<option value="${value}" ${target === value ? 'selected' : ''}>${label}</option>`
+          )
+          .join('')}
+      </select>${suggest}</div>`
+        : suggest
     if (!round) {
-      host.innerHTML = `<section class="arc-empty">
+      host.innerHTML =
+        switcher +
+        `<section class="arc-empty">
         <div><h3>Proposed options</h3>
         <p>Ask your agent for a few ways to structure ${project.mode === 'slides' ? 'your deck from the brief' : 'your video from footage or a transcript'}.</p></div>
-        <div class="arc-primary-actions">${button('propose', 'Suggest story options', 'sparkles')}${refresh}</div>
+        <div class="arc-primary-actions">${proposal}${refresh}</div>
       </section>`
       changed()
       return
     }
 
-    host.innerHTML = `<section class="arc-workspace">
+    host.innerHTML =
+      switcher +
+      `<section class="arc-workspace">
       <header class="arc-header">
         <h3><button type="button" data-arc="toggle" aria-expanded="${expanded}" aria-controls="arc-list">
           ${icon(expanded ? 'chevron-down' : 'chevron-right', 17)} Proposed options
@@ -196,13 +245,13 @@ export function mountArcs(
         ${options(round.documents, index, selected)}
         <div class="arc-controls">
           ${round.documents.length > 1 ? button('compare', comparing ? 'Close comparison' : 'Compare', 'columns-2') : ''}
-          ${button('propose', 'Suggest story options', 'sparkles')}
+          ${proposal}
           ${!state.dismissed && (chosen?.round ?? latest.id) === round.id ? button('dismiss', chosen ? 'Clear choice' : 'Dismiss', 'x', false, pending) : ''}
         </div>
         <div id="arc-preview">
           ${
             comparing
-              ? comparison(round.documents)
+              ? comparison(round.documents, format === 'short')
               : round.documents[index]
                 ? reader(round.documents[index], index, state, pending)
                 : ''
@@ -217,17 +266,25 @@ export function mountArcs(
     if (pending || (afterChat && document.querySelector('dialog[open]'))) return
     const request = ++loadId
     try {
-      const result = await api(
-        base + (roundId && !afterChat ? '/' + encodeURIComponent(roundId) : ''),
-        null,
-        controller.signal
-      )
+      const cached = initialOptions
+      initialOptions = undefined
+      if (cached?.error) throw cached.error
+      const result =
+        cached ??
+        (await api(
+          optionsUrl(project.id, afterChat ? undefined : roundId, format),
+          null,
+          controller.signal
+        ))
       if (controller.signal.aborted || request !== loadId) return
+      if (afterChat && document.querySelector('dialog[open]')) return
+      if (result.storyFormat && result.storyFormat !== (format ?? 'long'))
+        return updated(result.storyFormat)
       if (afterChat) {
-        if (result.revision === state?.revision || document.querySelector('dialog[open]')) return
+        if (result.revision === state?.revision && result.both === state.both) return
         if (roundId && roundId !== result.round?.id) {
           roundId = undefined
-          window.history.replaceState(null, '', route(project.id))
+          window.history.replaceState(null, '', storyRoute(project.id, undefined, format))
         }
       }
       if (result.round?.id !== state?.round?.id || !result.round?.documents.length) {
@@ -242,7 +299,7 @@ export function mountArcs(
       host.innerHTML = `<section class="arc-empty">
         <h3>Proposed options unavailable</h3>
         <p role="status">${esc(error.message)}</p>
-        ${roundId ? `<a href="${route(project.id)}" class="btn">Latest round ${icon('arrow-right', 16)}</a>` : button('reload', 'Retry', 'refresh-cw')}
+        ${roundId ? `<a href="${storyRoute(project.id, undefined, format)}" class="btn">Latest round ${icon('arrow-right', 16)}</a>` : button('reload', 'Retry', 'refresh-cw')}
       </section>`
       state = undefined
       changed()
@@ -257,6 +314,7 @@ export function mountArcs(
     try {
       const result = await api(base, {
         action,
+        storyFormat: format,
         round: state.round.id,
         revision: state.revision,
         ...(action !== 'dismiss' && { projectRevision: project.revision }),
@@ -275,7 +333,7 @@ export function mountArcs(
               ? 'Sources selected · Story kept'
               : 'Story beats updated'
       )
-      await updated(result.story.revision)
+      await updated()
     } catch (error) {
       if (controller.signal.aborted) return
       toast(error.message)
@@ -292,11 +350,21 @@ export function mountArcs(
     const action = control.dataset.arc
     if (action === 'reload') return void load()
     if (action === 'propose') {
+      if (project.mode === 'slides')
+        return void compose(
+          'Suggest story options for this slide deck. Use my brief and current beats to propose two or three distinct deck structures. Show them in Story for me to choose before drafting.',
+          { propose: true }
+        )
+      const request = {
+        long: 'Propose three plans for one or more long videos.',
+        short: 'Propose three plans for a series of standalone shorts.',
+        both: 'Propose three plans for one or more long videos and three separate plans for a companion shorts series. Let me mix and match.'
+      }
       return void compose(
-        project.mode === 'slides'
-          ? 'Suggest story options for this slide deck. Use my brief and current beats to propose two or three distinct deck structures. Show them in Story for me to choose before drafting.'
-          : 'Suggest story options for this video using my footage or transcript. Ask if you need me to select the material. Show the options in Story before drafting.',
-        { propose: true }
+        'Suggest story options from the same footage or transcript. ' +
+          request[target] +
+          ' Give each video its own hook, beats, payoff and source times. Show the options in Story and stop before drafting.',
+        { propose: true, storyFormat: target }
       )
     }
     const { round, versions } = state
@@ -371,10 +439,12 @@ export function mountArcs(
 
   function context() {
     if (expanded && state?.round?.documents[index])
-      return { arc: { round: state.round.id, index, revision: state.revision } }
+      return { storyFormat: format, arc: { round: state.round.id, index, revision: state.revision } }
+    if (format) return { storyFormat: format }
   }
 
   const selectRound = (event) => {
+    if (event.target.dataset.arc === 'target') target = event.target.value
     if (event.target.dataset.arc === 'history') location.hash = event.target.value
   }
   host.addEventListener('click', click)

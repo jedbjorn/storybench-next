@@ -210,3 +210,48 @@ test('Workspace reference uploads refuse a pre-existing production folder', asyn
   )
   assert.equal(fs.existsSync(path.join(dir, 'test.png')), false)
 })
+
+test('profile screenshots follow field and project scope, versions and preparation', async (t) => {
+  const store = workspace(t)
+  const video = await store.create({
+    name: 'Reports',
+    projectOnly: true,
+    initial: { name: 'Walkthrough', mode: 'video' }
+  })
+  const deck = await store.createOutput(video.productionId, { name: 'Companion', mode: 'slides' })
+  const other = await store.create({ name: 'Other project' })
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  )
+  const image = { field: 'visuals', name: 'Example.png', bytes: png, ready: true }
+  const style = { visuals: 'Keep our margins.' }
+  const request = { style, expectedStyle: {}, remove: [], prepare: [] }
+  const save = (changes, uploads = []) =>
+    store.saveStyleProfile(video.productionId, { ...request, ...changes }, uploads)
+  await assert.rejects(save({}, [image, { ...image, field: 'other' }]), /style field/)
+  await assert.rejects(save({}, [{ ...image, name: 'file.jpg' }]), /file type/)
+  await assert.rejects(save({}, [{ ...image, name: '../example.png' }]), /file name/)
+  assert.equal((await store.get(video.productionId)).files.length, 0)
+  await save({}, [image, { ...image, field: 'voice', ready: false }])
+  const [a, b] = (await store.get(video.productionId)).references
+  assert.notEqual(a.path, b.path)
+  assert.equal(a.styleField, 'visuals')
+  assert.equal(b.styleField, 'voice')
+  assert.deepEqual((await store.styleScreenshots(deck.id, a.id)).bytes, png)
+  assert.equal((await store.styleScreenshots(video.id, a.id)).item.text, style.visuals)
+  await assert.rejects(store.styleScreenshots(other.id, a.id), /not found/)
+  await assert.rejects(store.styleScreenshots(video.id, b.id), /Prepare/)
+  await assert.rejects(save({ remove: [a] }), /Style changed/)
+  await save({ expectedStyle: style, prepare: [b] })
+  await assert.rejects(save({ expectedStyle: style, remove: [b] }), /changed/)
+  const pathA = await store.referencePath(video.productionId, a.id)
+  fs.appendFileSync(pathA, 'changed')
+  await assert.rejects(store.styleScreenshots(deck.id, a.id), /Prepare/)
+  const refs = (await store.get(video.productionId)).references
+  assert.equal(refs[0].status, 'new')
+  await save({ expectedStyle: style, remove: [refs[0]] })
+  assert.equal(fs.existsSync(pathA), true)
+  assert.equal((await store.styleScreenshots(deck.id)).length, 1)
+  assert.equal((await store.get(video.productionId)).style.visuals, style.visuals)
+})

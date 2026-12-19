@@ -1,3 +1,4 @@
+import { fields } from './templates.js'
 import { mountDecisions } from './decisions.js'
 import { esc, icon } from './ui.js'
 
@@ -29,6 +30,7 @@ function referenceCard(ref, project) {
  <div class="ref-content">
  <div class="ref-tags"><span class="role-${ref.role}">${roles[ref.role]}</span><span class="state-${ref.status}">${statuses[ref.status]}</span></div>
  <h3>${esc(ref.title)}</h3>
+ ${ref.styleField ? '<small>Attached to ' + esc(fields[ref.styleField]) + '</small>' : ''}
  <small title="${esc(source)}">${esc(source)}</small>
  ${ref.instructions ? '<p>' + esc(ref.instructions) + '</p>' : ''}
  ${ref.findings ? '<details><summary>Findings</summary><p>' + esc(ref.findings) + '</p></details>' : ''}

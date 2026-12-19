@@ -267,6 +267,94 @@ try {
   assert.equal((await references(projectId)).total, 0)
   assert.deepEqual(await readFile(await store.path(projectId, asset.id)), example)
   assert.equal((await references(null)).total, 2)
+  // Field attachments save with the text and follow the owning style into a production.
+  const production = await store.create({
+    name: 'Screenshot style',
+    projectOnly: true,
+    initial: { name: 'Film', mode: 'video' }
+  })
+  const tile = page.locator('[data-field=visuals]')
+  const shots = tile.locator('.style-shot')
+  await page.goto(url + '/#style')
+  const description = 'Use the light heading against the dark background.'
+  await tile.locator('textarea').fill(description)
+  await tile
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'Typography.png', mimeType: 'image/png', buffer: example })
+  await tile.getByLabel('Prepare for agent').check()
+  await click('Preview Typography.png')
+  await modal.getByRole('img').evaluate((img) => img.decode())
+  await modal.getByText(description).waitFor()
+  await click('Close dialog')
+  await click('Save style')
+  await tile.getByText('Ready for agent').waitFor()
+  await page.reload()
+  await shots.getByRole('img').evaluate((img) => img.decode())
+  assert.equal(await tile.locator('textarea').inputValue(), description)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const projectUrl = url + '/#p/' + production.productionId + '/direction'
+  await page.goto(projectUrl)
+  await shots.getByText('Global style').waitFor()
+  assert.equal(await tile.locator('.shot-remove').count(), 0)
+  const note = 'For this project, use the accent shape on the right.'
+  await tile.locator('textarea').fill(note)
+  await tile.locator('textarea').evaluate((el, base64) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(
+      new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'Accent.png', {
+        type: 'image/png'
+      })
+    )
+    el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+  }, example.toString('base64'))
+  assert.equal(await shots.count(), 2)
+  await tile.evaluate((el, base64) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(
+      new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'Extra.png', {
+        type: 'image/png'
+      })
+    )
+    el.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+  }, example.toString('base64'))
+  assert.equal(await shots.count(), 3)
+  await click('Remove Extra.png')
+  assert.equal(await tile.locator('textarea').inputValue(), note)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await tile.screenshot({ path: join(out, 'style-screenshots.png') })
+  await click('Save style')
+  await page.getByText('Style saved', { exact: true }).waitFor()
+  await page.goto(url + '/#p/' + production.id + '/direction')
+  await shots.getByText('Project style').waitFor()
+  const readStyle = () => ask('project_context', { projectId: production.id, scope: 'style' })
+  const result = await readStyle()
+  assert.equal(result.effective.visuals, note)
+  assert.deepEqual(
+    result.screenshots.map((r) => [r.scope, r.field, r.status]),
+    [
+      ['global', 'visuals', 'ready'],
+      ['project', 'visuals', 'new']
+    ]
+  )
+  const readImage = (screenshotId) =>
+    client.callTool({
+      name: 'project_context',
+      arguments: { projectId: production.id, scope: 'style', screenshotId }
+    })
+  assert.equal((await readImage(result.screenshots[1].id)).isError, true)
+  const image = (await readImage(result.screenshots[0].id)).content[1]
+  assert.equal(image.type, 'image')
+  assert.deepEqual(Buffer.from(image.data, 'base64'), example)
+  await page.goto(projectUrl)
+  await click('Remove Accent.png')
+  await click('Save style')
+  await page.getByText('Style saved', { exact: true }).waitFor()
+  assert.equal((await readStyle()).screenshots.length, 1)
+  assert.equal((await readStyle()).effective.visuals, note)
+  console.log(
+    'PASS style screenshots, clipboard, scoped inheritance, agent preparation, preview and unlink'
+  )
   assert.deepEqual(external, [])
   assert.deepEqual(errors, [])
   console.log(

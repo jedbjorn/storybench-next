@@ -1,4 +1,4 @@
-# Storybench 3.10.0
+# Storybench 3.11.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -65,6 +65,8 @@ Tell the agent “For this series, open with the result.” Choose **Add product
 Your agent can also learn from repeated corrections and the reasons you give for a choice. Open **Style & memory → Memory** for the project, or **Style → Decisions** inside a production to see local exceptions too. Entries marked **Learned preference** guide the agent, and your own decisions take priority. Choose **Retire** to stop using a preference. Editing it or restoring it from **Decision history** makes it one of your own decisions. [How creative decisions work](docs/creative-decisions.md)
 
 ## Choose the story before making a cut
+
+In **Story**, choose **Long videos**, **Shorts** or **Both formats** beside **Suggest story options**. Plan several episodes and a companion shorts series from the same footage. Compare three plans per format and mix your choices.
 
 Start with footage alone or add notes and beats in **Story**. Ask the video agent to “Pitch three ways to tell this story and stop before cutting.” In **Story → Proposed options**, compare the opening, beats, ending and reasoning. For a deck, choose **Suggest story options** to get alternative outlines from your brief. Ask the coordinator to combine ideas or try another hook. Choose one in the app, edit the resulting Story beats and ask for a cut. [Try the full workflow](docs/arc-proposals.md).
 

@@ -170,7 +170,11 @@ export function createChat({ api, toast, refresh }) {
     return {
       mode: project.mode,
       page,
-      ...(page === 'story' ? (beat ? { beatId: beat.id } : (storySurface ?? review?.())) : {}),
+      ...(page === 'story'
+        ? beat
+          ? { beatId: beat.id, storyFormat: project.storyFormat }
+          : (storySurface ?? review?.())
+        : {}),
       ...(['assets', 'release'].includes(page) && picked.size ? { files: [...picked] } : {}),
       ...(page === 'review' ? review?.() : {})
     }
@@ -193,6 +197,9 @@ export function createChat({ api, toast, refresh }) {
     const info = admin(page)
       ? [page === 'project' ? 'Project · ' + project.name : 'Library · All projects']
       : [s.mode === 'slides' ? 'Slides' : 'Video', names[page]]
+    if (s.storyFormat === 'short') info.push('Shorts')
+    if (s.episode) info.push('Part ' + s.episode)
+    if (s.storyFormat === 'both') info.push('Long videos and shorts')
     if (s.arc) info.push('Option ' + ['A', 'B', 'C'][s.arc.index])
     if (s.propose) info.push('Proposed options')
     if (beat) info.push(beat.title)
@@ -693,7 +700,10 @@ export function createChat({ api, toast, refresh }) {
     library = root
     picked = selection
     review = getReview
-    beat = !switched && page === 'story' ? p?.beats.find((b) => b.id === beat?.id) : null
+    beat =
+      !switched && page === 'story'
+        ? (p.storyFormat === 'short' ? p.shortBeats : p.beats)?.find((b) => b.id === beat?.id)
+        : null
     if (!project) return
     panel.setAttribute('aria-label', (names[page] && admin(page) ? names[page] : 'Production') + ' chat')
     const copy = $('[data-chat=copy]')

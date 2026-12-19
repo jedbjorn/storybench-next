@@ -285,6 +285,10 @@ For organizing work across a project, use [workspace administration](browser-too
   latest revision and a patch. Set format to `long`, `short` or `presentation`.
   Include tags and title. Only set previousId to retire a verified predecessor.
   Keep the publishing details for Release.
+* For a pass on all Shorts, check every page of video drafts in `project_context`
+  scope `files`. Work on the active versions only. Leave retired Shorts out,
+  even when an old plan still lists them. Only restore or recreate a retired
+  Short when the creator explicitly asks for it.
 * For a staged video, use `project_context` with scope `files`, kind `release`
   and the selected file ID. Call `update_release` with projectId, the release
   fileId, a fresh revision and a patch containing just the requested changes.
@@ -369,6 +373,14 @@ link. Reserve `source: "canva"` for a genuine Canva export downloaded to
 `Assets`. Storybench stores the agent's declared origin and cannot verify it
 with Canva. If that connector is unavailable, the agent can still prepare JPG
 proofs. Keep unchosen alternatives available for review.
+
+### Show a style standard with screenshots
+
+Open **Global style → Profile** for all projects or **Style & memory → Profile** for a single project. Type a rule in a field such as **Visual identity**, then choose **Attach screenshot**, paste an image into the field or drop one onto the card. You can attach several PNG, JPEG or WebP images, up to 16 MB each. Click a thumbnail to see it with the rule. Choose **Save style** to save both.
+
+Productions show inherited screenshots with their source. Edit or remove them in the profile that owns them. Removing a screenshot and saving unlinks it and its findings. The file stays in **Style references** for global style or **Assets** for a project or production.
+
+Check **Prepare for agent** before saving if you want the agent to inspect an image. You can also prepare it later in **References**. Agents can list field attachments with `project_context` scope `style` and request one ready image with `screenshotId`. For analyzed images they use saved findings.
 
 ### Develop a style from references
 

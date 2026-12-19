@@ -51,6 +51,9 @@ export function productionHeading(p, modes) {
     </details>
   </header>`
 }
+export function episodeLabel(p, number) {
+  return (p.storyFormat === 'short' ? 'Short ' : 'Video ') + number
+}
 export function story(p, media, poster, parent) {
   const latest = reviewFiles(p, p.mode)[0]
   const review = '#p/' + p.id + '/review' + (latest ? '/' + latest.id : '')
@@ -69,7 +72,7 @@ export function story(p, media, poster, parent) {
      : `<button class="textlink production-notes" data-do="brief">${icon('notebook-pen', 16)} Add production notes</button>`
  }
  <div id="arcs"></div>
- <div class="bar"><h2>Story beats <small>${p.beats.length}</small></h2><div class="actions">
+ <div class="bar"><h2>${p.storyFormat === 'short' ? 'Story beats for shorts' : 'Story beats'} <small>${p.beats.length}</small></h2><div class="actions">
  <button class="btn" data-do="beat">${icon('plus', 16)} Add beat</button>
  ${p.beats.length ? `<button class="btn primary" data-do="draft-story" title="Prepare an agent message using your latest edits">${icon(p.mode === 'video' ? 'clapperboard' : 'presentation', 16)} Make draft</button>` : ''}</div></div>
  <div class="beats">${
@@ -78,7 +81,7 @@ export function story(p, media, poster, parent) {
        (
          b,
          i
-       ) => `<article class="panel beat"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
+       ) => `${b.episode && b.episode !== p.beats[i - 1]?.episode ? '<h3>' + episodeLabel(p, b.episode) + '</h3>' : ''}<article class="panel beat"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
  ${b.visualIdea ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('spline', 14) + ' Visual idea</button>' : ''}
  ${b.speakerNotes ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('mic', 14) + ' Speaker notes</button>' : ''}
  ${b.assets
@@ -89,7 +92,7 @@ export function story(p, media, poster, parent) {
        `<button class="chip" data-do="preview" data-id="${esc(f.id)}">${thumb(f, media, poster)}${esc(f.name)}</button>`
    )
    .join('')}</div>
- <div class="tools">${btn('ask-beat', i, 'Ask about beat', 'message-square')}${btn('up', i, 'Move up', 'arrow-up', !i)}${btn('down', i, 'Move down', 'arrow-down', i === p.beats.length - 1)}${btn('beat', i, 'Edit beat', 'pencil')}${btn('remove', i, 'Remove beat', 'trash-2')}</div></article>`
+ <div class="tools">${btn('ask-beat', i, 'Ask about beat', 'message-square')}${btn('up', i, 'Move up', 'arrow-up', !i || b.episode !== p.beats[i - 1]?.episode)}${btn('down', i, 'Move down', 'arrow-down', i === p.beats.length - 1 || b.episode !== p.beats[i + 1]?.episode)}${btn('beat', i, 'Edit beat', 'pencil')}${btn('remove', i, 'Remove beat', 'trash-2')}</div></article>`
      )
      .join('') ||
    '<div class="empty">Add a beat for each part of your story, or start with a suggestion.</div>'
@@ -237,11 +240,18 @@ export function preview(f, media) {
 export function stylePage(data, p) {
   const saved = p?.style ?? data.style,
     base = p ? effectiveStyle(data.style, { ...p, style: {} }) : {}
-  return `<form id="styles"><div class="bar"><p>${p?.projectOnly ? 'Set defaults for every video and deck in this project.' : p ? 'Clear a field to inherit its default again.' : 'Set defaults for every project in this library.'} Privacy requirements always combine.</p><button class="btn primary">Save style</button></div>
+  return `<form id="styles"><div class="bar"><p>${p?.projectOnly ? 'Set defaults for every video and deck in this project.' : p ? 'Clear a field to inherit its default again.' : 'Set defaults for every project in this library.'} Privacy requirements always combine. Paste or drop screenshots into a field, or use its attachment button.</p><button class="btn primary">Save style</button></div>
  <div class="style-fields">${Object.entries(fields)
    .map(
      ([k, v]) =>
-       `<label class="panel">${v}${p && base[k] ? '<small>Inherited · ' + esc(base[k]) + '</small>' : ''}<textarea name="${k}" rows="3" maxlength="16000" placeholder="${p?.projectOnly ? 'Project' : p ? 'Production' : 'Library'} preference…">${esc(saved[k])}</textarea></label>`
+       `<section class="panel style-field" data-field="${k}">
+          <div class="bar"><label for="style-${k}">${v}</label>
+            <button type="button" class="textlink" data-attach aria-label="Attach screenshot to ${v}">${icon('image-plus', 16)} Attach screenshot</button>
+            <input hidden type="file" multiple accept="image/png,image/jpeg,image/webp" aria-label="Screenshots for ${v}">
+          </div>
+          ${p && base[k] ? '<small>Inherited · ' + esc(base[k]) + '</small>' : ''}
+          <textarea id="style-${k}" name="${k}" rows="3" maxlength="16000" placeholder="${p?.projectOnly ? 'Project' : p ? 'Production' : 'Library'} preference…">${esc(saved[k])}</textarea>
+          <div class="style-shots"></div></section>`
    )
    .join('')}</div><footer><button class="btn primary">Save style</button></footer></form>`
 }

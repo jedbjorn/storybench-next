@@ -9,6 +9,14 @@ Choose **Suggest story options**. Review the message in the Agent sidebar, add a
 - **Slide deck** — Start with the brief. For example, “Pitch two structures for a five-minute talk. Compare opening with the result against opening with the question.” The coordinator can suggest deck structures without footage, a transcript or a video worker.
 - **Video** — Add a recording, timed transcript or existing cut. Try “Pitch three ways to tell this story in one minute. Keep the surprising correction and the limitation. Stop before making a cut.” Specify the spoken language if needed. Storybench can [check for audio and transcribe locally](video-ingest.md). A proposal round uses one research worker from your [delegation preset](agents.md#choose-who-does-the-work).
 
+## Plan long videos and companion shorts
+
+In a video production, choose **Long videos**, **Shorts** or **Both formats** beside **Suggest story options**. Import the footage once. For example, ask “Plan two long episodes and a series of five shorts from this shoot. Give each short a hook and a payoff that work on their own.”
+
+**Both formats** requests three long-video plans and three shorts plans in one research pass. Each option can cover a whole series. You can choose long plan A and shorts plan C. The two lists share the footage, production notes and project brief. Each keeps its own choices, edits, file links and previous versions.
+
+Story shows a format switch only when both formats have proposals or written beats. Existing video beats belong to **Long videos**. An untouched template stays hidden when you only request shorts. For a series, **Make draft** lets you pick which video to draft.
+
 ## Compare and refine
 
 1. Open **Proposed options** in **Story**. Each card shows the pitch. Select one to preview the opening, ordered beats, ending and reasoning. Choose **Compare** to read alternatives side by side. **More options → Download .md** saves a copy.
@@ -32,12 +40,14 @@ A visual-only assembly is muted, even when some files have audio tracks. Use the
 
 ## What gets saved
 
-Both formats store the proposals inside the production at `Arcs/<round-id>/A.md`, `B.md` or `C.md`. A scoped [MD Converter fork](../lib/md-converter/README.md) checks the structure and renders each proposal. Every document has a title and five headings in order, **TLDR Summary**, **Open**, **Beats**, **Close** and **Why this arc**. Beats require two to eight list items. Raw HTML, external links and images are rejected. Review the facts, evidence and creative choices yourself.
+Both formats store the proposals inside the production at `Arcs/<round-id>/A.md`, `B.md` or `C.md`. A scoped [MD Converter fork](../lib/md-converter/README.md) checks the structure and renders each proposal. A single-video or deck document has a title and five headings in order, **TLDR Summary**, **Open**, **Beats**, **Close** and **Why this arc**. For a series, repeat **Open**, **Beats** and **Close** for each video within the same document. Each **Beats** section requires two to eight list items. Raw HTML, external links and images are rejected. Review the facts, evidence and creative choices yourself.
 
 The app keeps the chosen option, evidence versions, revision history and previous beats in `.storybench-video/arcs/`. Use the in-app revision flow to change pitches. A modified document, video source, transcript or prior cut can invalidate a round. A selected option stays fixed while video workers use it. Stop the job or wait for it to finish to change your decision. Only the local browser can record your choice through Storybench.
 
 ## Agent tools
 
 In a deck chat, the coordinator reads `story_options` with the production’s `projectId` to get the latest revision. It sends two or three Markdown `documents` with that `baseRevision` for a new round. For a refinement, it includes the parent `round` and sends one to three documents. A read with `round` and a zero-based `index` returns the full pitch. For video, the coordinator uses `delegate_iteration` with scope `arcs` and can discuss or revise options with `video_arcs`.
+
+For video, pass `storyFormat` as `long`, `short` or `both` to `delegate_iteration` with scope `arcs`. For both, the worker submits three long plans in `documents` and three shorts plans in `shortDocuments` together. Use a single format for `project_context` scope `story`, `video_arcs` refinements and draft requests. In project chat, read each format’s revision using `workspace_admin` operation `production` and supply both `baseRevision` and `shortBaseRevision` when proposing both sets.
 
 Open the [usage report](usage.md) to compare the coordinator with each worker. The [model comparison](arc-trials.md) and [edit trials](iteration-trials.md) use synthetic material. After making a cut, the [iteration workflow](iteration.md) can skip new design and reuse unchanged shots for precise trims.

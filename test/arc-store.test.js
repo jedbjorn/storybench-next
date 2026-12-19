@@ -677,3 +677,65 @@ test('refuses symlink folders and hard-linked Markdown without blocking other ro
   const next = save({ baseRevision: first.revision })
   assert.equal(next.round.stale, false)
 })
+
+test('shorts retain independent versions and only the requested episode reaches a draft', async (t) => {
+  const { folder, projectId, save, options, index } = await fixture(t)
+  const production = { ...newProject({ name: 'Series' }), id: projectId, revision: 7 }
+  patchProject(production, {
+    beats: [{ title: 'Feature' }],
+    shortBeats: [{ title: 'Original short', speakerNotes: 'Hold.' }]
+  })
+  const inputs = { sources: options.inputs.sources, transcript: options.inputs.transcript }
+  const long = save({ inputs })
+  const original = production.shortBeats
+  const storyFormat = 'short'
+  const first = markdown('A pair')
+  const second = first
+    .slice(first.indexOf('## Open'), first.indexOf('## Why this arc'))
+    .replace('sample output', 'second sample')
+  const { round } = save({
+    inputs,
+    storyFormat,
+    documents: [first.replace('## Why this arc', second + '## Why this arc')]
+  })
+  const decide = (fields) =>
+    decideArc(
+      folder,
+      projectId,
+      {
+        projectRevision: 7,
+        storyFormat,
+        round: round.id,
+        ...fields
+      },
+      production,
+      (shortBeats) => patchProject(production, { shortBeats })
+    )
+  assert.throws(
+    () => decide({ action: 'choose', revision: 1, index: 0, round: long.round.id }),
+    /not found/
+  )
+  const result = decide({ action: 'choose', revision: 1, index: 0, story: 'replace' })
+  assert.equal(production.shortBeats.length, 8)
+  const job = {
+    storyFormat,
+    episode: 2,
+    scope: 'first-cut',
+    round: round.id,
+    request: 'Cut this short',
+    name: 'preview'
+  }
+  const plan = await planIteration(folder, production, job)
+  assert.equal(plan.context.story.beats.length, 4)
+  assert.ok(plan.context.story.beats.every((b) => b.episode === 2))
+  assert.match(assignment(plan, 'design'), /second sample/)
+  assert.doesNotMatch(assignment(plan, 'design'), /Feature/)
+  await assert.rejects(planIteration(folder, production, { ...job, episode: 3 }), /existing episode/)
+  await assert.rejects(planIteration(folder, production, { ...job, storyFormat: 'both' }), /one format/)
+  decide({ action: 'restore', revision: 2, version: result.versions[0].id })
+  assert.equal(production.shortBeats[0].title, original[0].title)
+  assert.equal(production.shortBeats[0].speakerNotes, 'Hold.')
+  assert.equal(production.beats[0].title, 'Feature')
+  assert.equal(index().revision, 1)
+  assert.equal(index().versions, undefined)
+})

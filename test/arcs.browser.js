@@ -117,6 +117,13 @@ try {
   assert.match(await field.inputValue(), /Suggest story options/)
   await button('Close chat').click()
 
+  assert.equal(await page.getByRole('navigation', { name: 'Story format' }).count(), 0)
+  await page.getByLabel('Suggest options for').selectOption('both')
+  await button('Suggest story options').click()
+  await waitDraft('three separate plans')
+  await field.fill('')
+  await button('Close chat').click()
+
   const first = saveArcRound(folder, project.id, {
     baseRevision: 0,
     name: 'initial-cut',
@@ -356,6 +363,55 @@ try {
   await beats.first().getByText('Concurrent edit').waitFor()
   await collapsed()
   await page.setViewportSize({ width: 1440, height: 900 })
+  const series = await store.create({ name: 'Series', mode: 'video', template: 'youtube' })
+  const seriesFolder = store.projectFolder(series.id)
+  await writeFile(path.join(seriesFolder, 'Source', 'one.mp4'), 'synthetic video')
+  const one = arc('Miniatures', 'Two quick builds.')
+  const pair = one.replace(
+    '## Why this arc',
+    one.slice(one.indexOf('## Open'), one.indexOf('## Why this arc')) + '## Why this arc'
+  )
+  const plans = {
+    baseRevision: 0,
+    name: 'series',
+    model: 'fixture',
+    inputs: { sources: [captureVideoInput(seriesFolder, 'Source/one.mp4', 'source')] },
+    documents: [pair, arc('Single', 'One short.'), arc('Alternate', 'Another short.')]
+  }
+  saveArcRound(seriesFolder, series.id, { ...plans, storyFormat: 'short' })
+  const seriesUrl = url + '/#p/' + series.id + '/story'
+  await page.goto(seriesUrl)
+  await page.getByRole('heading', { name: /Story beats for shorts/ }).waitFor()
+  assert.equal(await page.getByRole('navigation', { name: 'Story format' }).count(), 0)
+  assert.equal(await beats.count(), 0)
+  await button('Compare').click()
+  await page.locator('.arc-comparison').getByText('Short 2 · Opening').waitFor()
+  await button('Close comparison').click()
+  await select('Miniatures')
+  await button('Use these beats').click()
+  await collapsed()
+  await page.getByRole('heading', { name: 'Short 2', exact: true }).waitFor()
+  assert.equal(await beats.count(), 8)
+  await editBeat('Just for shorts.')
+  await button('Make draft').click()
+  await page.locator('dialog select[name=episode]').selectOption('2')
+  await button('Prepare message').click()
+  await waitDraft('Draft only Short 2')
+  await field.fill('')
+  await button('Close chat').click()
+  saveArcRound(seriesFolder, series.id, { ...plans, documents: [arc('Feature', 'A longer story.')] })
+  await page.goto(seriesUrl)
+  await select('Feature')
+  await button('Use these beats').click()
+  await collapsed()
+  await page.getByRole('link', { name: 'Shorts', exact: true }).click()
+  await beats.nth(1).getByText('Just for shorts.').waitFor()
+  assert.equal(await beats.count(), 8)
+  await page.getByRole('link', { name: 'Long videos', exact: true }).click()
+  await page.locator('.arc-formats [aria-current="page"]').filter({ hasText: 'Long videos' }).waitFor()
+  assert.equal(await beats.count(), 4)
+  assert.equal((await store.get(series.id)).shortBeats[1].body, 'Just for shorts.')
+
   deck = await store.create({
     name: 'Designs',
     projectOnly: true,

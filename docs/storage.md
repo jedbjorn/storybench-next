@@ -60,7 +60,9 @@ cleanup settings and scheduled cleanups still apply.
 
 **Duplicate production** keeps the format. **Create companion** starts in the
 other format. Both use the source template and copy the production notes and
-beats, including speaker notes and visual ideas. Storybench copies each attached
+beats, including speaker notes and visual ideas. Duplicating a video copies
+both long-video beats and shorts beats. A companion deck uses the long-video
+beats. Storybench copies each attached
 asset or source file once, gives it a new file ID and updates the new beats to
 use that copy. Allow enough disk space for recordings. The new production keeps
 a link to its source and a copy of local privacy requirements. Other local style

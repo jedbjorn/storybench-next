@@ -10,8 +10,19 @@ Use the working copy from the redact step for sensitive footage. For speech,
 reuse word times or follow `pipeline_skill`'s local speech instructions.
 Do not pass voice recordings to an external service.
 
+For “all Shorts” or a batch revision, read every page of `project_context`
+scope `files` with `kind: draft` and `mode: video`. Work on active cuts only.
+If a Short was replaced, revise its active successor. Never restore, re-render
+or recreate retired Shorts under any name unless the creator explicitly asks
+for those retired Shorts. Ignore gaps in numbering and outdated plans.
+
 When the story is open, use `delegate_iteration` with scope `arcs` if available.
-Otherwise discuss the story options in the current session.
+Set `storyFormat` to `long` or `short` for one format. Use `both` for three
+long plans and three companion shorts plans in one pass over the same material.
+For a series, repeat Open, Beats and Close per video in each plan.
+For `project_context` scope `story`, refinement and drafting, use the relevant
+single format and respect its own choice and beat order. Draft one requested
+episode at a time. If delegation is unavailable, discuss options in this session.
 For recordings without useful speech use `sources` and `glance` only with
 permission to show sampled frames. For transcripts keep `glance` off by
 default. Let the creator refine or choose under Proposed options in Story.

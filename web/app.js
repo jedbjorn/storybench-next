@@ -4,7 +4,8 @@ import { addHtmlFolder } from './html-folder.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
-import { mountArcs } from './arcs.js'
+import { mountArcs, optionsUrl, storyRoute } from './arcs.js'
+import { mountProfile } from './style-profile.js'
 import { mountStyle } from './references.js'
 import { optionEditor, optionsView } from './options.js'
 import { icon, esc, when, size, art } from './ui.js'
@@ -31,6 +32,7 @@ import {
   productionHeading,
   story,
   editBeat,
+  episodeLabel,
   stylePage,
   storagePage
 } from './views.js'
@@ -151,7 +153,9 @@ function independentEdit(op, body, base, fresh) {
   const fields = Object.keys(body.patch)
   if (
     !fields.every(
-      (key) => ['name', 'brief', 'beats', 'style', 'notes'].includes(key) && same(base[key], fresh[key])
+      (key) =>
+        ['name', 'brief', 'beats', 'shortBeats', 'style', 'notes'].includes(key) &&
+        same(base[key], fresh[key])
     )
   )
     return false
@@ -495,6 +499,12 @@ async function render({ background = false } = {}) {
   const [path, query] = location.hash.slice(1).split('?')
   const [route, id, tab, detail] = path.split('/')
   const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
+  const selected = route === 'p' && state.projects.find((item) => item.id === id)
+  const requested = new URLSearchParams(query).get('storyFormat')
+  const initialOptions =
+    selected && !selected.projectOnly && (tab === 'arcs' || !tab || tab === 'story')
+      ? await api(optionsUrl(id, detail, requested)).catch((error) => ({ error }))
+      : undefined
   if (seq !== renderId || (background && !canSync())) return
   const previous = {
     notesOpen: background && $('.story-notes details')?.open,
@@ -572,6 +582,17 @@ async function render({ background = false } = {}) {
       : productionTabs(p, tab).some(([key]) => key === tab)
         ? tab
         : 'story'
+  if (
+    page === 'story' &&
+    p?.mode === 'video' &&
+    (initialOptions?.storyFormat ?? requested) === 'short'
+  ) {
+    p = { ...p, storyFormat: 'short' }
+    // A shorts-only Story may gain a long plan while the agent is working.
+    // Keep the address distinct so the new Long videos link always navigates.
+    if (!detail && requested !== 'short')
+      history.replaceState(null, '', storyRoute(pid, undefined, 'short'))
+  }
   groups = projectGroups(data, p, page, detail)
   group = p && groups.find((g) => g.owner.id === (p.production?.id ?? p.id))
   const workspace = page === 'release' && sample && releaseFiles(p).some((f) => f.id === sample.id)
@@ -621,16 +642,7 @@ async function render({ background = false } = {}) {
       profile: () => stylePage(data, p)
     })
     if ($('#styles'))
-      $('#styles').onsubmit = async (e) => {
-        e.preventDefault()
-        const style = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v.trim()))
-        if (p) await save({ style })
-        else {
-          await api('configure', { style, expectedStyle: data.style })
-          await render()
-        }
-        toast('Style saved')
-      }
+      teardown = mountProfile($('#styles'), { data, project: p, api, save, render, show, toast })
   } else if (page === 'storage') {
     plan = await api('cleanup')
     if (seq !== renderId) return
@@ -667,7 +679,7 @@ async function render({ background = false } = {}) {
   } else if (p) {
     if (page === 'story') {
       const parent = group.owner.projectOnly ? group.owner : null
-      view.innerHTML = story(p, media, poster, parent)
+      view.innerHTML = story({ ...p, beats: activeBeats() }, media, poster, parent)
       if (previous.pid === pid && previous.notesOpen && $('.story-notes details'))
         $('.story-notes details').open = true
       let closePicker
@@ -687,13 +699,14 @@ async function render({ background = false } = {}) {
       const arcs = mountArcs(options, {
         project: p,
         roundId: detail,
+        initialOptions,
         api,
         promptForm,
         toast,
         compose: chat.compose,
-        updated: () => {
+        updated: (format = p.storyFormat) => {
           if (!view.isConnected) return
-          history.replaceState(null, '', '#p/' + pid + '/story')
+          history.replaceState(null, '', storyRoute(pid, undefined, format))
           return render()
         },
         changed: () => {
@@ -773,11 +786,32 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0)
   render()
 })
+function beatKey() {
+  return p.storyFormat === 'short' ? 'shortBeats' : 'beats'
+}
+function activeBeats() {
+  return p[beatKey()] ?? []
+}
+function chooseEpisode() {
+  const numbers = [
+    ...new Set(
+      activeBeats()
+        .map((b) => b.episode)
+        .filter(Boolean)
+    )
+  ]
+  if (!numbers.length) return ''
+  return (
+    '<label>Video<select name="episode">' +
+    numbers.map((n) => '<option value="' + n + '">' + episodeLabel(p, n) + '</option>').join('') +
+    '</select></label>'
+  )
+}
 async function changeBeat(index, delta) {
-  const beats = [...p.beats]
+  const beats = [...activeBeats()]
   if (delta === 0) beats.splice(index, 1)
   else beats.splice(index + delta, 0, beats.splice(index, 1)[0])
-  await save({ beats })
+  await save({ [beatKey()]: beats })
 }
 function offerPublishing(staged) {
   const videos = [staged]
@@ -1022,19 +1056,35 @@ document.addEventListener('click', async (e) => {
       )
     case 'chat':
       return chat.toggle()
-    case 'draft-story':
-      return chat.compose(
-        'Make a new ' +
-          modes[p.mode].toLowerCase() +
-          ' draft from the current Story. Use my latest edits to the beats, visual ideas and speaker notes, even where they differ from the original proposal. Follow the active creative decisions and keep previous drafts.'
-      )
+    case 'draft-story': {
+      const episodes = chooseEpisode()
+      const compose = (episode) =>
+        chat.compose(
+          'Make a new ' +
+            (p.storyFormat === 'short' ? 'short video' : modes[p.mode].toLowerCase()) +
+            ' draft from the current Story. Use my latest edits to the beats, visual ideas and speaker notes, even where they differ from the original proposal. Follow the active creative decisions and keep previous drafts.' +
+            (episode
+              ? ' Draft only ' + episodeLabel(p, episode) + ' from the plan.'
+              : p.mode === 'video'
+                ? ' Use the ' + (p.storyFormat === 'short' ? 'shorts' : 'long video') + ' plan.'
+                : ''),
+          { storyFormat: p.storyFormat, ...(episode && { episode: Number(episode) }) }
+        )
+      return episodes
+        ? promptForm('Which video should we draft?', episodes, 'Prepare message', (v) =>
+            compose(v.get('episode'))
+          )
+        : compose()
+    }
     case 'ask-beat':
-      return chat.beat(p.beats[i])
+      return chat.beat(activeBeats()[i])
     case 'agent-brief': {
       const direction =
         p.mode === 'slides'
           ? 'Build a live deck with the presentation pipeline. Include speaker notes and register a fresh Drafts/Slides/<version>/index.html with its assets. Check the reveals and presenter view.'
-          : 'Create a video draft with the video pipeline and register a fresh cut under Drafts/Video.'
+          : 'Read storyFormat ' +
+            (p.storyFormat ?? 'long') +
+            ' in story scope. Create a video draft with the video pipeline and register a fresh cut under Drafts/Video.'
       const message =
         'Use Storybench project_context for projectId "' +
         p.id +
@@ -1066,26 +1116,37 @@ document.addEventListener('click', async (e) => {
         (v) => save({ brief: v.get('brief') })
       )
     case 'beat':
-      return promptForm(id ? 'Edit beat' : 'New beat', editBeat(p, p.beats[i]), 'Save beat', (v) => {
-        const beats = [...p.beats],
-          idx = id ? i : beats.length
-        beats[idx] = {
-          ...beats[idx],
-          title: v.get('title'),
-          body: v.get('body'),
-          visualIdea: v.get('visualIdea'),
-          speakerNotes: v.get('speakerNotes'),
-          assets: v.getAll('assets')
+      return promptForm(
+        id ? 'Edit beat' : 'New beat',
+        (id ? '' : chooseEpisode()) + editBeat(p, activeBeats()[i]),
+        'Save beat',
+        (v) => {
+          const beats = [...activeBeats()]
+          const episode = Number(v.get('episode'))
+          const idx = id
+            ? i
+            : episode
+              ? beats.findLastIndex((b) => b.episode === episode) + 1
+              : beats.length
+          if (!id) beats.splice(idx, 0, episode ? { episode } : {})
+          beats[idx] = {
+            ...beats[idx],
+            title: v.get('title'),
+            body: v.get('body'),
+            visualIdea: v.get('visualIdea'),
+            speakerNotes: v.get('speakerNotes'),
+            assets: v.getAll('assets')
+          }
+          return save({ [beatKey()]: beats })
         }
-        return save({ beats })
-      })
+      )
     case 'up':
     case 'down':
       return changeBeat(i, action === 'up' ? -1 : 1)
     case 'remove':
       return promptForm(
         'Remove beat?',
-        '<p>' + esc(p.beats[i].title) + ' will be removed. Its files stay in Assets.</p>',
+        '<p>' + esc(activeBeats()[i].title) + ' will be removed. Its files stay in Assets.</p>',
         'Remove beat',
         () => changeBeat(i, 0)
       )
