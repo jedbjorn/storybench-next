@@ -207,24 +207,33 @@ again can take time. The review covers four kinds of files.
   together. The next render can rebuild them from its inputs.
 - **Episode work files** are media and screen text scans under an episode’s
   `work/` folders once its cut is approved. A render at the top of the episode
-  folder must be byte-identical to a video release that is not retired.
-  Transcripts, edit specs, privacy folders and masked copies stay.
+  folder must be byte-identical to a video release that is not retired. Files
+  changed after that release, transcripts, edit specs, privacy folders and
+  masked copies stay.
 - **Original recordings** become replaceable once the masked copy is the
-  master. The recording must be unique by name in Source, older than its
-  `privacy/work/<recording>/source-masked.mp4`, and the masked copy needs a
-  newer screen text scan in `masked/` with the same duration and an audit
-  report beside it. `mask.py` also writes `source-masked.mp4.json`, which
-  names the recording and its size. A video release must exist that matches
-  the episode or was created after masking. The review names it. The item
-  also removes the recording’s own scan, which holds its unredacted text.
-  Pins, story attachments, notes and references keep a recording.
+  master. `mask.py` writes `source-masked.mp4.json` after it checks that the
+  copy holds the full duration and every audio track. The recording must
+  match that record by name and size, be unique in Source and be older than
+  `privacy/work/<recording>/source-masked.mp4`. The masked copy needs a newer
+  screen text scan in `masked/` with the same duration and a newer
+  `audit-source-masked.txt` that ends in `RESULT CLEAN`. A video release must
+  match the episode or have been created after masking. The review names it.
+  The item also removes the recording’s scans, which hold its unredacted text.
+  Copies made by earlier versions kept only the voice track. Run `mask.py seal
+  SOURCE source-masked.mp4` to add the other tracks back, then scan and audit
+  the masked copy again.
 
-A deleted original cannot be masked again. Check that the masked copy hides
-only what it should before you select it. Missed details can still be blurred
-on the masked copy. This action never removes masked masters, mask
-instructions, audit reports, transcripts, edit plans, drafts, releases or
-folders. It excludes retired items and links. If a selected file or input
-changes, review the list again. Retirement has a separate scope and deadline.
+Video pipeline work can be in the hidden `.pipeline` folder of earlier
+workspaces or the visible `Pipeline` folder. Pins, story beats, notes,
+references, thumbnails and inputs bound by a saved video timeline keep a file.
+Storybench checks these and the release again when you confirm. **Select all**
+leaves original recordings out. A deleted original cannot be masked again.
+Check that the masked copy hides only what it should before you select it.
+Missed details can still be blurred on the masked copy. This action never
+removes masked masters, mask instructions, audit reports, transcripts, edit
+plans, drafts, releases or folders. It excludes retired items and links. If a
+selected file or input changes, review the list again. Retirement has a
+separate scope and deadline.
 
 ## Cleanup
 
@@ -342,9 +351,9 @@ The filename must be one of the following.
 Each registered file gets the **Work** retention period and the same protections
 as any other temporary file. Only opt in after you are done using it. Storybench protects `source-masked.mp4` from work retention, including older registrations.
 A missing masked copy must be regenerated before revising a privacy-sensitive
-cut. Never substitute unredacted footage. The store checks file location, type
-and identity. It cannot verify that the agent has retained the source or that
-the project can actually be rebuilt.
+cut, which needs the original recording. Once the creator deletes an original
+in **Review pipeline cleanup**, its sealed masked copy is the only master. Keep
+it with the project's backups.
 
 No nested directory, transcript, JSON, edit script or release output qualifies
 for this registration. Plugin cleanup tools operate separately and cannot see

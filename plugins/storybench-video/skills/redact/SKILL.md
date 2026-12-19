@@ -19,9 +19,11 @@ cannot remove speech.
 3. Run `mask.py SOURCE BOXES.json SAFE.mp4` to a new name. Recheck the
    corresponding regions, entry and exit frames and OCR on the result.
    Keep the source and masks private. Bind subsequent cuts to the safe copy.
-   In an episode use `privacy/work/<recording>/source-masked.mp4`, scan it
-   into `masked/` and keep the audit report and `source-masked.mp4.json`
-   beside it. The masked copy keeps every audio track and becomes the master:
-   after a cut is released the creator may delete the original recording.
+   In an episode use `privacy/work/<recording>/source-masked.mp4`, then run
+   `screen_text.py read` and `audit` on it with `--workdir masked`. Keep
+   `source-masked.mp4.json` beside it. The masked copy keeps every audio
+   track and becomes the master: after a cut is released the creator may
+   delete the original recording. For a copy made by an earlier mask.py run
+   `mask.py seal SOURCE source-masked.mp4`, then scan and audit it again.
 4. Check the final export again, including captions, metadata and thumbnails.
    Block delivery when masking or exclusion coverage is uncertain.

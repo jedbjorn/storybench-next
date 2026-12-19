@@ -67,7 +67,7 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
             ${item.note ? `<small>${esc(item.note)}</small>` : ''}</article>`
               )
               .join('')}</div>
-            <label class="check"><input type="checkbox" data-all-caches> Select all</label><output></output>`,
+            <label class="check"><input type="checkbox" data-all-caches> Select all except original recordings</label><output></output>`,
           'Delete selected files',
           async (values, form) => {
             const selected = values.getAll('cache')
@@ -81,15 +81,17 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
         )
         const all = modal.querySelector('[data-all-caches]')
         const boxes = [...modal.querySelectorAll('[name=cache]')]
+        // Deleting an original is irreversible. Each one needs its own tick.
+        const bulk = boxes.filter((_, index) => items[index].label !== 'Original recording')
         const update = () => {
           const picked = items.filter((_, index) => boxes[index].checked)
-          all.checked = picked.length === items.length
+          all.checked = bulk.length > 0 && bulk.every((box) => box.checked)
           modal.querySelector('output').textContent =
             picked.length + ' selected · ' + size(picked.reduce((sum, item) => sum + item.bytes, 0))
           modal.querySelector('button.primary').disabled = !picked.length
         }
         all.onchange = () => {
-          for (const box of boxes) box.checked = all.checked
+          for (const box of bulk) box.checked = all.checked
           update()
         }
         modal.querySelector('.duplicate-list').onchange = update
