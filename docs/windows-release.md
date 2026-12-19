@@ -28,8 +28,8 @@ Run `npm test` and `npm run test:browser` in a development checkout with Node 24
 
 Ship changes to `plugins/` between app releases without an installer. A plugin release targets exactly one app version and replaces only its bundled plugins.
 
-1. Merge the reviewed plugin change to main. Since the app tag `vA.B.C`, only `plugins/`, `test/` and `docs/` may change. Run `npm test`.
-2. Tag the merge commit `plugins-vA.B.C.N`, where `A.B.C` is the version in `package.json` and `N` counts up from 1. These tags start no workflow.
+1. Merge the reviewed plugin change to main. Then commit the same change on a branch from the app tag `vA.B.C`, for example by cherry-picking it. Since that tag, only `plugins/`, `test/` and `docs/` may change. Run `npm test` there.
+2. Tag that commit `plugins-vA.B.C.N`, where `A.B.C` is the version in `package.json` and `N` counts up from 1. Push only the tag. These tags start no workflow.
 3. From a clean checkout of that tag, run `node scripts/sign-plugins.js /path/to/out /path/to/update-ed25519.pem`. It refuses app changes, bundles the committed `plugins/` tree and signs its SHA-256 with the release key.
 4. Publish `Storybench-plugins.json` and `Storybench-plugins.json.gz` with `gh release create plugins-vA.B.C.N --latest=false`. Keep app installers as the latest release. Download both files and compare them with the export.
 

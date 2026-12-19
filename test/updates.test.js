@@ -47,6 +47,7 @@ function fixture(options = {}) {
     },
     install: (...args) => installs.push(args),
     plugins: () => null,
+    highWater: () => 0,
     ...options
   })
   return {

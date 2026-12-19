@@ -19,7 +19,7 @@ const tags = git('tag', '--points-at', 'HEAD')
 if (tags.length !== 1) throw Error('Tag HEAD with exactly one plugins-v' + pkg.version + '.N')
 const [version] = tags
 const app = 'v' + pkg.version
-const changed = git('diff', '--name-only', app, 'HEAD')
+const changed = git('diff', '--name-only', '--no-renames', app, 'HEAD')
   .split('\n')
   .filter((file) => file && !/^(plugins|test|docs)\//.test(file))
 if (changed.length)

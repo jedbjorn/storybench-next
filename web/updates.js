@@ -8,14 +8,18 @@ function pluginSection({ api, modal }, plugins) {
   const box = document.createElement('section')
   box.className = 'plugin-status'
   box.setAttribute('aria-live', 'polite')
-  const name = plugins.current === 'bundled' ? 'the plugins bundled with this app' : esc(plugins.current)
+  const label = (tag) => esc(tag.replace(/^plugins-v/, ''))
+  const name =
+    plugins.current === 'bundled'
+      ? 'the plugins bundled with this app'
+      : 'plugins ' + label(plugins.current)
   if (plugins.error) box.innerHTML = `<p role="alert">Plugin updates: ${esc(plugins.error)}</p>`
   else if (!plugins.version) box.innerHTML = `<p>Plugins are up to date. You’re using ${name}.</p>`
   else if (!plugins.ready)
-    box.innerHTML = `<strong>Plugins ${esc(plugins.version)} are available</strong>
+    box.innerHTML = `<strong>Plugins ${label(plugins.version)} are available</strong>
       <p>Plugin updates install only in the desktop app. ${link(plugins.url, 'View the plugin release')}</p>`
   else {
-    box.innerHTML = `<strong>Plugins ${esc(plugins.version)} are available</strong>
+    box.innerHTML = `<strong>Plugins ${label(plugins.version)} are available</strong>
       <p>You’re using ${name}. ${link(plugins.url, 'Read release notes')}</p>
       <p>Finish active work first. New agent sessions use the updated skills and tools. No restart is needed.</p>
       <footer><button class="btn primary" data-plugins>Update plugins</button></footer>`
@@ -27,7 +31,7 @@ function pluginSection({ api, modal }, plugins) {
           confirm: true,
           version: plugins.version
         })
-        box.innerHTML = `<strong>Plugins ${esc(version)} installed</strong>
+        box.innerHTML = `<strong>Plugins ${label(version)} installed</strong>
           <p>New agent sessions use them now. If you installed the plugins in an external CLI, update them in Connect agents.</p>`
       } catch (error) {
         box.innerHTML = `<p role="alert">${esc(error.message)}</p>`

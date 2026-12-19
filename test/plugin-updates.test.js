@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -9,6 +17,7 @@ import {
   activePlugins,
   installPlugins,
   pluginBundle,
+  pluginHighWater,
   pluginHome,
   pluginManifest,
   readBundle
@@ -84,6 +93,7 @@ function fixture(options = {}) {
     install: null,
     busy: () => busy,
     plugins: () => 'plugins-v3.12.1.1',
+    highWater: () => 1,
     async get(url, limit) {
       calls.push([url, limit])
       assert.ok(Object.hasOwn(responses, url), url)
@@ -118,6 +128,9 @@ test('plugin releases target exactly the running app version and a newer revisio
   assert.equal(latestPlugins(list, current, null).tag_name, 'plugins-v3.12.1.4')
   assert.equal(latestPlugins(list, current, 'plugins-v3.12.1.4'), undefined)
   assert.equal(latestPlugins(list, 'v3.12.0', null), undefined)
+  // After a fallback to the bundled plugins, offer the installed revision again but never an older one.
+  assert.equal(latestPlugins(list, current, null, 4).tag_name, 'plugins-v3.12.1.4')
+  assert.equal(latestPlugins([list[0]], current, null, 4), undefined)
 })
 
 test('a signed plugin release installs only after confirmation and verification', async () => {
@@ -209,7 +222,11 @@ test('bundles reject unsafe paths, other plugins, wrong versions and missing ent
     'other-plugin/tool.py',
     'storybench-video',
     'storybench-video//x',
-    'STORYBENCH-VIDEO/SKILL.md'
+    'STORYBENCH-VIDEO/SKILL.md',
+    'storybench-video/tools/nul',
+    'storybench-video/tools/COM1.py',
+    'storybench-video/tools/__pycache__/kit.cpython-314.pyc',
+    'storybench-video/tools/kit.pyc'
   ])
     assert.throws(
       () => readBundle(bundle({ ...minimal, [path]: 'x' }), version),
@@ -228,6 +245,21 @@ test('bundles reject unsafe paths, other plugins, wrong versions and missing ent
     /Invalid plugin bundle/
   )
   assert.throws(() => readBundle(Buffer.from('not gzip'), version), /Could not read/)
+})
+
+test('stale staging from an interrupted install is removed on the next install', (t) => {
+  const dir = home(t)
+  const base = pluginHome(dir)
+  mkdirSync(join(base, '.stage-old'), { recursive: true })
+  writeFileSync(join(base, '.active.json-99'), '{}')
+  const old = new Date(Date.now() - 2 * 3600_000)
+  utimesSync(join(base, '.stage-old'), old, old)
+  utimesSync(join(base, '.active.json-99'), old, old)
+  mkdirSync(join(base, '.stage-recent'))
+  installPlugins(readBundle(bundle(), version), version, { home: dir })
+  assert.equal(existsSync(join(base, '.stage-old')), false)
+  assert.equal(existsSync(join(base, '.active.json-99')), false)
+  assert.equal(existsSync(join(base, '.stage-recent')), true)
 })
 
 test('installed bundles activate for the matching installed app and fall back when changed', (t) => {
@@ -256,6 +288,30 @@ test('installed bundles activate for the matching installed app and fall back wh
   assert.equal(existsSync(join(pluginHome(dir), 'plugins-v3.12.1.2')), true)
   assert.equal(existsSync(join(pluginHome(dir), 'plugins-v3.12.1.1')), false)
   assert.equal(activePlugins({ ...options, version: '3.12.2' }), null)
+  // Running a tool writes bytecode beside it. That is not a change to the release.
+  const tools = join(pluginHome(dir), 'plugins-v3.12.1.3', 'storybench-video', 'tools')
+  mkdirSync(join(tools, '__pycache__'))
+  writeFileSync(join(tools, '__pycache__', 'channel.cpython-314.pyc'), 'bytecode')
+  writeFileSync(join(tools, '.DS_Store'), 'finder')
+  assert.equal(activePlugins(options).version, 'plugins-v3.12.1.3')
+  assert.equal(pluginHighWater('3.12.1', { home: dir }), 3)
+  assert.equal(pluginHighWater('3.12.2', { home: dir }), 0)
+  // A reinstall of an older revision keeps the high-water mark.
+  installPlugins(
+    readBundle(bundle(minimal, 'plugins-v3.12.1.2'), 'plugins-v3.12.1.2'),
+    'plugins-v3.12.1.2',
+    {
+      home: dir
+    }
+  )
+  assert.equal(pluginHighWater('3.12.1', { home: dir }), 3)
+  installPlugins(
+    readBundle(bundle(minimal, 'plugins-v3.12.1.3'), 'plugins-v3.12.1.3'),
+    'plugins-v3.12.1.3',
+    {
+      home: dir
+    }
+  )
   writeFileSync(join(app, '.git'), 'gitdir: elsewhere')
   assert.equal(activePlugins(options), null)
   rmSync(join(app, '.git'))
