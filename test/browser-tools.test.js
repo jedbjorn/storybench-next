@@ -96,6 +96,7 @@ test('browser leads and Arc workers advertise their scoped Storybench tools', as
   for (const mode of ['unfiltered', 'slides', 'deckOptions', 'video', 'arcs'])
     assert.ok(lists[mode].includes('record_posture'))
   assert.ok(!lists.worker.includes('record_posture'))
+  assert.ok(lists.unfiltered.includes('import_source') && !lists.worker.includes('import_source'))
   for (const [mode, list] of Object.entries(lists)) {
     assert.equal(
       list.includes('record_observation'),

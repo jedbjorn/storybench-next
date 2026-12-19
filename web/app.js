@@ -1,7 +1,7 @@
 import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
-import { importFromDisk } from './source-import.js'
+import { importFromDisk, importRequests } from './source-import.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
@@ -771,6 +771,7 @@ async function render({ background = false } = {}) {
         if (detail && !target) toast('That file is no longer available.')
       }
       mountAssets(view, p, assetState, picked, media, poster)
+      void importRequests(view, p, { api, render, toast })
     }
   }
   // Measuring the shell while #view is empty clamps a long document to the top.

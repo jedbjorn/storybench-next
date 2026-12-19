@@ -128,20 +128,36 @@ copy of a production per workspace.
 
 Recordings are the largest files in a workspace. Keep one copy. Choose
 **Import from disk…** in Assets or Shared assets to pick files in a native
-dialog on this computer. Storybench moves them into `Source/`, or a folder you
-name inside it, and removes the originals from their previous location. On
-the same drive this is a rename. From another drive Storybench copies each file,
-checks its size and SHA-256, lists it, then deletes the original. A failed copy
-leaves the original in place. Duplicate names get a number.
+dialog on this computer. Confirm the list and Storybench moves the files into
+`Source/`, or a folder you name inside it. Each file is staged in the hidden
+`.storybench/import/` folder, listed in the production and only then removed
+from its previous location. On the same drive the move links the same data,
+so nothing is copied. From another drive Storybench copies each file, checks
+its size and SHA-256 and flushes it to disk before deleting the original. If
+anything fails before the production lists the files, every original stays in
+place. Leftover staging from an interrupted import is removed after six hours.
+Duplicate names get a number.
 
-Ask an agent to import recordings and it uses the `import_source` MCP tool
-with the same rules. A chosen folder keeps its name and layout. Hidden files
-stay behind with their folder. Storybench refuses files inside the workspace,
-hidden paths, your whole home folder, links, files with other hard links and
-files owned by another user. If an original can't be deleted, for example on
-a read-only card, the result says so and the workspace copy stays. **Add files**
-uploads through the browser, which can't remove the original. Use it for small
-files.
+An agent can only ask. Its `import_source` request appears at the top of
+Assets with the file list, the total size and a reminder that the originals
+will be moved. **Approve and move** runs the same import. **Dismiss** removes
+the request and leaves the files alone. A request expires after 24 hours.
+Approval stops if files were added, removed or resized since the request.
+Background workers can't make requests.
+
+A chosen folder keeps its name and layout. Storybench never removes the folder
+you chose or folders that were already empty. It only removes subfolders that
+the import emptied. Hidden files, links and other entries a folder can't
+contribute stay where they are and are listed as skipped. Storybench refuses
+files inside the workspace, hidden paths, your whole home folder, links and
+files with other hard links. On macOS and Linux it also refuses files owned by
+another user and folders that other accounts can write to without the sticky
+bit, anywhere above the file. Windows has no equivalent ownership check. If an
+original can't be deleted, for example on a read-only card, the result says
+so and the workspace copy stays. **Add files** uploads through the browser,
+which can't remove the original. Use it for small files. The native dialog
+reports a file name containing a line break as separate paths, and a dialog
+that fails to open can look like Cancel.
 
 ## Interactive HTML
 

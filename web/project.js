@@ -1,5 +1,6 @@
 import { esc, icon } from './ui.js'
 import { mountAssets } from './views.js'
+import { importRequests } from './source-import.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 
 export async function mountBrief(view, { project, api, promptForm, render, toast }, inline = false) {
@@ -77,6 +78,7 @@ export function mountProject(view, options) {
     if (options.targetId && !file) toast('That shared file is no longer available.')
   }
   mountAssets(view, project, state, new Set(), media, poster)
+  void importRequests(view, project, { api, render, toast })
   if (destination) {
     const link = document.createElement('a')
     link.href = '#p/' + destination.id + '/assets'

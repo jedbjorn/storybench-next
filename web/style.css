@@ -1666,3 +1666,16 @@ dialog:has(.ga-usage-fields) {
 .ga-card .ga-pending:hover {
   text-decoration: underline;
 }
+
+.import-requests {
+  margin: 0 0 16px;
+  display: grid;
+  gap: 12px;
+}
+.import-requests h3 {
+  margin: 0 0 4px;
+}
+.import-requests .actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
