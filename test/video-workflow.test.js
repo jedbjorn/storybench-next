@@ -345,7 +345,8 @@ async function fixture(t, scenario) {
     folder,
     decide: (data) => post('arcs/' + projectId, data),
     state: async () => await (await fetch(app.url + '/api/arcs/' + projectId)).json(),
-    projectId
+    projectId,
+    store: app.store
   }
 }
 
@@ -353,7 +354,7 @@ test(
   'the in-app iteration calls real MCP tools, registers a cut, and records QA proof and usage',
   { timeout: 40000 },
   async (t) => {
-    const { completed, invoked, evidence, folder, chat } = await fixture(t, 'success')
+    const { completed, invoked, evidence, folder, chat, store, projectId } = await fixture(t, 'success')
     const { turn, exported } = await completed()
     assert.equal(turn.error, null)
     assert.deepEqual(invoked, [
@@ -384,6 +385,12 @@ test(
     assert.equal(exported.totals.total, 197)
     assert.equal(exported.totals.complete, true)
     assert.equal(JSON.stringify(exported).includes(decision), false)
+    // Copy to Release retires the review draft. The staged cut stays revisable.
+    const cut = (await store.get(projectId)).files.find(
+      (f) => f.kind === 'draft' && f.path === 'Drafts/Video/' + name + '.mp4'
+    )
+    await store.release(projectId, cut.id)
+    assert.equal((await store.get(projectId)).files.find((f) => f.id === cut.id).retired, true)
     evidence.repeat = true
     const next = await chat({
       action: 'send',

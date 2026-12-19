@@ -1211,7 +1211,7 @@ document.addEventListener('click', async (e) => {
           if (owner !== pid || !['review', 'assets'].includes(page)) return
           history.pushState(null, '', '#p/' + pid + '/release')
           await render()
-          toast('Added to Release')
+          toast('Added to Release · Review version retired')
           offerPublishing(staged)
         } finally {
           if (b.isConnected) {

@@ -37,6 +37,30 @@ const reel = `<svg class="agent-reel" viewBox="0 0 66 26" width="66" height="26"
   <path d="M33 5v19" stroke="#fff" stroke-width="3"/><path d="M33 5v19" stroke="#c7380e" stroke-width="1.5"/>
   <path d="M29 1h8l-4 6Z" fill="#c7380e"/></svg>`
 
+// Three cards fold into one while a long-idle conversation is compacted.
+const fold = `<svg class="agent-fold" viewBox="0 0 22 18" width="22" height="18" aria-hidden="true">
+  <rect class="agent-fold-a" x="2" y="1" width="18" height="4.5" rx="2" fill="#ffccb3"/>
+  <rect class="agent-fold-b" x="2" y="6.75" width="18" height="4.5" rx="2" fill="#ded6f9"/>
+  <rect class="agent-fold-c" x="2" y="12.5" width="18" height="4.5" rx="2" fill="#bce6d6"/></svg>`
+const compactTokens = (n) =>
+  n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : Math.round(n / 1000) + 'k'
+function idleSpan(minutes) {
+  if (minutes < 120) return minutes + ' min'
+  const hours = Math.floor(minutes / 60)
+  if (hours < 48) return hours + ' h'
+  return Math.floor(hours / 24) + ' days'
+}
+export function compactionLine(c) {
+  if (!c || !Number.isSafeInteger(c.idleMinutes)) return ''
+  const idle = idleSpan(c.idleMinutes)
+  if (c.status === 'running') return 'Compacting after ' + idle + ' idle…'
+  if (c.status === 'failed') return 'Could not compact after ' + idle + ' idle · Sent in full'
+  const size = Number.isSafeInteger(c.after)
+    ? compactTokens(c.before) + ' → ' + compactTokens(c.after) + ' tokens'
+    : 'from ' + compactTokens(c.before) + ' tokens'
+  return 'Compacted after ' + idle + ' idle · ' + size
+}
+
 export function createChat({ api, toast, refresh }) {
   const panel = document.querySelector('#agent-pane')
   const $ = (q) => panel.querySelector(q)
@@ -82,7 +106,7 @@ export function createChat({ api, toast, refresh }) {
     <button class="textlink agent-older" data-chat="older" hidden>Earlier messages</button>
     <div class="agent-feed" tabindex="0" aria-label="Messages"></div>
     <div class="agent-progress" hidden>
-      ${reel}<b role="status"></b><time aria-hidden="true"></time>
+      ${reel}${fold}<b role="status"></b><time aria-hidden="true"></time>
       <button type="button" class="btn" data-chat="stop" aria-label="Stop agent" title="Stop agent">${icon('square', 11)} Stop</button>
     </div>
     <div class="agent-permission" hidden></div>
@@ -316,7 +340,13 @@ export function createChat({ api, toast, refresh }) {
       : live.status === 'Working…' || !live.status
         ? 'Thinking'
         : live.status
-    progress.dataset.state = waiting ? 'waiting' : status === 'Stopping…' ? 'stopping' : 'running'
+    progress.dataset.state = waiting
+      ? 'waiting'
+      : status === 'Stopping…'
+        ? 'stopping'
+        : live.compacting
+          ? 'compacting'
+          : 'running'
     const label = progress.querySelector('b')
     if (label.textContent !== status) label.textContent = label.title = status
     progress.querySelector('time').textContent = clock(Math.max(0, (Date.now() - started) / 1000))
@@ -410,7 +440,7 @@ export function createChat({ api, toast, refresh }) {
     const section = document.createElement('section')
     section.dataset.turn = t.id
     section.dataset.model = t.model || ''
-    section.innerHTML = `<div class="agent-user"><small>${esc(t.context)}</small>${displayMessage(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><div class="agent-arc-result" hidden></div><p></p><details class="agent-usage"></details>`
+    section.innerHTML = `<div class="agent-compaction" hidden>${fold}<span></span></div><div class="agent-user"><small>${esc(t.context)}</small>${displayMessage(t.message)}</div><h4>${esc(agent || 'External MCP')}${t.model ? ' · ' + esc(t.model) : ''}${t.effort ? ' · ' + esc(t.effort) : ''}</h4><div class="agent-workers"></div><div class="agent-exchanges"></div><div class="agent-answer"></div><div class="agent-arc-result" hidden></div><p></p><details class="agent-usage"></details>`
 
     reply(section, t)
     return section
@@ -505,7 +535,18 @@ export function createChat({ api, toast, refresh }) {
       quietWorker(card, job, quiet, active)
     }
   }
+  function compaction(section, c) {
+    const line = section.querySelector('.agent-compaction')
+    const label = compactionLine(c)
+    line.hidden = !label
+    if (!label) return
+    const state = c.status === 'running' ? 'running' : c.status === 'failed' ? 'failed' : 'done'
+    if (line.dataset.state !== state) line.dataset.state = state
+    const span = line.querySelector('span')
+    if (span.textContent !== label) span.textContent = label
+  }
   function reply(section, t) {
+    compaction(section, t.compaction)
     if (t.workers) workerCards(section, t.workers, t.id === live?.id)
     const round = t.arcRound ?? (live?.id === t.id ? live.arcRound : undefined)
     const url = arcUrl(project.id, round)

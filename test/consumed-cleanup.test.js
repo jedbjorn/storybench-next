@@ -111,6 +111,7 @@ test('The sweep rechecks edits, hardlinks, pins and newly shared assets', async 
 test('Other staged releases block both approval and previously scheduled cleanup', async (t) => {
   const { store, id, draft, add, path, preview, approve, sweep } = await workspace(t)
   const asset = await add('Shared.png')
+  await store.deliverable(id, draft.id, { retired: false })
   const other = await store.release(id, draft.id)
   const blocked = await preview()
   assert.ok(blocked.blocked)

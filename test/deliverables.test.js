@@ -83,6 +83,10 @@ test('Independent release packages retain chosen copy, images, caption, edits an
   await store.deliverable(id, draft.id, { title: 'Chosen', format: 'long', tags: ['Launch'] }, 'agent')
   await assert.rejects(store.release(id, draft.id, {}, 'agent'), /creator/)
   const first = await store.release(id, draft.id, metadata)
+  // Staging retires the review version. Restore it to stage a second package.
+  assert.equal((await store.get(id)).files.find((f) => f.id === draft.id).retired, true)
+  await assert.rejects(store.release(id, draft.id, metadata), /active draft/)
+  await store.deliverable(id, draft.id, { retired: false })
   const second = await store.release(id, draft.id, metadata)
   assert.equal(first.path, 'Release/Video/Chosen/video.mp4')
   assert.equal(second.path, 'Release/Video/Chosen (2)/video.mp4')
@@ -259,6 +263,8 @@ test('retiring a release preserves its draft and package and removes it from sta
   await toggle(true)
   const project = await store.get(id)
   const { stats } = summarizeLibraryProject(project)
+  // Retiring the only staged copy brings the review version back.
+  assert.equal(project.files.find((f) => f.id === draft.id).retired, false)
   assert.deepEqual([stats.active, stats.staged, stats.consumed], [1, 0, 0])
   assert.equal(await read(release.id), 'intro.mp4')
   await assert.rejects(
@@ -268,7 +274,35 @@ test('retiring a release preserves its draft and package and removes it from sta
   await assert.rejects(store.deliverable(id, release.id, { consumed: true }), /staged/)
   const restored = await toggle(false)
   assert.equal(restored.description, 'Final copy')
+  // Staging it again retires the review version again.
+  assert.equal((await store.get(id)).files.find((f) => f.id === draft.id).retired, true)
   assert.equal(summarizeLibraryProject(await store.get(id)).stats.staged, 1)
   await store.deliverable(id, release.id, { consumed: true })
   await assert.rejects(toggle(true), /staged/)
+})
+
+test('Copy to Release retires a video review draft, keeps decks, and restores it with the last staged copy', async (t) => {
+  const { store, id, add } = await workspace(t)
+  const files = async () => new Map((await store.get(id)).files.map((f) => [f.id, f]))
+  const cut = await add('cut.mp4')
+  const short = await store.release(id, cut.id, { format: 'short' })
+  assert.equal((await files()).get(cut.id).retired, true)
+  assert.match((await store.history(id)).at(-1).summary, /Retired review version/)
+  await store.deliverable(id, cut.id, { retired: false })
+  const long = await store.release(id, cut.id, { format: 'long' })
+  // Another staged copy still stands in for the review version.
+  await store.deliverable(id, short.id, { retired: true })
+  assert.equal((await files()).get(cut.id).retired, true)
+  await store.deliverable(id, long.id, { retired: true })
+  assert.equal((await files()).get(cut.id).retired, false)
+  // A draft replaced by a newer draft stays retired.
+  await store.deliverable(id, long.id, { retired: false })
+  const next = await add('cut-v2.mp4')
+  await store.deliverable(id, next.id, { previousId: cut.id })
+  await store.deliverable(id, long.id, { retired: true })
+  assert.equal((await files()).get(cut.id).retired, true)
+  // Other review files keep their draft active.
+  const still = await add('frame.png')
+  await store.release(id, still.id)
+  assert.equal((await files()).get(still.id).retired, false)
 })

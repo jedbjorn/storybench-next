@@ -4,6 +4,7 @@ import path from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { start } from '../lib/server.js'
@@ -16,9 +17,20 @@ const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 for (const x of ['codex', 'opencode', 'claude']) await fixtureClient(home, x)
 const turns = []
-let browser, page
+let browser, page, openCompaction
+const compactionGate = new Promise((resolve) => (openCompaction = resolve))
 async function runAgent(input) {
   const { onSession, onText, approve, signal } = input
+  if (input.compact) {
+    await compactionGate
+    return { after: 24000 }
+  }
+  if (input.prompt.endsWith('Remember this')) {
+    onSession('fixture-compaction')
+    input.onContext(230000)
+    return onText('Noted')
+  }
+  if (input.prompt.endsWith('After the break')) return onText('Welcome back')
   if (input.prompt.endsWith('Test default permissions')) {
     onText((await approve({ title: 'Run a tool?', detail: 'fixture' })) ? 'Tool allowed' : 'Blocked')
     return
@@ -83,6 +95,28 @@ try {
   await ask('Test default permissions')
   await page.getByText('Tool allowed', { exact: true }).waitFor()
   await done()
+  await click('New chat')
+  await ask('Remember this')
+  await page.getByText('Noted', { exact: true }).waitFor()
+  await done()
+  // Simulate a 21-minute idle on a large Codex session.
+  const history = new DatabaseSync(path.join(home, '.local/state/storybench-next/chats.sqlite'))
+  history.prepare('UPDATE chat_context SET idle=idle-?').run(21 * 60000)
+  history.close()
+  await ask('After the break')
+  const line = page.locator('.agent-compaction:not([hidden])')
+  await page.locator('.agent-compaction[data-state=running]').waitFor()
+  await page.locator('.agent-progress[data-state=compacting]').waitFor()
+  assert.equal(await line.innerText(), 'Compacting after 21 min idle…')
+  assert.equal(await page.locator('.agent-progress b').innerText(), 'Compacting conversation')
+  await page.screenshot({ path: path.join(out, 'chat-compacting.png') })
+  openCompaction()
+  await page.getByText('Welcome back', { exact: true }).waitFor()
+  await done()
+  await page.locator('.agent-compaction[data-state=done]').waitFor()
+  assert.equal(await line.innerText(), 'Compacted after 21 min idle · 230k → 24k tokens')
+  assert.equal(await line.count(), 1)
+  await page.screenshot({ path: path.join(out, 'chat-compacted.png') })
   await click('Close chat')
   await page.goto(url + '/#p/' + sample.id + '/review')
   await page.locator('.ga-open').first().click()
