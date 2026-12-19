@@ -191,10 +191,10 @@ blocks are already shared. Other systems support read-only duplicate review.
 ### Review pipeline cleanup
 
 Choose **Project storage → Review pipeline cleanup**. Start with the files
-unchecked. Review the paths, sizes and retained recordings. **Delete selected
-caches** permanently removes the selected files immediately. Finish editing,
-privacy checks and exports first. Generating scans or rendering again can
-take time. The review covers two types of cache.
+unchecked. Review the paths, sizes and the files each item keeps. **Delete
+selected files** permanently removes the selection immediately. Finish
+editing, privacy checks and exports first. Generating scans or rendering
+again can take time. The review covers four kinds of files.
 
 - **Screen text scans** are generated OCR data in a dated episode’s hidden
   `.pipeline/Video` privacy work folder. Storybench checks the scan header
@@ -205,11 +205,26 @@ take time. The review covers two types of cache.
 - **Render segments** in `.storybench-video/render-parts` must match their
   recorded size and SHA-256. Cleanup removes a segment and its cache metadata
   together. The next render can rebuild them from its inputs.
+- **Episode work files** are media and screen text scans under an episode’s
+  `work/` folders once its cut is approved. A render at the top of the episode
+  folder must be byte-identical to a video release that is not retired.
+  Transcripts, edit specs, privacy folders and masked copies stay.
+- **Original recordings** become replaceable once the masked copy is the
+  master. The recording must be unique by name in Source, older than its
+  `privacy/work/<recording>/source-masked.mp4`, and the masked copy needs a
+  newer screen text scan in `masked/` with the same duration and an audit
+  report beside it. `mask.py` also writes `source-masked.mp4.json`, which
+  names the recording and its size. A video release must exist that matches
+  the episode or was created after masking. The review names it. The item
+  also removes the recording’s own scan, which holds its unredacted text.
+  Pins, story attachments, notes and references keep a recording.
 
-This action never removes original media, masked videos, mask instructions,
-audit reports, transcripts, edit plans, drafts, approved outputs or folders.
-It excludes retired items and links. If a selected file or input changes,
-review the list again. Retirement has a separate scope and deadline.
+A deleted original cannot be masked again. Check that the masked copy hides
+only what it should before you select it. Missed details can still be blurred
+on the masked copy. This action never removes masked masters, mask
+instructions, audit reports, transcripts, edit plans, drafts, releases or
+folders. It excludes retired items and links. If a selected file or input
+changes, review the list again. Retirement has a separate scope and deadline.
 
 ## Cleanup
 

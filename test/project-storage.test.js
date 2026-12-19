@@ -206,3 +206,167 @@ test(
     assert.equal(fs.readFileSync(join(dir, key + '.mov'), 'utf8'), 'part')
   }
 )
+
+test('Approved cuts unlock episode work and the original behind a scanned, audited mask', async (t) => {
+  const { root, owner, video, storage, store } = await setup(t)
+  const base = join(root, owner.folder)
+  const ep = join(base, '.pipeline/Video/series/content/2026-03-demo')
+  const dir = join(ep, 'privacy/work/rec')
+  fs.mkdirSync(join(dir, 'masked'), { recursive: true })
+  fs.mkdirSync(join(ep, 'work/joins'), { recursive: true })
+  fs.mkdirSync(join(ep, 'edit'), { recursive: true })
+  fs.mkdirSync(join(base, 'Source'), { recursive: true })
+  const past = (file, day) => fs.utimesSync(file, new Date(2026, 0, day), new Date(2026, 0, day))
+  const put = (file, data, day) => {
+    fs.writeFileSync(file, data)
+    if (day) past(file, day)
+    return file
+  }
+  const scan = (video, duration = 12) =>
+    JSON.stringify({
+      video,
+      fps: 3,
+      width: 1920,
+      height: 1080,
+      duration,
+      ignore: [],
+      stats: { sampled: 36 },
+      frames: [{ t: 0, words: [] }]
+    })
+  const raw = put(join(base, 'Source', 'rec.mp4'), 'unredacted recording', 1)
+  const master = put(join(dir, 'source-masked.mp4'), 'masked master', 2)
+  const rawScan = put(join(dir, 'screen-text-rec.json'), scan('rec.mp4'), 3)
+  const maskedScan = put(
+    join(dir, 'masked', 'screen-text-source-masked.json'),
+    scan('source-masked.mp4'),
+    3
+  )
+  const audit = put(join(dir, 'audit-rec.txt'), 'clean', 3)
+  const render = put(join(ep, 'rough-cut-v1.mp4'), 'the approved cut', 4)
+  const cut = put(join(ep, 'work', 'cut.mp4'), 'cut', 4)
+  const audio = put(join(ep, 'work', 'audio.wav'), 'audio', 4)
+  const join1 = put(join(ep, 'work', 'joins', 'seg-001.mkv'), 'seg', 4)
+  const keep = [
+    master,
+    maskedScan,
+    audit,
+    render,
+    put(join(ep, 'work', 'transcript.json'), '{}', 4),
+    put(join(ep, 'work', 'joins', 'source-masked.mp4'), 'older master', 4),
+    put(join(ep, 'edit', 'paper-edit.json'), '[]', 4)
+  ]
+  const labels = async () => (await storage('review-cache')).items.map((item) => item.label).sort()
+  assert.deepEqual(await labels(), ['Screen text scan', 'Screen text scan'])
+
+  // Nothing beyond rebuildable scans is offered until a matching cut is released.
+  fs.mkdirSync(join(root, video.folder, 'Release', 'Video'), { recursive: true })
+  const release = put(join(root, video.folder, 'Release', 'Video', 'final.mp4'), 'the approved cut')
+  await store.get(video.id)
+  const items = (await storage('review-cache')).items
+  const original = items.find((item) => item.label === 'Original recording')
+  const work = items.find((item) => item.label === 'Episode work files')
+  assert.ok(original && work)
+  assert.deepEqual(original.paths.map((p) => p.split('/').pop()).sort(), [
+    'rec.mp4',
+    'screen-text-rec.json'
+  ])
+  assert.ok(original.input.endsWith('privacy/work/rec/source-masked.mp4'))
+  assert.equal(original.keep, 'Keep masked master')
+  assert.match(original.note, /^Approved cut · .*Release\/Video\/final\.mp4$/)
+  assert.deepEqual(work.paths.map((p) => p.split('/').pop()).sort(), [
+    'audio.wav',
+    'cut.mp4',
+    'seg-001.mkv'
+  ])
+  assert.ok(work.input.endsWith('Release/Video/final.mp4'))
+
+  // A changed master invalidates the selection before anything is removed.
+  const scanItem = items.find(
+    (item) => item.label === 'Screen text scan' && item.input.endsWith('rec.mp4')
+  )
+  fs.appendFileSync(master, '!')
+  await assert.rejects(storage('clear-cache', [original.id]), { status: 409 })
+  assert.ok(fs.existsSync(raw) && fs.existsSync(rawScan))
+  past(master, 2)
+
+  // A pinned original stays. Mask scans that do not cover the recording do too.
+  const record = (await store.get(owner.id)).files.find((file) => file.path === 'Source/rec.mp4')
+  await store.pin(owner.id, record.id, true)
+  assert.ok(!(await labels()).includes('Original recording'))
+  await store.pin(owner.id, record.id, false)
+  put(maskedScan, scan('source-masked.mp4', 30), 3)
+  assert.ok(!(await labels()).includes('Original recording'))
+  put(maskedScan, scan('source-masked.mp4'), 3)
+
+  // Overlapping items remove a shared scan once.
+  const again = (await storage('review-cache')).items
+  const picked = again.filter(
+    (item) =>
+      item.label === 'Original recording' ||
+      item.label === 'Episode work files' ||
+      (item.label === 'Screen text scan' && item.input.endsWith('rec.mp4'))
+  )
+  assert.ok(scanItem && picked.length === 3)
+  const result = await storage(
+    'clear-cache',
+    picked.map((item) => item.id)
+  )
+  assert.equal(result.removed, 3)
+  for (const file of [raw, rawScan, cut, audio, join1]) assert.ok(!fs.existsSync(file), file)
+  for (const file of [...keep, release]) assert.ok(fs.existsSync(file), file)
+})
+
+test('A later release unlocks originals masked for a shared series and retired releases do not', async (t) => {
+  const { root, owner, video, storage, store } = await setup(t)
+  const base = join(root, owner.folder)
+  const dir = join(base, '.pipeline/Video/series/content/2026-03-series/privacy/work/rec')
+  fs.mkdirSync(join(dir, 'masked'), { recursive: true })
+  fs.mkdirSync(join(base, 'Source'), { recursive: true })
+  const put = (file, data, day) => {
+    fs.writeFileSync(file, data)
+    fs.utimesSync(file, new Date(2026, 0, day), new Date(2026, 0, day))
+  }
+  const seal = {
+    tool: 'mask.py',
+    version: 2,
+    source: 'rec.mp4',
+    bytes: 3,
+    duration: 12,
+    masked: 'source-masked.mp4',
+    maskedBytes: 6
+  }
+  put(join(base, 'Source', 'rec.mp4'), 'raw', 1)
+  put(join(dir, 'source-masked.mp4'), 'masked', 2)
+  put(join(dir, 'source-masked.mp4.json'), JSON.stringify(seal), 2)
+  put(
+    join(dir, 'masked', 'screen-text-source-masked.json'),
+    JSON.stringify({
+      video: 'source-masked.mp4',
+      fps: 3,
+      width: 1920,
+      height: 1080,
+      duration: 12.4,
+      ignore: [],
+      stats: { sampled: 36 },
+      frames: [{ t: 0, words: [] }]
+    }),
+    3
+  )
+  put(join(dir, 'audit-rec.txt'), 'clean', 3)
+  const originals = async () =>
+    (await storage('review-cache')).items.filter((item) => item.label === 'Original recording')
+  assert.equal((await originals()).length, 0)
+  fs.mkdirSync(join(root, video.folder, 'Release', 'Video'), { recursive: true })
+  fs.writeFileSync(join(root, video.folder, 'Release', 'Video', 'other.mp4'), 'another episode')
+  const project = await store.get(video.id)
+  const [found] = await originals()
+  assert.match(found.note, /^Released after masking · /)
+  assert.deepEqual(found.paths, [owner.folder + '/Source/rec.mp4'])
+  fs.writeFileSync(join(dir, 'source-masked.mp4.json'), JSON.stringify({ ...seal, bytes: 4 }))
+  assert.equal((await originals()).length, 0)
+  fs.writeFileSync(join(dir, 'source-masked.mp4.json'), JSON.stringify(seal))
+  const releaseFile = project.files.find((file) => file.path === 'Release/Video/other.mp4')
+  assert.ok(releaseFile)
+  await store.deliverable(video.id, releaseFile.id, { retired: true })
+  assert.equal((await originals()).length, 0)
+})
