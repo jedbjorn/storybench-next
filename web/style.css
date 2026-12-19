@@ -993,6 +993,11 @@ dialog .close {
   top: 22px;
   right: 20px;
 }
+dialog .plugin-status {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line, #0001);
+}
 dialog footer,
 footer {
   margin-top: 24px;

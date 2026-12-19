@@ -23,3 +23,14 @@ Run `npm test` and `npm run test:browser` in a development checkout with Node 24
 4. The verification job checks the installer and installed executables for a valid timestamped **AnJ Arch-Tech LLC** signature and runs the lifecycle test. Download only the **verified-windows** artifact from that run. Compare its SHA-256 with the job log and test the actual download on an available Windows desktop before promotion.
 5. From a clean checkout of the exact tag on the release workstation, run `node scripts/sign-update.js /path/to/verified /path/to/update-ed25519.pem`. This archives the tagged source and signs both SHA-256 values with the release key. Keep the private key outside the repo and runners. The matching public key is pinned in `lib/updates.js`. Back up the private key securely. Rotate it by shipping the new public key in a release signed with the old key.
 6. Publish the verified EXE and `SHA256SUMS.txt`, plus `Storybench-update.json` and `Storybench-source.tar.gz` as the latest release for stable tags or as a prerelease for alpha tags. Download all four files from the public URL and compare them with the retained export. Preserve the commit, tag, workflow run, test receipts and hashes. Use a new version for any replacement build.
+
+## Plugin release
+
+Ship changes to `plugins/` between app releases without an installer. A plugin release targets exactly one app version and replaces only its bundled plugins.
+
+1. Merge the reviewed plugin change to main. Then commit the same change on a branch from the app tag `vA.B.C`, for example by cherry-picking it. Since that tag, only `plugins/`, `test/` and `docs/` may change. Run `npm test` there.
+2. Tag that commit `plugins-vA.B.C.N`, where `A.B.C` is the version in `package.json` and `N` counts up from 1. Push only the tag. These tags start no workflow.
+3. From a clean checkout of that tag, run `node scripts/sign-plugins.js /path/to/out /path/to/update-ed25519.pem`. It refuses app changes, bundles the committed `plugins/` tree and signs its SHA-256 with the release key.
+4. Publish `Storybench-plugins.json` and `Storybench-plugins.json.gz` with `gh release create plugins-vA.B.C.N --latest=false`. Keep app installers as the latest release. Download both files and compare them with the export.
+
+The next app release bundles the same plugins and supersedes every plugin release of the earlier version.

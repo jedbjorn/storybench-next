@@ -326,7 +326,7 @@ test('a bundled change updates just its matching, unchanged native cache', async
   const { catalog, cli, profile, run } = fixture
   home = fixture.home
   for (const name of names) {
-    for (const file of ['skills/setup/SKILL.md', 'delegation.md', 'LICENSE', 'NOTICE'])
+    for (const file of ['SKILL.md', 'skills/setup/SKILL.md', 'delegation.md', 'LICENSE', 'NOTICE'])
       write(join(packagePath(name), file), name)
     write(join(packagePath(name), '.mcp.json'), 'Untrusted connector declaration')
   }

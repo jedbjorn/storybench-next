@@ -1,5 +1,46 @@
 import { esc } from './ui.js'
 
+const link = (url, text) =>
+  `<a class="textlink" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${text}</a>`
+
+// Plugin releases change agent skills and tools for this app version without reinstalling it.
+function pluginSection({ api, modal }, plugins) {
+  const box = document.createElement('section')
+  box.className = 'plugin-status'
+  box.setAttribute('aria-live', 'polite')
+  const label = (tag) => esc(tag.replace(/^plugins-v/, ''))
+  const name =
+    plugins.current === 'bundled'
+      ? 'the plugins bundled with this app'
+      : 'plugins ' + label(plugins.current)
+  if (plugins.error) box.innerHTML = `<p role="alert">Plugin updates: ${esc(plugins.error)}</p>`
+  else if (!plugins.version) box.innerHTML = `<p>Plugins are up to date. You’re using ${name}.</p>`
+  else if (!plugins.ready)
+    box.innerHTML = `<strong>Plugins ${label(plugins.version)} are available</strong>
+      <p>Plugin updates install only in the desktop app. ${link(plugins.url, 'View the plugin release')}</p>`
+  else {
+    box.innerHTML = `<strong>Plugins ${label(plugins.version)} are available</strong>
+      <p>You’re using ${name}. ${link(plugins.url, 'Read release notes')}</p>
+      <p>Finish active work first. New agent sessions use the updated skills and tools. No restart is needed.</p>
+      <footer><button class="btn primary" data-plugins>Update plugins</button></footer>`
+    box.querySelector('[data-plugins]').onclick = async () => {
+      box.innerHTML = '<p>Downloading and verifying the plugins…</p>'
+      try {
+        const { plugins: version } = await api('updates', {
+          action: 'install-plugins',
+          confirm: true,
+          version: plugins.version
+        })
+        box.innerHTML = `<strong>Plugins ${label(version)} installed</strong>
+          <p>New agent sessions use them now. If you installed the plugins in an external CLI, update them in Connect agents.</p>`
+      } catch (error) {
+        box.innerHTML = `<p role="alert">${esc(error.message)}</p>`
+      }
+    }
+  }
+  modal.querySelector('.update-status').after(box)
+}
+
 export async function updatesDialog({ api, show, modal }) {
   show(
     '<h2>Storybench updates</h2><section class="update-status" aria-live="polite"><p>Checking GitHub for releases…</p></section>'
@@ -12,8 +53,11 @@ export async function updatesDialog({ api, show, modal }) {
     panel.querySelector('button').onclick = () => updatesDialog({ api, show, modal })
   }
   try {
-    const { current, version, url, windows, ready } = await api('updates', { action: 'check' })
+    const { current, version, url, windows, ready, plugins } = await api('updates', {
+      action: 'check'
+    })
     if (!panel.isConnected) return
+    if (plugins) pluginSection({ api, modal }, plugins)
     if (!version) {
       panel.innerHTML = `<strong>${esc(current)} is up to date</strong><p>No newer release is available.</p>`
       return

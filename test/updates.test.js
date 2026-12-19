@@ -6,13 +6,14 @@ import { latestRelease, updateService } from '../lib/updates.js'
 const current = 'v2.0.0-alpha.9'
 const version = 'v2.0.0-alpha.10'
 const repository = 'jedbjorn/storybench-next'
-const index = 'https://api.github.com/repos/' + repository + '/releases?per_page=30'
+const index = 'https://api.github.com/repos/' + repository + '/releases?per_page=100'
 const releases = 'https://github.com/' + repository + '/releases'
 const base = releases + '/download/' + version + '/'
 const file = 'Storybench-update.json'
 const source = 'Storybench-source.tar.gz'
 const installer = 'Storybench-Setup-x64.exe'
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+const plugins = { current: 'bundled' }
 const bytes = (name) => Buffer.from('fixture: ' + name)
 const hash = (name) => createHash('sha256').update(bytes(name)).digest('hex')
 
@@ -45,6 +46,8 @@ function fixture(options = {}) {
       return body
     },
     install: (...args) => installs.push(args),
+    plugins: () => null,
+    highWater: () => 0,
     ...options
   })
   return {
@@ -77,7 +80,7 @@ for (const platform of ['linux', 'darwin', 'win32']) {
     const f = fixture({ platform })
     await assert.rejects(f.install(), /confirm/)
     const url = releases + '/tag/' + version
-    assert.deepEqual(await f.check(), { current, version, url, windows, ready: true })
+    assert.deepEqual(await f.check(), { current, version, url, windows, ready: true, plugins })
     await assert.rejects(f.install({ confirm: 'true' }), /confirm/)
     await assert.rejects(f.install({ version: current }), /confirm/)
     assert.deepEqual(await f.install(), { installed: version, windows })
@@ -94,7 +97,7 @@ for (const platform of ['linux', 'darwin', 'win32']) {
 test('no newer release, unavailable installers and incomplete asset lists never offer installation', async () => {
   const f = fixture()
   f.responses[index] = '[]'
-  assert.deepEqual(await f.check(), { current })
+  assert.deepEqual(await f.check(), { current, plugins })
   for (const name of [file, source]) {
     f.responses[index] = JSON.stringify([{ tag_name: version, assets: [{ name }] }])
     assert.equal((await f.check()).ready, false)

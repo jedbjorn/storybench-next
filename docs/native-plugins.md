@@ -19,9 +19,22 @@ beside it in Assets.” The agent can list pages with `project_context` scope
 local files inside that folder, and call `register_artifact` once for the page.
 Open **Assets → HTML** to preview it. Live slide decks still use `Drafts/Slides`.
 
-Plugin setup uses the files packaged with the app and runs without a Git
-checkout or a download. The Storybench installer handles optional production
+Plugin setup uses the plugins of this app version and runs without a Git
+checkout. The Storybench installer handles optional production
 dependencies and local speech recognition. [Desktop setup](desktop.md)
+
+## Plugin updates between releases
+
+**Updates** also checks GitHub for signed plugin releases for the running app
+version. Choose **Update plugins** to install one without reinstalling the app.
+Storybench verifies the release signature and checksum, then stages the
+plugins in `~/.local/share/storybench-next/plugins/`. New agent sessions use
+them immediately. Finish active work first. Storybench keeps the previous
+plugin release for sessions that already started. If the files change on disk
+or the app is updated, Storybench returns to the plugins bundled with the app.
+A source checkout always uses its own `plugins/` folder.
+
+After a plugin update, choose **Update** for each CLI in **Agents → Plugins**.
 
 ## Manage productions
 
