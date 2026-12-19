@@ -152,12 +152,19 @@ contribute stay where they are and are listed as skipped. Storybench refuses
 files inside the workspace, hidden paths, your whole home folder, links and
 files with other hard links. On macOS and Linux it also refuses files owned by
 another user and folders that other accounts can write to without the sticky
-bit, anywhere above the file. Windows has no equivalent ownership check. If an
+bit, anywhere above the file. A folder writable by your own private group is
+fine. Windows has no equivalent ownership check. If an
 original can't be deleted, for example on a read-only card, the result says
 so and the workspace copy stays. **Add files** uploads through the browser,
 which can't remove the original. Use it for small files. The native dialog
 reports a file name containing a line break as separate paths, and a dialog
-that fails to open can look like Cancel.
+that fails to open can look like Cancel. On macOS and Linux an original in a
+folder you can't write to is copied and kept, and the result says so.
+
+Approving a request is a call to the local Storybench API. Like every
+Storybench endpoint, it relies on the loopback API's browser protections. An
+unsandboxed local agent with network access could approve its own request.
+Keep agents sandboxed or in manual permission mode.
 
 ## Interactive HTML
 

@@ -1679,3 +1679,6 @@ dialog:has(.ga-usage-fields) {
   justify-content: flex-end;
   margin-top: 8px;
 }
+.import-paths code {
+  overflow-wrap: anywhere;
+}

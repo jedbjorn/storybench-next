@@ -375,3 +375,47 @@ test('An original that is already gone is reported as already moved', (t) => {
       warning: 'Original already moved'
     })
 })
+
+test(
+  'A group-writable folder is accepted only for the user private group',
+  { skip: !unprivileged },
+  async (t) => {
+    const { store, id, outside } = await workspace(t)
+    const shared = path.join(outside, 'Team')
+    const take = write(path.join(shared, 'take.mp4'), 'take')
+    fs.chmodSync(shared, 0o775)
+    assert.equal(fs.statSync(shared).gid, process.getgid())
+    if (process.getgid() === process.getuid()) {
+      const [file] = (await store.importSource(id, { paths: [take] })).files
+      assert.equal(file.originalRemoved, true)
+    } else {
+      await assert.rejects(store.importSource(id, { paths: [take] }), /writable by its group/)
+      assert.equal(fs.readFileSync(take, 'utf8'), 'take')
+    }
+  }
+)
+
+test(
+  'An original in a read-only folder is copied and kept, never linked',
+  { skip: !unprivileged },
+  async (t) => {
+    const { store, id, folder, outside } = await workspace(t)
+    const locked = path.join(outside, 'Card')
+    const take = write(path.join(locked, 'take.mp4'), 'take')
+    fs.chmodSync(locked, 0o555)
+    let file
+    try {
+      ;[file] = (await store.importSource(id, { paths: [take] })).files
+    } finally {
+      fs.chmodSync(locked, 0o755)
+    }
+    assert.equal(file.method, 'copied')
+    assert.equal(file.originalRemoved, false)
+    assert.match(file.warning, /Original kept · its folder is read-only/)
+    assert.equal(fs.readFileSync(take, 'utf8'), 'take')
+    const copy = path.join(folder, 'Source/take.mp4')
+    assert.equal(fs.readFileSync(copy, 'utf8'), 'take')
+    assert.notEqual(fs.statSync(copy).ino, fs.statSync(take).ino)
+    assert.equal(fs.statSync(copy).nlink, 1)
+  }
+)

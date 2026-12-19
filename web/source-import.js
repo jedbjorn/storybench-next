@@ -66,7 +66,8 @@ export async function importRequests(view, project, { api, render, toast }) {
   panel.innerHTML = requests
     .map(
       (request) => `<article data-request="${esc(request.id)}">
-      <h3>An agent asks to import ${request.files.length === 1 ? '1 file' : request.files.length + ' files'} · ${size(request.bytes)}</h3>
+      <header><h3>An agent asks to import ${request.files.length === 1 ? '1 file' : request.files.length + ' files'} · ${size(request.bytes)}</h3>
+      <p class="import-paths">From ${request.paths.map((item) => '<code>' + esc(item) + '</code>').join(', ')}</p></header>
       <p>Approving moves ${request.files.length === 1 ? 'it' : 'them'} into Source${request.folder ? '/' + esc(request.folder) : ''}. <strong>The originals are moved out of their current location.</strong></p>
       <details><summary>Files</summary><div class="filelist">${request.files.map((file) => `<div title="${esc(file.from)}">${esc(file.from)} · ${size(file.size)}</div>`).join('')}</div>${request.skipped.length ? `<small>${request.skipped.length} skipped: ${request.skipped.map((row) => esc(row.from) + ' (' + esc(row.reason) + ')').join(', ')}</small>` : ''}</details>
       <div class="actions"><button class="btn" data-dismiss>Dismiss</button><button class="btn primary" data-approve>Approve and move</button></div>

@@ -205,6 +205,7 @@ try {
   await requests.first().waitFor()
   assert.equal(await requests.count(), 2)
   assert.match(await requests.first().innerText(), /An agent asks to import 1 file/)
+  assert.equal(await requests.first().locator('.import-paths code').innerText(), agentTake)
   assert.match(await requests.first().innerText(), /originals are moved out of their current location/)
   assert.equal(existsSync(agentTake), true)
   await requests.first().getByRole('button', { name: 'Approve and move' }).click()
