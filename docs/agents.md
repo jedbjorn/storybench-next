@@ -54,13 +54,13 @@ The bundled Windows video tools support individual thumbnails. Use **Assets → 
 | Edit assembly and technical checks (`bulk`) | Opus · Medium, Sonnet or Sol · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
 | Output QA (`review`) | Opus · Medium, Astra or Fable · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
 
-When you start an agent in a terminal, its CLI controls the main model and effort. The active preset applies to workers launched through Storybench. Ask the agent to call `delegation_plan` to check the available routes.
+When you start an agent in a terminal, its CLI controls the main model and effort. The active preset applies to workers launched through Storybench. The first available choice in each role is the default, and every listed choice is approved for the lead to use when you ask for it. Ask the agent to call `delegation_plan` to check the available routes.
 
 Upgrading from 2.x starts on Balanced, even with a customized preset, model selection or open chat in the old installation. Previous conversations are available in **Chat history**. Reopening one uses the active preset on the next send. If the preset changes the client, start a new conversation so the old conversation stays with the original client. Queued work pauses if its model selection changes before it starts.
 
 The [video iteration workflow](iteration.md) checks all required routes before spending tokens. It queues stages in order and stops if a required role is unavailable. Use ordinary delegation for separate tasks.
 
-Storybench checks each role against installed clients and picks its first eligible choice. The lead can run two workers at once. Workers use their own client accounts and quota and may share production content with those providers. If a worker fails after starting, check its report and any file changes before requesting a fresh attempt.
+Storybench checks each role against installed clients and picks its first eligible choice. To use a different agent for one job, name it in chat, for example “use Opus for the story options”. The lead can run any choice listed in the active preset, from any role, without reordering it. A model outside the preset needs **Edit presets** first. The lead can run two workers at once. Workers use their own client accounts and quota and may share production content with those providers. If a worker fails after starting, check its report and any file changes before requesting a fresh attempt.
 
 The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
 

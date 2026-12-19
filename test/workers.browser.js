@@ -66,7 +66,7 @@ async function runAgent(input) {
     assert.equal(plan.externalApproval, false)
     const tools = (await lead.client.listTools()).tools
     const taskShape = tools.find(({ name }) => name === 'delegate_task').inputSchema.properties
-    assert.deepEqual(Object.keys(taskShape).sort(), ['projectId', 'role', 'task'])
+    assert.deepEqual(Object.keys(taskShape).sort(), ['agent', 'projectId', 'role', 'task'])
     await assert.rejects(
       call('delegate_task', { projectId: other, role: 'design', task: 'Hidden' }),
       /bound/
@@ -92,6 +92,10 @@ async function runAgent(input) {
       )
     }
     await assert.rejects(call('delegate_task', { role: 'lead', task: 'Cut' }), /Choose a worker role/)
+    await assert.rejects(
+      call('delegate_task', { role: 'bulk', task: 'Cut', agent: 'sonnet' }),
+      /sonnet is not in the balanced preset\. Approved agents: local\/sol high/
+    )
     assert.equal(calls.length, 0)
     const a = await call('delegate_task', { role: 'design', task: 'Read scenes' })
     const b = await call('delegate_task', { role: 'bulk', task: 'Slow job' })
@@ -100,7 +104,10 @@ async function runAgent(input) {
       const done = await call('agent_status', { workerId: job.workerId, waitSeconds: 15 })
       assert.equal(done.status, job === a ? 'Completed' : 'Stopped', JSON.stringify(done))
     }
-    const c = await call('delegate_task', { role: 'review', task: 'Inspect stages' })
+    // A creator-named agent from another role runs without reordering the preset.
+    const c = await call('delegate_task', { role: 'bulk', task: 'Inspect stages', agent: 'opus' })
+    assert.equal(c.role, 'bulk')
+    assert.equal(c.model, 'opus')
     const report = await call('agent_status', { workerId: c.workerId, waitSeconds: 15 })
     assert.match(report.report, /Verified/)
     onText('Reviewed the draft and checked each reveal.')

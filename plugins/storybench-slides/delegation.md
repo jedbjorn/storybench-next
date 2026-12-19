@@ -1,6 +1,9 @@
 # Storybench roles
 
-The active Storybench preset sets all worker models and effort.
+Each role uses its first available choice in the active Storybench preset.
+When the creator names an agent, pass `agent` to `delegate_task` (or `agents`
+to `delegate_iteration`) to use any choice listed in the active preset. Never
+ask the creator to reorder presets.
 Keep short decisions and discussion in chat. For independent tasks use the role
 returned by `delegation_plan` and pass only the paths, constraints and acceptance
 checks needed. Use `wait_for_workers` when available and `agent_status` in

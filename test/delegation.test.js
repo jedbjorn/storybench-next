@@ -268,6 +268,56 @@ test('worker resolution uses preset priority and rejects per-task selectors', as
   assert.match((await api.plan()).warnings.join(' '), /unavailable/)
 })
 
+test('a creator-named agent can use any choice in the active preset without reordering it', async (t) => {
+  const { api, catalogs } = await fixture(t)
+  const lead = { id: 'lead', label: 'Main chat', choices: [alpha] }
+  await api.action({ action: 'save', preset: 'quality', roles: [lead, design, bulk] })
+  // The role's first choice stays the default.
+  assert.deepEqual(await api.resolve({ role: 'design' }), alpha)
+  // Later choices in the same role, by family, display name, provider or exact id.
+  for (const agent of ['opus', 'Opus 3', 'beta', 'vendor/b-v3', ' opus fast '])
+    assert.deepEqual(await api.resolve({ role: 'design', agent }), beta)
+  // Another role's choice, including Main chat, is approved too.
+  assert.deepEqual(await api.resolve({ role: 'bulk', agent: 'astra' }), alpha)
+  // A model outside the preset is refused, with the approved list.
+  catalogs.beta.push(model('sonnet-9', 'Sonnet 9'))
+  await assert.rejects(
+    api.resolve({ role: 'design', agent: 'sonnet' }),
+    /sonnet is not in the quality preset\. Approved agents: a-v4 focus, vendor\/b-v3 fast/
+  )
+  await assert.rejects(api.resolve({ role: 'design', agent: 'opus focus' }), /not in the quality preset/)
+  // An approved but unavailable agent reports why instead of silently substituting.
+  catalogs.beta = []
+  await assert.rejects(
+    api.resolve({ role: 'design', agent: 'b-v3' }),
+    /Model vendor\/b-v3 is unavailable/
+  )
+  for (const agent of ['', 'a\u0000b', 'x'.repeat(121)])
+    await assert.rejects(api.resolve({ role: 'design', agent }), /Choose only a worker role/)
+})
+
+test('a creator-named agent can come from live recommendations in another role', async (t) => {
+  const { api, catalogs } = await fixture(t)
+  const fable = model('claude-fable-5', 'Claude Fable 5')
+  const opus = model('claude-opus-5', 'Claude Opus 5')
+  const astra = model('gpt-6.3-astra', 'GPT-6.3 Astra')
+  catalogs.alpha = [astra]
+  catalogs.beta = [fable, opus]
+  await api.action({ action: 'select', preset: 'quality' })
+  assert.equal((await api.resolve({ role: 'research' })).model, fable.id)
+  // Quality research lists Fable then Astra; Opus comes from bulk and review.
+  assert.deepEqual(await api.resolve({ role: 'research', agent: 'opus' }), {
+    provider: 'beta',
+    model: opus.id,
+    effort: 'high'
+  })
+  assert.deepEqual(await api.resolve({ role: 'research', agent: 'astra' }), {
+    provider: 'alpha',
+    model: astra.id,
+    effort: 'high'
+  })
+})
+
 test('rejects scoped actions, malformed presets, imports and unsafe settings files', async (t) => {
   const { api, home, temp } = await fixture(t)
   const save = { action: 'save', preset: 'eco', roles: [design] }

@@ -26,6 +26,18 @@ test('worker requests accept only the roles and inputs assigned by the app prese
       assert.throws(() => workerRequest(name, { ...request, ...additional }), /Unrecognized key/)
     }
   }
+  assert.deepEqual(workerRequest('delegate_task', { ...task, agent: ' opus ' }), {
+    ...task,
+    agent: 'opus'
+  })
+  assert.deepEqual(workerRequest('delegate_iteration', { ...iteration, agents: { research: 'opus' } }), {
+    ...iteration,
+    agents: { research: 'opus' }
+  })
+  assert.throws(
+    () => workerRequest('delegate_iteration', { ...iteration, agents: { lead: 'opus' } }),
+    /Invalid|Unrecognized/
+  )
   assert.throws(
     () => workerRequest('delegate_task', { ...task, role: ' lead ' }),
     /Choose a worker role/
@@ -46,6 +58,8 @@ test('the internal routing plan exposes only worker roles in agent instructions'
   }
   const result = routingPrompt(plan, 'video')
   assert.match(result, /"id":"design"/)
+  assert.match(result, /pass agent/)
+  assert.match(result, /never ask the creator to reorder presets/)
   assert.doesNotMatch(result, /studio-design/)
   assert.doesNotMatch(result, /studio-lead|"id":"lead"/)
   assert.equal(plan.roles[0].id, 'lead')
