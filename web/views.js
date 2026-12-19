@@ -148,9 +148,10 @@ export function uploadDialog(kind, { mode }, files) {
        `<option value="${k}" ${k === kind ? 'selected' : ''}>${label}${['draft', 'release'].includes(k) ? ' · ' + (mode === 'video' ? 'Video' : 'Slides') : ''}</option>`
    )
    .join('')}</select></label>
- ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files may expire under your storage settings. Retiring a draft keeps the file.</small><output></output>`
+ ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files may expire under your storage settings. Retiring a draft keeps the file. Uploads leave the original where it is. To move large recordings instead, use Import from disk in Assets.</small><output></output>`
 }
 const htmlFolder = `<button class="btn" data-do="html-folder">${icon('folder-up', 16)} Add HTML folder</button>`
+const importSource = `<button class="btn" data-do="import-source" title="Move recordings from elsewhere on this computer into Source">${icon('hard-drive-download', 16)} Import from disk…</button>`
 const htmlLink = (projectId, file, style) =>
   `<a class="${style}" href="/api/html/${projectId}/${file.id}?open" target="_blank" rel="noopener noreferrer">Open in browser ${icon('external-link', 15)}</a>`
 
@@ -160,11 +161,11 @@ export function mountAssets(view, p, state, picked, media, poster) {
   view.innerHTML = `${
     shared
       ? `<div class="bar"><h1>Shared assets <small data-file-count>${files.length}</small></h1>
-  <div class="actions">${htmlFolder}<button class="btn primary" data-shared-upload>${icon('upload', 16)} Add files</button></div></div>
+  <div class="actions">${htmlFolder}${importSource}<button class="btn primary" data-shared-upload>${icon('upload', 16)} Add files</button></div></div>
   <p>Keep reusable files here. Copy them into a video or deck when you need them.</p>`
       : `<div class="bar"><h2>All files <small data-file-count>${p.files.length}</small></h2>
  <div class="actions">${p.fixedMode && p.productionId ? `<a class="btn" href="#p/${p.productionId}/assets?to=${p.id}">${icon('folders', 16)} Use shared assets</a>` : ''}<a class="btn" href="#p/${p.id}/options">${icon('columns-2', 16)} Compare images</a><button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>
- ${htmlFolder}<button class="btn primary" data-do="upload" data-id="asset">${icon('upload', 16)} Add files</button></div></div>`
+ ${htmlFolder}${importSource}<button class="btn primary" data-do="upload" data-id="asset">${icon('upload', 16)} Add files</button></div></div>`
   }
  <div class="asset-controls">
   <label class="search file-search">${icon('search', 16)}<input type="search" aria-label="Find files" placeholder="Find by name, folder or tag"></label>

@@ -46,6 +46,9 @@ Call register_artifact once for Assets/<name>/index.html. The creator can
 preview it in Assets → HTML or open it in a browser. Skip video production
 steps when the request is only for a page.
 
+Bring recordings from elsewhere on the computer into Source with import_source.
+It moves each file and removes the original. Never cp or mv them in yourself.
+
 For an open story, use video_ingest for local metadata and transcribe:true
 for missing speech evidence. If delegate_iteration is available, request scope arcs.
 Use transcript with optional source or, for silent footage, sources with

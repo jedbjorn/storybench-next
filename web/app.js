@@ -1,6 +1,7 @@
 import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
+import { importFromDisk } from './source-import.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { createChat } from './chat.js'
@@ -1006,6 +1007,8 @@ document.addEventListener('click', async (e) => {
       return post('open', { fileId: id })
     case 'html-folder':
       return addHtmlFolder(p, { api, promptForm, render, toast, assetState })
+    case 'import-source':
+      return importFromDisk(p, { api, promptForm, render, toast, assetState })
     case 'option': {
       const fields = optionEditor(p, id)
       if (!fields) return toast('Add a new PNG, JPEG, WebP or SVG asset first.')

@@ -124,6 +124,25 @@ to removed files are dropped and existing notes retain the previous ID.
 Renaming the entire production folder preserves the production ID. Keep one
 copy of a production per workspace.
 
+### Import from disk
+
+Recordings are the largest files in a workspace. Keep one copy. Choose
+**Import from disk…** in Assets or Shared assets to pick files in a native
+dialog on this computer. Storybench moves them into `Source/`, or a folder you
+name inside it, and removes the originals from their previous location. On
+the same drive this is a rename. From another drive Storybench copies each file,
+checks its size and SHA-256, lists it, then deletes the original. A failed copy
+leaves the original in place. Duplicate names get a number.
+
+Ask an agent to import recordings and it uses the `import_source` MCP tool
+with the same rules. A chosen folder keeps its name and layout. Hidden files
+stay behind with their folder. Storybench refuses files inside the workspace,
+hidden paths, your whole home folder, links, files with other hard links and
+files owned by another user. If an original can't be deleted, for example on
+a read-only card, the result says so and the workspace copy stays. **Add files**
+uploads through the browser, which can't remove the original. Use it for small
+files.
+
 ## Interactive HTML
 
 Use **Add files** for a self-contained `.html` or `.htm` file. For a page that

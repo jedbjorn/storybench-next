@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,14 @@ const out = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 await mkdir(out, { recursive: true })
 let browser, page, server
 try {
-  const instance = await start(join(home, 'Library'), 0, { home, env: { HOME: home, PATH: home } })
+  const picked = []
+  const instance = await start(
+    join(home, 'Library'),
+    0,
+    { home, env: { HOME: home, PATH: home } },
+    undefined,
+    { picker: async () => picked.splice(0) }
+  )
   server = instance.server
   const { store, url } = instance
   const { id, folder } = await store.create({ name: 'Coastal trails', mode: 'video' })
@@ -165,9 +173,27 @@ try {
     distance: 14
   })
   await click('Close dialog')
+
+  const camera = join(home, 'Camera')
+  await mkdir(camera)
+  const take = join(camera, 'Take 7.mp4')
+  await writeFile(take, 'take seven')
+  picked.push(take)
+  await click('Import from disk…')
+  const dialog = $('dialog')
+  await dialog.getByText('The originals are moved out of their current location.').waitFor()
+  await dialog.getByText('Take 7.mp4 · 10 B').waitFor()
+  await dialog.locator('[name=folder]').fill('recordings')
+  await click('Move into Source')
+  await page.getByText('Moved 1 file into Source').waitFor()
+  assert.equal(existsSync(take), false)
+  assert.equal(readFileSync(join(root, 'Source/recordings/Take 7.mp4'), 'utf8'), 'take seven')
+  assert.ok((await store.get(id)).files.some((f) => f.path === 'Source/recordings/Take 7.mp4'))
+  await click('Import from disk…')
+  assert.equal(await $('dialog[open]').count(), 0)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS grouped Assets, type and location filters, deep search, ZIP selection and JSON preview'
+    'PASS grouped Assets, type and location filters, deep search, ZIP selection, JSON preview and import from disk'
   )
 } catch (error) {
   if (page) await page.screenshot({ path: join(out, 'assets-failure.png') })
