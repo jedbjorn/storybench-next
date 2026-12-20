@@ -1290,3 +1290,22 @@ test('a large lead session compacts once before the first message after a long i
   const all = await call({ action: 'read', id: state.current })
   assert.equal(all.turns.at(-2).compaction.after, 30000)
 })
+
+test('a retrying client retracts only the partial text of its own invocation', async (t) => {
+  const { call, input } = await setup(t, async (x) => {
+    x.onSession('session')
+    x.onText('Partial ')
+    x.onDiscard(8)
+    x.onText('Final')
+    // Never past the start of this invocation.
+    x.onDiscard(100)
+    x.onText('Final answer')
+  })
+  await call(input)
+  let reply
+  for (let i = 0; i < 100 && reply !== 'Final answer'; i++) {
+    reply = (await call({ action: 'read' })).turns[0]?.reply
+    await delay(20)
+  }
+  assert.equal(reply, 'Final answer')
+})

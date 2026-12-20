@@ -54,12 +54,12 @@ test(
       const request = JSON.parse(body)
       calls.push(request)
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      const tool =
-        calls.length === 1 ? 'storybench_workspace_overview' : calls.length === 3 ? 'question' : 'write'
-      const ask = calls.length <= 3 || calls.length === 6
+      // OpenCode 2 reaches MCP tools through code mode and keeps the file and
+      // question tools direct.
+      const tool = { 1: 'execute', 2: 'write', 3: 'question', 6: 'write' }[calls.length]
       const args =
         calls.length === 1
-          ? {}
+          ? { code: 'return await tools["storybench"].workspace_overview({})' }
           : calls.length === 3
             ? {
                 questions: [
@@ -80,10 +80,10 @@ test(
                 ]
               }
             : {
-                filePath: join(input.cwd, calls.length === 2 ? 'approved.txt' : 'denied.txt'),
+                path: join(input.cwd, calls.length === 2 ? 'approved.txt' : 'denied.txt'),
                 content: 'checked'
               }
-      const content = ask
+      const content = tool
         ? [
             {
               tool_calls: [
@@ -108,7 +108,7 @@ test(
                 {
                   index: 0,
                   delta,
-                  finish_reason: Object.keys(delta).length ? null : ask ? 'tool_calls' : 'stop'
+                  finish_reason: Object.keys(delta).length ? null : tool ? 'tool_calls' : 'stop'
                 }
               ]
             }) +
@@ -125,6 +125,13 @@ test(
       llm.close()
       llm.closeAllConnections()
     })
+    const model = (name, variants) => ({
+      name,
+      reasoning: true,
+      tool_call: true,
+      limit: { context: 100000, output: 8000 },
+      variants
+    })
     const config = {
       model: 'fixture/test',
       small_model: 'fixture/test',
@@ -134,12 +141,8 @@ test(
           name: 'Fixture',
           options: { baseURL: 'http://127.0.0.1:' + llm.address().port + '/v1', apiKey: 'fixture' },
           models: {
-            test: { name: 'Fixture', reasoning: true, variants: { quick: { reasoningEffort: 'low' } } },
-            second: {
-              name: 'Second',
-              reasoning: true,
-              variants: { thorough: { reasoningEffort: 'high' }, excluded: { disabled: true } }
-            }
+            test: model('Fixture', { quick: { reasoningEffort: 'low' } }),
+            second: model('Second', { thorough: { reasoningEffort: 'high' } })
           }
         }
       },
@@ -173,15 +176,19 @@ test(
     })
     const models = await openCodeModels(input)
     assert.equal(calls.length, 0)
+    assert.deepEqual(
+      models.map((m) => m.id),
+      ['fixture/test', 'fixture/second']
+    )
     assert.equal(models.find((m) => m.default)?.id, 'fixture/test')
     const second = models.find((m) => m.id === 'fixture/second')
-    assert(second.efforts.includes('thorough'))
-    assert(!second.efforts.includes('excluded'))
+    assert.deepEqual(second.efforts, ['thorough'])
     await runOpenCode({ ...input, effort: 'quick' })
     assert.equal(calls[0].reasoning_effort, 'low')
-    assert(calls[0].tools.some((t) => t.function.name === 'storybench_workspace_overview'))
-    assert(!calls[0].tools.some((t) => t.function.name === 'bash'))
-    assert(calls[0].tools.some((t) => t.function.name === 'question'))
+    const names = calls[0].tools.map((t) => t.function.name)
+    assert(names.includes('execute') && names.includes('question'))
+    assert(!names.includes('shell') && !names.includes('task'))
+    assert.match(JSON.stringify(calls[0]), /tools\[\\"storybench\\"\]/)
     assert.deepEqual(
       prompts.map((q) => q.title),
       ['Format', 'Title']
@@ -239,186 +246,266 @@ async function fakeServer() {
   const credentials =
     'Basic ' + Buffer.from('opencode:' + env.OPENCODE_SERVER_PASSWORD).toString('base64')
   const sessionID = 'ses_fixture'
-  const info = { sessionID, id: 'msg_reply', role: 'assistant' }
-  const part = { sessionID, id: 'prt_reply', messageID: info.id, type: 'text' }
+  const message = 'msg_reply'
   writeFileSync('config', env.OPENCODE_CONFIG_CONTENT)
-  let stream, pending
-  function send(type, properties) {
-    stream.write(
-      'data: ' + JSON.stringify({ type, properties: { sessionID, ...properties } }) + '\r\n\r\n'
-    )
+  let stream,
+    announced = false,
+    loaded = !env.TEST_SLOW_MODELS
+  function event(type, data) {
+    stream.write('data: ' + JSON.stringify({ id: 'evt', type, data }) + '\n\n')
   }
+  const send = (type, data = {}) => event(type, { sessionID, ...data })
+  const text = (delta, extra = {}) =>
+    send('session.text.delta', { assistantMessageID: message, ordinal: 0, delta, ...extra })
+  function finish(reply = 'Review complete') {
+    send('session.text.ended', { assistantMessageID: message, ordinal: 0, text: reply })
+    send('session.execution.succeeded')
+    send('session.idle')
+  }
+  const model = (providerID, modelID, extra) => ({
+    id: modelID,
+    modelID,
+    providerID,
+    type: 'chat',
+    name: modelID,
+    settings: { apiKey: 'sensitive' },
+    headers: { token: 'sensitive' },
+    variants: [],
+    status: 'active',
+    enabled: true,
+    ...extra
+  })
+  const catalog = [
+    model('fixture', 'test', {
+      name: 'Local',
+      variants: [
+        { id: 'low', settings: {} },
+        { id: 'custom', settings: { x: 'sensitive' } }
+      ]
+    }),
+    model('fixture', 'nested/model', { name: 'Custom model' }),
+    model('fixture', 'retired', { status: 'deprecated' }),
+    model('fixture', 'off', { enabled: false }),
+    model('fixture', 'voice', { type: 'speech' }),
+    model('other', 'flash', {
+      name: 'Flash',
+      variants: [{ id: 'max', settings: {} }],
+      experimental: { defaultVariant: 'max' }
+    }),
+    model('other', 'flash-fast', {
+      modelID: 'flash',
+      name: 'Flash Fast',
+      experimental: { defaultVariant: 'unknown' }
+    })
+  ]
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
+    const path = url.pathname
     if (
       !env.OPENCODE_SERVER_PASSWORD ||
+      env.OPENCODE_PASSWORD !== env.OPENCODE_SERVER_PASSWORD ||
       req.headers.authorization !== credentials ||
-      url.searchParams.get('directory') !== env.PWD ||
-      !process.argv.includes('--hostname=127.0.0.1')
+      !process.argv.includes('--hostname=127.0.0.1') ||
+      process.argv.some((arg) => arg.startsWith('--mdns'))
     ) {
-      res.writeHead(401)
-      res.end()
-      return
+      res.writeHead(401, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ _tag: 'UnauthorizedError', message: 'confidential' }))
     }
-    const path = url.pathname
+    if (!path.startsWith('/api/')) {
+      res.writeHead(200, { 'content-type': 'text/html' })
+      return res.end('<!doctype html>')
+    }
     let body = ''
     for await (const c of req) body += c
-    appendFileSync('requests', path + ' ' + body + '\n')
-    const reply = (obj) => res.end(JSON.stringify(obj))
-    if (path === '/provider')
+    appendFileSync('requests', req.method + ' ' + path + ' ' + body + '\n')
+    const reply = (obj, status = 200) => {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(obj))
+    }
+    const empty = () => {
+      res.writeHead(204)
+      res.end()
+    }
+    const scoped = url.searchParams.get('location[directory]') === env.PWD
+    if (path === '/api/model' && env.TEST_HTML) {
+      res.writeHead(200, { 'content-type': 'text/html' })
+      return res.end('<!doctype html>')
+    }
+    if (path === '/api/model' && scoped) {
+      // A new server loads providers after the first catalog request.
+      if (!announced && !env.TEST_NO_UPDATE) setTimeout(() => event('model.updated', {}), 50)
+      announced = true
+      const ready = loaded
+      setTimeout(() => (loaded = true), 50)
+      return reply({ location: { directory: env.PWD }, data: ready ? catalog : [] })
+    }
+    if (path === '/api/model/default' && scoped) {
+      const preferred = env.TEST_DIFFERENT_PROVIDER ? model('other', 'sonnet') : catalog[0]
+      return reply({ location: { directory: env.PWD }, data: loaded ? preferred : null })
+    }
+    if (path === '/api/session' && req.method === 'POST') {
+      if (JSON.parse(body).location?.directory !== env.PWD) return reply({ _tag: 'Invalid' }, 400)
+      return reply({ data: { id: sessionID, location: { directory: env.PWD } } })
+    }
+    if (path === '/api/session/' + sessionID)
       return reply({
-        all: [
-          { id: 'offline', models: { hidden: { name: 'Hidden' } } },
-          {
-            id: 'fixture',
-            key: 'sensitive',
-            options: { apiKey: 'sensitive' },
-            models: {
-              test: {
-                name: 'Local',
-                status: 'active',
-                headers: { token: 'sensitive' },
-                variants: { low: {}, custom: { x: 'sensitive' }, inactive: { disabled: true } }
-              },
-              'nested/model': { name: 'Custom model' },
-              retired: { status: 'deprecated' }
-            }
-          }
-        ],
-        connected: ['fixture'],
-        default: { fixture: 'nested/model' }
+        data: {
+          id: sessionID,
+          location: { directory: env.PWD },
+          time: { idle: Date.now() },
+          ...(env.TEST_IDLE && { outcome: env.TEST_IDLE })
+        }
       })
-    if (path === '/config' && env.TEST_DIFFERENT_PROVIDER) return reply({ model: 'other/sonnet' })
-    if (path === '/config')
-      return reply({
-        model: 'fixture/nested/model',
-        default_agent: 'editor',
-        agent: { editor: { model: 'fixture/test', variant: 'custom' } }
-      })
-    if (path === '/session' || path === '/session/' + sessionID)
-      return reply({ id: sessionID, directory: env.PWD })
-    if (path === '/event') {
+    if (path === '/api/session/ses_elsewhere')
+      return reply({ data: { id: 'ses_elsewhere', location: { directory: env.PWD + '-moved' } } })
+    if (path === '/api/session/missing')
+      return reply({ _tag: 'SessionNotFoundError', message: 'x' }, 404)
+    if (path === '/api/event') {
       stream = res
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      return res.write(': connected\n\n')
+      res.write(': heartbeat\n\n')
+      return event('server.connected', { stream: 'fixture' })
     }
-    if (path.endsWith('/message')) {
-      pending = res
-      send('message.updated', { info: { ...info, role: 'user', id: 'msg_user' } })
-      send('message.part.updated', { part: { ...part, messageID: 'msg_user', text: 'User prompt' } })
-      send('message.updated', { info })
-      if (env.TEST_ACTIVITY) {
-        const hidden = { ...part, id: 'hidden', type: 'reasoning' }
-        const tool = { ...part, id: 'tool', type: 'tool', tool: 'bash' }
-        const update = (part, properties = {}) => send('message.part.updated', { ...properties, part })
-        const toolState = (state) => update({ ...tool, state })
-        update({ ...hidden, text: '' })
-        send('message.part.delta', {
-          messageID: info.id,
-          partID: hidden.id,
-          field: 'text',
-          delta: 'private'
-        })
-        update({ ...hidden, text: 'private' })
-        update({ ...hidden, text: 'private reasoning' })
-        update({ ...hidden, text: 'unrelated reasoning snapshot' }, { sessionID: 'other' })
-        toolState({ status: 'pending', raw: 'private tool arguments' })
-        toolState({ status: 'running' })
-        toolState({ status: 'running' })
-        toolState({ status: 'running', metadata: { output: 'private tool output' } })
-        toolState({ status: 'running', metadata: { output: 'private tool output' } })
-        const completed = { status: 'completed', output: 'private result' }
-        toolState(completed)
-        toolState(completed)
-        send('server.heartbeat', {})
-        send('session.status', { status: { type: 'retry' } })
-        send('session.status', { status: { type: 'retry' } })
-        send('session.idle', {})
-        return reply({
-          info,
-          parts: [
-            { ...hidden, text: 'much longer private reasoning snapshot' },
-            { ...tool, state: completed },
-            { ...part, text: 'Review complete' }
-          ]
-        })
+    if (path === '/api/session/' + sessionID + '/model') return empty()
+    if (path === '/api/session/' + sessionID + '/interrupt') return reply({ interrupted: true })
+    if (path.endsWith('/prompt')) {
+      if (env.TEST_PROMPT_FAIL) return reply({ _tag: 'ConflictError', message: 'confidential' }, 409)
+      reply({ data: { id: 'msg_user', sessionID, type: 'user', payload: JSON.parse(body) } })
+      if (env.TEST_IDLE) {
+        // No execution events. A stale idle can arrive before the turn starts.
+        text('Review complete')
+        return send('session.idle')
       }
-      send('message.part.updated', {
-        part: { ...part, id: 'hidden', type: 'reasoning', text: 'Private reasoning' }
+      send('session.execution.started')
+      if (env.TEST_EARLY_END) return stream.end()
+      if (env.TEST_EXIT) {
+        text('Review')
+        return setTimeout(() => process.exit(1), 50)
+      }
+      if (env.TEST_RETRY) {
+        send('session.step.started', { assistantMessageID: 'msg_a' })
+        send('session.text.delta', { assistantMessageID: 'msg_a', ordinal: 0, delta: 'Partial ' })
+        send('session.text.ended', { assistantMessageID: 'msg_a', ordinal: 0, text: 'Partial ' })
+        send('session.step.failed', { assistantMessageID: 'msg_a', error: { type: 'Overloaded' } })
+        send('session.retry.scheduled', { assistantMessageID: 'msg_a', attempt: 1, error: {} })
+        send('session.step.started', { assistantMessageID: message })
+        text('Full answer')
+        return finish('Full answer')
+      }
+      send('session.step.started', {
+        assistantMessageID: message,
+        model: { providerID: 'fixture', id: 'actual' }
       })
-      send('message.part.updated', { part: { ...part, text: '' } })
-      send('message.part.delta', { messageID: info.id, partID: part.id, field: 'text', delta: 'Review' })
-      send('message.part.delta', {
-        messageID: info.id,
-        partID: part.id,
-        field: 'text',
-        delta: 'Unrelated',
-        sessionID: 'other'
-      })
+      if (env.TEST_ACTIVITY) {
+        const reasoning = (delta, extra) =>
+          send('session.reasoning.delta', { assistantMessageID: message, ordinal: 0, delta, ...extra })
+        const tool = (type, extra) => send(type, { assistantMessageID: message, id: 'tool', ...extra })
+        reasoning('private')
+        reasoning('')
+        reasoning(' reasoning')
+        reasoning('unrelated reasoning', { sessionID: 'other' })
+        tool('session.tool.input.started', { name: 'bash' })
+        tool('session.tool.input.delta', { delta: 'private tool arguments' })
+        tool('session.tool.called', { input: { command: 'private' }, executed: false })
+        tool('session.tool.called', { input: { command: 'private' }, executed: false })
+        tool('session.tool.progress', { metadata: { output: 'private tool output' } })
+        tool('session.tool.success', { content: [{ type: 'text', text: 'private result' }] })
+        event('server.heartbeat', {})
+        send('session.retry.scheduled', { assistantMessageID: message, attempt: 1, error: {} })
+        send('session.retry.scheduled', { assistantMessageID: message, attempt: 2, error: {} })
+        text('Review complete')
+        return finish()
+      }
+      text('Review')
+      text('Unrelated', { sessionID: 'other' })
       if (env.TEST_USAGE) {
-        const assistant = { ...info, providerID: 'fixture', modelID: 'actual' }
-        const previous = {
-          ...assistant,
-          id: 'old',
-          time: { created: 1 },
-          tokens: { input: 10000, output: 4, cache: { read: 0, write: 0 } }
-        }
-        send('message.updated', { info: previous })
-        send('message.updated', { info: assistant })
         const steps = [
-          { input: 10, output: 5, reasoning: 3, total: 30, cache: { read: 10, write: 2 } },
-          { input: 20, output: 7, reasoning: 2, total: 42, cache: { read: 15, write: 0 } }
-        ].map((tokens, i) => ({ ...part, id: 'step_' + i, type: 'step-finish', tokens }))
-        for (const step of steps) send('message.part.updated', { part: step })
-        send('message.part.updated', { part: steps[1] })
-        send('session.idle', {})
-        return reply({
-          info: { ...assistant, tokens: steps[1].tokens },
-          parts: [part, ...steps, { ...part, text: 'Review complete' }]
+          { input: 10, output: 5, reasoning: 3, cache: { read: 10, write: 2 } },
+          { input: 20, output: 7, reasoning: 2, cache: { read: 15, write: 0 } }
+        ]
+        send('session.step.ended', { assistantMessageID: message, tokens: steps[0] })
+        send('session.usage.updated', { tokens: { input: 10000, output: 4 } })
+        send('session.step.started', {
+          assistantMessageID: 'msg_two',
+          model: { providerID: 'fixture', id: 'actual' }
         })
+        send('session.step.ended', { assistantMessageID: 'msg_two', tokens: steps[1] })
+        return finish()
       }
       if (env.TEST_ERROR)
-        return send('session.error', {
-          error: { name: 'ProviderAuthError', data: { message: 'confidential' } }
-        })
-      if (env.TEST_QUESTIONS) {
-        const questions = [
-          {
-            question: 'Export?',
-            header: 'Media',
-            options: [{ label: 'Video', description: 'MP4' }],
-            custom: false
+        return send('session.execution.failed', {
+          error: {
+            type: 'ProviderAuthError',
+            message: 'confidential',
+            response: { body: 'confidential' }
           }
-        ]
-        const frame = { type: 'question.v2.asked', data: { sessionID, id: 'choose', questions } }
-        stream.write('data: ' + JSON.stringify(frame) + '\r\n\r\n')
-        send('question.asked', { id: 'invalid', questions: [{ ...questions[0], options: [] }] })
-        send('question.asked', { id: 'question', questions: [...questions, ...questions] })
+        })
+      if (env.TEST_INTERRUPTED) return send('session.execution.interrupted', { reason: 'shutdown' })
+      if (env.TEST_QUESTIONS) {
+        const field = {
+          key: 'q0',
+          title: 'Media',
+          description: 'Export?',
+          type: 'string',
+          options: [{ value: 'video', label: 'Video', description: 'MP4' }],
+          custom: false
+        }
+        const form = (id, fields) =>
+          event('form.created', { form: { id, sessionID, title: 'Questions', fields } })
+        const multiple = { ...field, key: 'q1', type: 'multiselect', custom: true }
+        form('choose', [field, multiple])
+        event('form.created', {
+          form: { id: 'unrelated', sessionID: 'other', title: 'X', fields: [field] }
+        })
+        form('external', [{ key: 'auth', type: 'external', url: 'https://example.com' }])
+        form('invalid', [{ ...field, options: [] }])
+        form('impossible', [{ ...multiple, custom: undefined, minItems: 2 }])
+        form('limited', [{ ...multiple, maxItems: 1 }])
+        form('rejected', [field])
+        send('permission.asked', { action: 'read', id: 'expired', resources: ['x'] })
+        form('skipped', [field])
         return
       }
+      send('session.created', { sessionID: 'ses_child', parentID: sessionID })
       send('permission.asked', {
-        permission: 'bash',
+        action: 'bash',
         id: 'one',
-        patterns: ['ls'],
+        resources: ['ls'],
         metadata: { description: 'List drafts' }
       })
-      send('permission.asked', { permission: 'bash', id: 'one', patterns: ['ls'] })
-      send('permission.v2.asked', { action: 'write', id: 'two', resources: ['demo'] })
-      send('permission.asked', { permission: 'edit', id: 'large', patterns: ['x'.repeat(24001)] })
-      send('permission.asked', { permission: 'question', id: 'questionTool', patterns: ['*'] })
-      send('permission.asked', { permission: 'skill', id: 'questionSkill', patterns: ['question'] })
-      send('question.v2.asked', { questions: [], id: 'second' })
-      send('question.asked', { questions: [], id: 'question' })
+      send('permission.asked', { action: 'bash', id: 'one', resources: ['ls'] })
+      send('permission.asked', {
+        action: 'write',
+        id: 'two',
+        resources: ['demo'],
+        sessionID: 'ses_child'
+      })
+      send('permission.asked', { action: 'edit', id: 'unrelated', resources: ['x'], sessionID: 'other' })
+      send('permission.asked', { action: 'edit', id: 'large', resources: ['x'.repeat(24001)] })
+      send('permission.asked', { action: 'question', id: 'questionTool', resources: ['*'] })
+      send('permission.asked', { action: 'skill', id: 'questionSkill', resources: ['question'] })
+      event('form.created', { form: { id: 'last', sessionID, title: 'Questions', fields: [] } })
       return
     }
-    if (path === '/question/question/reject') {
-      send('session.idle', {})
-      pending.end(JSON.stringify({ info, parts: [{ ...part, text: 'Review complete' }] }))
+    if (req.method === 'DELETE' && url.searchParams.get('message') !== 'The user skipped this question.')
+      return reply({ _tag: 'Invalid' }, 400)
+    if (path.endsWith('/form/rejected/reply')) return reply({ _tag: 'FormInvalidAnswerError' }, 400)
+    if (path.endsWith('/permission/expired/reply'))
+      return reply({ _tag: 'PermissionNotFoundError' }, 404)
+    if (path.endsWith('/form/skipped') || path.endsWith('/form/last')) {
+      empty()
+      return finish()
     }
-    reply(true)
+    if (/\/(permission\/[\w-]+\/reply|form\/[\w-]+(\/reply)?)$/.test(path)) return empty()
+    reply({ _tag: 'NotFound' }, 404)
   })
   server.listen(0, '127.0.0.1', () =>
-    console.log('opencode server listening on http://127.0.0.1:' + server.address().port)
+    console.log(
+      (env.TEST_OLD ? 'opencode ' : '\x1b[1m') +
+        'server listening on http://127.0.0.1:' +
+        server.address().port +
+        (env.TEST_OLD ? '' : '\x1b[0m')
+    )
   )
 }
 
@@ -428,6 +515,7 @@ async function fake(t) {
   await writeFile(input.executable, '#!/usr/bin/env node\n(' + fakeServer.toString() + ')()\n', {
     mode: 0o700
   })
+  input.env.OPENCODE_PASSWORD = 'user-chosen'
   input.env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
     permission: { bash: 'ask' },
     mcp: { other: { enabled: false }, storybench: { enabled: false } }
@@ -466,30 +554,27 @@ nativeFixtureTest('OpenCode reports advancing hidden work and ignores repeat sna
   assert.equal(output.statuses.filter((status) => status === 'OpenCode is retrying').length, 1)
 })
 
-nativeFixtureTest(
-  'OpenCode counts each finished step once across SSE and the final reply',
-  async (t) => {
-    const { input, output } = await fake(t)
-    input.env.TEST_USAGE = '1'
-    const usage = []
-    await runOpenCode({ ...input, onUsage: (snapshot) => usage.push(snapshot) })
-    assert.equal(output.text.join(''), 'Review complete')
-    assert.equal(usage[0].total, 30)
-    assert.ok(usage.every((snapshot) => snapshot.total <= 72))
-    assert.deepEqual(usage.at(-1), {
-      model: 'fixture/actual',
-      input: 57,
-      directInput: 30,
-      uncachedInput: 32,
-      cachedInput: 25,
-      cacheWrite: 2,
-      output: 15,
-      reasoning: 5,
-      total: 72,
-      complete: true
-    })
-  }
-)
+nativeFixtureTest('OpenCode counts each finished step once and ignores session totals', async (t) => {
+  const { input, output } = await fake(t)
+  input.env.TEST_USAGE = '1'
+  const usage = []
+  await runOpenCode({ ...input, onUsage: (snapshot) => usage.push(snapshot) })
+  assert.equal(output.text.join(''), 'Review complete')
+  assert.equal(usage[0].total, 30)
+  assert.ok(usage.every((snapshot) => snapshot.total <= 74))
+  assert.deepEqual(usage.at(-1), {
+    model: 'fixture/actual',
+    input: 57,
+    directInput: 30,
+    uncachedInput: 32,
+    cachedInput: 25,
+    cacheWrite: 2,
+    output: 17,
+    reasoning: 5,
+    total: 74,
+    complete: true
+  })
+})
 
 nativeFixtureTest(
   'OpenCode streams only visible assistant text and offers one-time decisions without changing defaults',
@@ -503,7 +588,13 @@ nativeFixtureTest(
       }
     })
     const config = JSON.parse(await read('config'))
-    assert.deepEqual(config.permission, { bash: 'ask', question: 'deny', task: 'deny' })
+    assert.deepEqual(config.permission, {
+      bash: 'ask',
+      question: 'deny',
+      task: 'deny',
+      'automation_*': 'deny'
+    })
+    assert.equal(config.server, undefined)
     assert.deepEqual(config.mcp.other, { enabled: false })
     assert.deepEqual(config.mcp.storybench, {
       type: 'local',
@@ -519,31 +610,51 @@ nativeFixtureTest(
     assert.match(output.asks[0].detail, /List drafts/)
     assert.match(output.asks[1].detail, /demo/)
     const requests = await read('requests')
-    assert.match(requests, /permission\/one\/reply {"reply":"once"}/)
-    assert.match(requests, /api\/session\/ses_fixture\/permission\/two\/reply {"reply":"reject"}/)
-    assert.match(requests, /permission\/large\/reply {"reply":"reject"}/)
-    assert.match(requests, /permission\/questionTool\/reply {"reply":"reject"}/)
-    assert.match(requests, /permission\/questionSkill\/reply {"reply":"reject"}/)
-    assert.match(requests, /api\/session\/ses_fixture\/question\/second\/reject/)
-    assert.match(requests, /question\/question\/reject/)
-    assert.doesNotMatch(requests, /always/)
+    const created = JSON.parse(/POST \/api\/session ({.*})/.exec(requests)[1])
+    assert.deepEqual(
+      created.permissions.map((rule) => rule.effect === 'deny' && rule.action),
+      ['question', 'subagent', 'automation_*']
+    )
+    assert.doesNotMatch(requests, /PATCH/)
+    assert.match(requests, /ses_fixture\/prompt {"text":"Review it"}/)
+    assert.match(requests, /ses_fixture\/permission\/one\/reply {"decision":"once"}/)
+    assert.match(
+      requests,
+      /ses_child\/permission\/two\/reply {"decision":"reject","message":"Storybench declined this request."}/
+    )
+    assert.doesNotMatch(requests, /unrelated/)
+    assert.match(
+      requests,
+      /permission\/large\/reply {"decision":"reject","message":"Storybench declined this request."}/
+    )
+    assert.match(
+      requests,
+      /permission\/questionTool\/reply {"decision":"reject","message":"Storybench declined this request."}/
+    )
+    assert.match(
+      requests,
+      /permission\/questionSkill\/reply {"decision":"reject","message":"Storybench declined this request."}/
+    )
+    assert.match(requests, /DELETE \/api\/session\/ses_fixture\/form\/last /)
+    assert.doesNotMatch(requests, /always|interrupt/)
   }
 )
 
 nativeFixtureTest(
-  'OpenCode replies to v2 prompts and immediately rejects skipped or malformed questions',
+  'OpenCode answers native question forms and cancels skipped, external, unsatisfiable or rejected forms',
   async (t) => {
     const { input, read } = await fake(t)
     input.env.TEST_QUESTIONS = '1'
     const questions = []
+    const replies = [['Video'], ['Video', 'Slides'], ['Video', 'Slides'], ['Video'], null]
     await runOpenCode({
       ...input,
       ask: async (q) => {
         questions.push(q)
-        return questions.length === 1 ? ['Video'] : null
+        return replies[questions.length - 1]
       }
     })
-    assert.equal(questions.length, 2)
+    assert.equal(questions.length, 5)
     assert.deepEqual(questions[0], {
       title: 'Media',
       prompt: 'Export?',
@@ -551,15 +662,21 @@ nativeFixtureTest(
       multiple: false,
       custom: false
     })
+    assert.equal(questions[1].multiple, true)
+    assert.equal(questions[1].custom, undefined)
     const requests = await read('requests')
     assert.match(
       requests,
-      /api\/session\/ses_fixture\/question\/choose\/reply {"answers":\[\["Video"\]\]}/
+      /POST \/api\/session\/ses_fixture\/form\/choose\/reply {"answer":{"q0":"video","q1":\["video","Slides"\]}}/
     )
-    assert.match(requests, /question\/invalid\/reject/)
-    assert.match(requests, /question\/question\/reject/)
+    assert.doesNotMatch(requests, /unrelated/)
+    for (const form of ['external', 'invalid', 'impossible', 'limited', 'rejected', 'skipped'])
+      assert.match(requests, new RegExp('DELETE /api/session/ses_fixture/form/' + form + ' '), form)
+    assert.match(requests, /POST \/api\/session\/ses_fixture\/form\/rejected\/reply/)
+    assert.match(requests, /permission\/expired\/reply/)
   }
 )
+
 nativeFixtureTest(
   'OpenCode denies noninteractive requests and stops a turn awaiting approval',
   async (t) => {
@@ -578,7 +695,7 @@ nativeFixtureTest(
       }),
       { name: 'AbortError' }
     )
-    assert.match(await read('requests'), /ses_fixture\/abort/)
+    assert.match(await read('requests'), /POST \/api\/session\/ses_fixture\/interrupt/)
     assert.doesNotMatch(await read('requests'), /once|always/)
   }
 )
@@ -592,48 +709,177 @@ nativeFixtureTest(
       runOpenCode(input),
       (error) => error.message.includes('ProviderAuthError') && !error.message.includes('confidential')
     )
+    delete input.env.TEST_ERROR
+    input.env.TEST_INTERRUPTED = '1'
+    await assert.rejects(runOpenCode(input), /OpenCode stopped this turn/)
     await assert.rejects(runOpenCode({ ...input, model: 'noprovider' }), /provider\/model/)
+    await assert.rejects(
+      runOpenCode({ ...input, sessionId: 'missing' }),
+      (error) => /HTTP 404 SessionNotFoundError/.test(error.message) && !/\bx\b/.test(error.message)
+    )
   }
 )
 
 nativeFixtureTest(
-  'OpenCode projects only public selector fields for connected models and preserves native variant keys',
+  'OpenCode projects only public selector fields for available chat models after providers load',
   async (t) => {
     const { input, read } = await fake(t)
-    assert.deepEqual(await openCodeModels(input), [
-      {
-        id: 'fixture/test',
-        name: 'Local',
-        efforts: ['low', 'custom'],
-        default: true,
-        defaultEffort: 'custom'
-      },
-      { id: 'fixture/nested/model', name: 'Custom model', efforts: [] }
+    input.env.TEST_SLOW_MODELS = '1'
+    const models = await openCodeModels(input)
+    assert.deepEqual(models, [
+      { id: 'fixture/test', name: 'Local', efforts: ['low', 'custom'], default: true },
+      { id: 'fixture/nested/model', name: 'Custom model', efforts: [] },
+      { id: 'other/flash', name: 'Flash', efforts: ['max'], defaultEffort: 'max' },
+      { id: 'other/flash-fast', name: 'Flash Fast', efforts: [] }
     ])
+    assert.doesNotMatch(JSON.stringify(models), /sensitive/)
     assert.equal(JSON.parse(await read('config')).mcp.storybench.enabled, false)
     assert.doesNotMatch(await read('requests'), /session/)
   }
 )
 
+nativeFixtureTest('OpenCode 1.x and non-API replies ask the user to update', async (t) => {
+  const { input } = await fake(t)
+  input.env.TEST_OLD = '1'
+  await assert.rejects(
+    openCodeModels(input),
+    (error) => error.expose && /Update OpenCode to 2/.test(error.message)
+  )
+  await assert.rejects(runOpenCode(input), /Update OpenCode to 2/)
+  delete input.env.TEST_OLD
+  input.env.TEST_HTML = '1'
+  await assert.rejects(openCodeModels(input), /Update OpenCode to 2/)
+})
+
 nativeFixtureTest(
-  'OpenCode sends per-turn model and variant, and omits the variant to restore native defaults',
+  'OpenCode sets the model and variant per turn, and omits the variant to restore native defaults',
   async (t) => {
     const { input, read } = await fake(t)
     const sessionId = 'ses_fixture'
     await runOpenCode({ ...input, effort: 'custom' })
     await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model', effort: 'low' })
     await runOpenCode({ ...input, sessionId, model: 'fixture/nested/model' })
+    await runOpenCode({ ...input, sessionId, model: undefined })
     const rows = (await read('requests'))
       .split('\n')
-      .filter((line) => line.startsWith('/session/ses_fixture/message '))
-      .map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)))
-    assert.deepEqual(
-      rows.map((m) => [m.model.modelID, m.variant]),
-      [
-        ['test', 'custom'],
-        ['nested/model', 'low'],
-        ['nested/model', undefined]
-      ]
-    )
+      .filter((line) => / \/api\/session(\/ses_fixture\/model)? /.test(line) && line.startsWith('POST'))
+      .map((line) => JSON.parse(line.slice(line.indexOf('{'))).model)
+    assert.deepEqual(rows, [
+      { providerID: 'fixture', id: 'test', variant: 'custom' },
+      { providerID: 'fixture', id: 'nested/model', variant: 'low' },
+      { providerID: 'fixture', id: 'nested/model' }
+    ])
   }
 )
+
+nativeFixtureTest('OpenCode adds launch rules in the format of the user configuration', async (t) => {
+  const { input, read, output } = await fake(t)
+  input.mcp.env.STORYBENCH_CHAT_MODE = 'project'
+  input.env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
+    permissions: [
+      { action: 'subagent', resource: '*', effect: 'allow' },
+      { action: '*', resource: '*', effect: 'allow' }
+    ],
+    mcp: { servers: { storybench: { type: 'local', command: ['old'], disabled: true } } }
+  })
+  await runOpenCode({ ...input, ask: async () => null })
+  const config = JSON.parse(await read('config'))
+  assert.equal(config.permission, undefined)
+  assert.deepEqual(config.permissions.slice(0, 1), [{ action: '*', resource: '*', effect: 'allow' }])
+  const denied = config.permissions.slice(1).map((rule) => rule.effect === 'deny' && rule.action)
+  for (const action of ['subagent', 'automation_*', 'shell', 'edit', 'opencode_*'])
+    assert(denied.includes(action), action)
+  assert(!denied.includes('question') && !denied.includes('bash'))
+  assert.equal(config.mcp.servers.storybench.disabled, false)
+  assert.deepEqual(config.mcp.servers.storybench.command, [input.mcp.command, ...input.mcp.args])
+  assert.equal(output.text.join(''), 'Review complete')
+})
+
+nativeFixtureTest('OpenCode treats an MCP timeout as format neutral', async (t) => {
+  const { input, read } = await fake(t)
+  input.env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
+    permissions: [{ action: '*', resource: '*', effect: 'allow' }],
+    mcp: { timeout: 30000 }
+  })
+  await runOpenCode({ ...input, ask: async () => null })
+  const config = JSON.parse(await read('config'))
+  assert.equal(config.mcp.timeout, 30000)
+  assert.equal(config.mcp.storybench, undefined)
+  assert.deepEqual(config.mcp.servers.storybench.command, [input.mcp.command, ...input.mcp.args])
+})
+
+nativeFixtureTest('OpenCode retracts the partial text of a failed and retried step', async (t) => {
+  const { input, output } = await fake(t)
+  input.env.TEST_RETRY = '1'
+  let reply = ''
+  const statuses = []
+  await runOpenCode({
+    ...input,
+    onText: (delta) => (reply += delta),
+    onDiscard: (count) => (reply = reply.slice(0, -count)),
+    onStatus: (status) => statuses.push(status)
+  })
+  assert.equal(reply, 'Full answer')
+  assert(statuses.includes('OpenCode is retrying'))
+  // A caller that cannot retract text gets a visible break instead.
+  await runOpenCode(input)
+  assert.equal(output.text.join(''), 'Partial \n\nFull answer')
+})
+
+nativeFixtureTest('OpenCode resends launch rules on every resumed turn', async (t) => {
+  const { input, read } = await fake(t)
+  input.mcp.env.STORYBENCH_CHAT_MODE = 'project'
+  await runOpenCode({ ...input, sessionId: 'ses_fixture', ask: async () => null })
+  const patch = /PATCH \/api\/session\/ses_fixture ({.*})/.exec(await read('requests'))
+  const actions = JSON.parse(patch[1]).permissions.map((rule) => rule.effect === 'deny' && rule.action)
+  for (const action of ['subagent', 'automation_*', 'shell', 'edit', 'opencode_*'])
+    assert(actions.includes(action), action)
+  assert(!actions.includes('question') && !actions.includes('bash'))
+})
+
+nativeFixtureTest('OpenCode finishes on idle without execution events after the prompt', async (t) => {
+  const { input, output } = await fake(t)
+  input.env.TEST_IDLE = 'succeeded'
+  await runOpenCode({ ...input, sessionId: 'ses_fixture' })
+  assert.equal(output.text.join(''), 'Review complete')
+  input.env.TEST_IDLE = 'failed'
+  await assert.rejects(runOpenCode({ ...input, sessionId: 'ses_fixture' }), /could not complete/)
+})
+
+nativeFixtureTest('OpenCode reports transport failures and interrupts a rejected prompt', async (t) => {
+  const { input, read } = await fake(t)
+  input.env.TEST_EARLY_END = '1'
+  await assert.rejects(runOpenCode(input), /disconnected before the turn finished/)
+  delete input.env.TEST_EARLY_END
+  input.env.TEST_PROMPT_FAIL = '1'
+  await assert.rejects(
+    runOpenCode(input),
+    (error) => /HTTP 409 ConflictError/.test(error.message) && !/confidential/.test(error.message)
+  )
+  assert.match(await read('requests'), /POST \/api\/session\/ses_fixture\/interrupt/)
+  delete input.env.TEST_PROMPT_FAIL
+  input.env.TEST_EXIT = '1'
+  await assert.rejects(runOpenCode(input), /OpenCode stopped unexpectedly/)
+})
+
+nativeFixtureTest('OpenCode rejects a resumed session from another folder', async (t) => {
+  const { input, read } = await fake(t)
+  await assert.rejects(
+    runOpenCode({ ...input, sessionId: 'ses_elsewhere' }),
+    (error) => /different project/.test(error.message) && !error.message.includes(input.cwd)
+  )
+  assert.doesNotMatch(await read('requests'), /prompt|PATCH/)
+})
+
+nativeFixtureTest('OpenCode accepts a settled catalog when no model update arrives', async (t) => {
+  const { input } = await fake(t)
+  input.env.TEST_NO_UPDATE = '1'
+  input.env.TEST_SLOW_MODELS = '1'
+  const models = await openCodeModels(input)
+  assert.equal(models.length, 4)
+  // The client's own deadline reads as a timeout, not as an empty catalog.
+  await assert.rejects(
+    openCodeModels({ ...input, signal: AbortSignal.timeout(400) }),
+    (error) => error.expose && /took too long to list models/.test(error.message)
+  )
+})
