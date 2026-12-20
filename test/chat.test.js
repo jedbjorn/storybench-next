@@ -561,7 +561,9 @@ test('Generate Publish Info follows Canva availability at execution and stays sc
     assert.match(prompt, /thumbnailIds/)
   }
   assert.equal(calls[0].canva, '1')
-  assert.match(calls[0].prompt, /canva tool/)
+  assert.match(calls[0].prompt, /canva tool as lead for all thumbnail creation and revisions/)
+  assert.match(calls[0].prompt, /unless the creator explicitly opts out of Canva/)
+  assert.doesNotMatch(calls[0].prompt, /fill remaining image slots locally/)
   assert.match(calls[0].prompt, /canvaUrl/)
   assert.match(calls[0].prompt, /export-design/)
   assert.match(calls[0].prompt, /save-page/)

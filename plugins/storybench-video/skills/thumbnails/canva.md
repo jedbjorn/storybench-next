@@ -1,8 +1,7 @@
 # Canva production
 
-Use this workflow for Generate Publish Info with Canva connected, a direct Canva
-request or the channel setting `publish.thumbnails.mode = canva`. Respect local-only
-instructions. Use the connected Canva app or MCP tools available here.
+Use Canva for thumbnails whenever connected unless the creator explicitly opts out.
+Use the connected Canva app or MCP for both new images and revisions.
 Ask before uploading files.
 Never use a public intermediary for a file. No credentials belong in the channel or ZIP.
 
@@ -33,10 +32,8 @@ Never use a public intermediary for a file. No credentials belong in the channel
    Never post, change shared masters, publish an organization-wide template or delete
    a remote design as part of routine cleanup.
 
-If unavailable, name the connection or file limitation and deliver local JPGs plus the
-Canva import package when available. Keep pending packages in the episode's `edit/`
-folder so cleanup cannot remove them. Resume at import when connected. With only chat access, read the
-supplied guide, use connected Canva references and produce a design there when possible.
+If blocked, explain the limitation and keep any pending import package in the
+episode's `edit/` folder for retry. Deliver local renders only on explicit request.
 
 ## One editable file for multiple ideas
 
