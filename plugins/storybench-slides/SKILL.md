@@ -85,6 +85,7 @@ For requested thumbnails or slide graphics, check project_context scope options
 and reuse existing work. Save each distinct option under Assets. Call
 register_artifact with option title and source local for a JPG proof or canva
 only for a genuine, locally saved Canva export. Include an approved Canva edit
-URL and one-based page if available. Canva is optional through your connector
-after opt-in. Never upload automatically. Share only explicitly approved artwork
+URL and one-based page if available.
+Use Canva for thumbnails whenever connected unless the creator explicitly opts out.
+Other slide graphics require opt-in for Canva. Never upload automatically. Share only explicitly approved artwork
 and public copy. The creator picks the option in Storybench. Keep alternatives.

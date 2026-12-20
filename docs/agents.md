@@ -363,7 +363,7 @@ plugin creates the project, resolves a paper edit and renders the cut.
 
 **Copy to Release** retires the video's review draft. Its open notes stop counting as pending review, and the staged cut becomes the production's cover. Agents can revise the staged cut until a successor replaces it. Retiring the last staged copy brings the draft back unless it already has a successor. Restore the draft from Review to stage another copy. After **Copy to Release** or adding a finished video directly, choose **Launch agent** to prepare the missing details. You can also choose **Not now**, open the staged video and select **Generate Publish Info** above the title options. The agent fills gaps up to three title options, a description and three thumbnail images. Save any edits first. The agent keeps your existing choices and leaves publication to you.
 
-Without Canva, the agent uses the local thumbnail tools and frames from the staged cut. With [Canva connected](#connect-canva), it works on one editable design per release and adds both the edit link and images. **Edit in Canva** beside the thumbnails opens that design. If your connector only returns page previews, the agent can save them as local proofs. Download final artwork in Canva and use **Manage thumbnails** to replace those proofs. A design link alone still leaves the image slots open. If you connect after generating local thumbnails, use **Generate Publish Info** to add an editable design while keeping all three images. If a Canva operation fails, the agent is instructed to finish locally and explain what remains.
+Without Canva, the agent uses the local thumbnail tools and frames from the staged cut. With [Canva connected](#connect-canva), it works on one editable design per release and adds both the edit link and images. **Edit in Canva** beside the thumbnails opens that design. If your connector only returns page previews, the agent can save them as local proofs. Download final artwork in Canva and use **Manage thumbnails** to replace those proofs. A design link alone still leaves the image slots open. If you connect after generating local thumbnails, use **Generate Publish Info** to add an editable design while keeping all three images. If Canva fails, the agent reports pending work. Ask for local thumbnails to skip Canva.
 
 Click a release card to open it in the current tab. Use Back to return to the filtered list. Edit and save the copy beside
 the player. Select a title and thumbnail for that release. The **Agent** sidebar
@@ -393,12 +393,12 @@ Use an existing option's file ID to look up that one option. Check this list
 before generating alternatives or making a delivery. Re-registering an image
 with the same path updates its option metadata in place.
 
-Canva is optional. External clients use their own connectors. Share only explicitly approved artwork and public copy. When approved,
+Use Canva for thumbnails whenever connected unless the creator explicitly opts out. External clients use their own connectors. Share only explicitly approved artwork and public copy. When approved,
 add `editUrl` such as `https://www.canva.com/design/DESIGN_ID/edit` and a
 one-based `page` inside the option. A local proof stays `local` even with a
 link. Reserve `source: "canva"` for a genuine Canva export downloaded to
 `Assets`. Storybench stores the agent's declared origin and cannot verify it
-with Canva. If that connector is unavailable, the agent can still prepare JPG
+with Canva. If disconnected or explicitly asked to skip Canva, the agent can still prepare JPG
 proofs. Keep unchosen alternatives available for review.
 
 ### Show a style standard with screenshots

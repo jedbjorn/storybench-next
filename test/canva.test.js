@@ -137,6 +137,8 @@ test('Canva registration fallback handles denial and refuses empty tool lists', 
 test('production lead discovers Canva operations without credentials and denied uploads stay local', async (t) => {
   let projectId
   const { api, post, store, fake, begin } = await fixture(t, async (run) => {
+    assert.match(run.prompt, /canva tool as lead for all thumbnail creation and revisions/)
+    assert.match(run.prompt, /unless the creator explicitly opts out of Canva/)
     assert.doesNotMatch(JSON.stringify(run.mcp), /private-token|private-refresh/)
     const client = new Client({ name: 'fixture', version: '1' })
     try {

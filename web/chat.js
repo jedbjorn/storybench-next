@@ -1151,7 +1151,7 @@ export function createChat({ api, toast, refresh }) {
         const text =
           'Complete the titles, description and thumbnails for ' +
           (files.length === 1 ? 'this release.' : 'these releases.') +
-          ' Use native images unless Canva is connected. With Canva, save images and the edit link. Keep my edits and ask before uploads.'
+          ' Use Canva when connected unless I explicitly asked to skip it. With Canva, save images and the edit link. Keep my edits and ask before uploads.'
         await sendMessage(text, { mode: 'video', page: 'release', files, publishing: true })
       } finally {
         if (launching === files) {

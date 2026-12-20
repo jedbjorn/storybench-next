@@ -15,13 +15,13 @@ Match the release format. A Short (release format `short`) gets portrait
 for a Short. Long videos keep 1280×720 (16:9). Check the dimensions of every image
 before registering it.
 
-For Generate Publish Info with Canva connected, follow the [editable
-guide](canva.md) if images or the edit link are missing. Ask before uploading
-files. Save the verified edit link in `canvaUrl` and download only missing images.
-Keep existing images when creating editable versions. Fill any remaining
-image slots locally if Canva fails. Explain what remains.
+Use Canva whenever connected unless the creator explicitly opts out.
+The lead follows the [editable guide](canva.md) for new images, revisions
+and missing links. Ask before uploads. Save the verified edit link in
+`canvaUrl`. Download missing images and keep existing ones when adding a link.
+If blocked, report pending work without local substitutes.
 
-Otherwise work locally. Use [individual local JPG proofs](../publish/thumbnails.md)
+When disconnected or opted out, use [local JPG proofs](../publish/thumbnails.md)
 or `thumbnail_set.py` for custom `thumbnail-templates/layouts.json` sets. For
 a standalone release, use the tools directory from `pipeline_skill`. Run these
 commands with Python, quoting paths. Choose a safe frame time in seconds and
