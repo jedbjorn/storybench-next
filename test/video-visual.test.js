@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
 import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -8,6 +9,10 @@ import { promisify } from 'node:util'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcp } from '../lib/mcp.js'
+import { arcTemplate } from '../lib/arc-document.js'
+import { decideArc, saveArcRound } from '../lib/arc-store.js'
+import { finishStage, planIteration } from '../lib/video-workflow.js'
+import { reviseVideo } from '../lib/video-revision.js'
 import { runtimeEnv } from '../lib/platform.js'
 import { Store } from '../lib/store.js'
 import { editVideoTimeline, createVideoTimeline, loadVideoTimeline } from '../lib/video-timeline.js'
@@ -96,7 +101,7 @@ async function fixture(t) {
     const start = (32 * canvas.width + 48) * 3
     return [...stdout.subarray(start, start + 3)]
   }
-  return { folder, call, pixel }
+  return { folder, call, pixel, store, id }
 }
 
 function expectRed(pixel) {
@@ -173,6 +178,232 @@ test('a visual rough cut decodes distinct source pictures and silent audio, then
   assert.equal(tooLate.rendered, false)
   assert.equal(tooLate.validation.items[0].sourceIndex, 1)
   assert.equal(loadVideoTimeline(folder, 'first-cut').revision, 2)
+})
+
+async function assemble(plan, folder, call) {
+  const { from, name } = plan.context
+  const result = await renderVideo(folder, { timeline: from, revision: 1, name, inheritFrom: from })
+  return call('register_artifact', { path: result.path })
+}
+
+test('a companion Short leaves the long cut active while a direct fix of the chosen cut replaces it', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'tour'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  await store.deliverable(id, base.fileId, { format: 'long' })
+  const project = await store.update(id, {
+    beats: [{ title: 'Next episode', episode: 2 }],
+    notes: [{ fileId: base.fileId, text: 'Keep the opening' }]
+  })
+  const edit = { scope: 'edit', name: 'companion', from }
+  assert.equal((await planIteration(folder, project, { ...edit, episode: 2 })).replacement, undefined)
+  assert.equal(
+    (await planIteration(folder, project, { ...edit, storyFormat: 'short' })).replacement,
+    undefined
+  )
+  const plan = await planIteration(folder, project, { scope: 'arcs', from, storyFormat: 'both' })
+  const documents = ['One', 'Two', 'Three'].map((title) => arcTemplate.replace('Arc title', title))
+  const { round: long, companion } = saveArcRound(
+    folder,
+    id,
+    {
+      baseRevision: 0,
+      name: 'options',
+      model: 'fixture',
+      documents,
+      inputs: { from, sources: plan.sources },
+      ...plan.priorDraft
+    },
+    { baseRevision: 0, documents }
+  )
+  const round = companion.round.id
+  decideArc(folder, id, { action: 'choose', revision: 1, storyFormat: 'short', round, index: 0 })
+  const name = 'companion'
+  const selected = await planIteration(folder, project, {
+    scope: 'edit',
+    name,
+    storyFormat: 'short',
+    round
+  })
+  assert.equal(selected.context.from, from)
+  const next = await assemble(selected, folder, call)
+  await finishStage(selected, { project: id, info: { role: 'bulk', report: 'Done' } }, store, folder)
+  const current = await store.get(id)
+  assert.equal(current.files.find((f) => f.id === next.fileId).previousId, undefined)
+  assert.equal(current.files.find((f) => f.id === base.fileId).retired, false)
+  assert.deepEqual(current.notes, project.notes)
+
+  decideArc(folder, id, { action: 'choose', revision: 1, round: long.id, index: 0 })
+  const fix = await planIteration(folder, current, { scope: 'fix', from, name: 'fixed' })
+  assert.equal(fix.arc.chosen.round, long.id)
+  const revised = await assemble(fix, folder, call)
+  await finishStage(fix, { project: id, info: { role: 'bulk', report: 'Done' } }, store, folder)
+  const after = await store.get(id)
+  assert.equal(after.files.find((f) => f.id === base.fileId).retired, true)
+  assert.equal(after.notes[0].fileId, revised.fileId)
+
+  await store.deliverable(id, base.fileId, { retired: false })
+  const restored = await store.get(id)
+  const proposal = await planIteration(folder, restored, { scope: 'arcs', from, storyFormat: 'short' })
+  assert.equal(proposal.replacement, undefined)
+  assert.equal(proposal.context.from, from)
+  await assert.rejects(
+    planIteration(folder, restored, { ...edit, name: 'branch' }),
+    /already replaced by fixed/
+  )
+})
+
+test('direct edits can classify an unlabelled cut and revise the current episode', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'episode',
+    name = 'revision'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  const project = await store.update(id, {
+    beats: [{ title: 'Opening', episode: 1 }],
+    notes: [{ fileId: base.fileId, text: 'Shorten' }]
+  })
+  const edit = { scope: 'edit', from, name, storyFormat: 'long' }
+  assert.equal((await planIteration(folder, project, edit)).replacement.id, base.fileId)
+  assert.equal(
+    (await planIteration(folder, project, { ...edit, sameCut: false })).replacement,
+    undefined
+  )
+  const episode = { ...edit, episode: 1 }
+  assert.equal(
+    (await planIteration(folder, project, { ...episode, sameCut: true })).replacement.id,
+    base.fileId
+  )
+  assert.equal(
+    (await planIteration(folder, project, { ...episode, scope: 'fix' })).replacement.id,
+    base.fileId
+  )
+  const plan = await planIteration(folder, project, episode, { fileId: base.fileId })
+  const next = await assemble(plan, folder, call)
+  await finishStage(plan, { project: id, info: { role: 'bulk', report: 'Done' } }, store, folder)
+  const current = await store.get(id)
+  const successor = current.files.find((f) => f.id === next.fileId)
+  assert.equal(successor.previousId, base.fileId)
+  assert.equal(successor.format, 'long')
+  assert.equal(current.notes[0].fileId, next.fileId)
+})
+
+test('a Short classified only at Copy to Release stays a Short on revision', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'clip'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  await store.release(id, base.fileId, { format: 'short' })
+  const project = await store.get(id)
+  assert.equal(project.files.find((f) => f.id === base.fileId).format, undefined)
+  const edit = { scope: 'edit', from, name: 'revision' }
+  assert.equal(
+    (await planIteration(folder, project, { ...edit, storyFormat: 'long' })).replacement,
+    undefined
+  )
+  const next = await call('video_revision', {
+    from,
+    name: edit.name,
+    patches: [{ id: 's1', src: [0.24, 0.8] }]
+  })
+  const file = (await store.get(id)).files.find((f) => f.id === next.fileId)
+  assert.equal(file.previousId, base.fileId)
+  assert.equal(file.format, 'short')
+})
+
+test('Stop during movie verification leaves the original and its notes active', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'original',
+    name = 'edited'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  const project = await store.update(id, { notes: [{ fileId: base.fileId, text: 'Shorten' }] })
+  const plan = await planIteration(folder, project, { scope: 'fix', from, name })
+  const next = await assemble(plan, folder, call)
+  const job = { project: id, info: { role: 'bulk', report: 'Done' } }
+  const controller = new AbortController()
+  const read = fs.createReadStream
+  t.mock.method(fs, 'createReadStream', (path, options) => {
+    const stream = read(path, options)
+    if (options?.signal === controller.signal) stream.once('data', () => controller.abort())
+    return stream
+  })
+  await assert.rejects(finishStage(plan, job, store, folder, controller.signal), { name: 'AbortError' })
+  const current = await store.get(id)
+  assert.equal(current.files.find((f) => f.id === base.fileId).retired, false)
+  assert.equal(current.files.find((f) => f.id === next.fileId).previousId, undefined)
+  assert.deepEqual(current.notes, project.notes)
+})
+
+test('delegated assembly verifies registered movie bytes before replacing a draft', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'original',
+    name = 'edited'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  const project = await store.update(id, { notes: [{ fileId: base.fileId, text: 'Shorten' }] })
+  const plan = await planIteration(folder, project, { scope: 'fix', from, name })
+  const result = await renderVideo(folder, { timeline: from, revision: 1, name, inheritFrom: from })
+  await appendFile(path.join(folder, result.path), 'swapped')
+  await call('register_artifact', { path: result.path })
+  const job = { project: id, info: { role: 'bulk', report: 'Done' } }
+  await assert.rejects(finishStage(plan, job, store, folder), /Rendered video changed/)
+  const current = await store.get(id)
+  assert.equal(current.files.find((f) => f.id === base.fileId).retired, false)
+  assert.deepEqual(current.notes, project.notes)
+})
+
+test('missing and overwritten predecessors leave a registered revision unlinked with a warning', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  for (const from of ['missing', 'overwritten']) {
+    const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+    const file = path.join(folder, base.path)
+    if (from === 'missing') await rm(file)
+    else {
+      await appendFile(file, 'changed')
+      await call('register_artifact', { path: base.path })
+    }
+    const next = await call('video_revision', {
+      from,
+      name: from + '-next',
+      patches: [{ id: 's1', src: [0.24, 0.8] }]
+    })
+    assert.equal(next.registered, true)
+    assert.match(next.warning, /not linked as a replacement/)
+    const current = await store.get(id)
+    assert.equal(current.files.find((f) => f.id === next.fileId).previousId, undefined)
+    if (from === 'overwritten')
+      assert.equal(current.files.find((f) => f.id === base.fileId).retired, false)
+  }
+})
+
+test('a different registration at the same path during rendering cannot become the predecessor', async (t) => {
+  const { call, folder, store, id } = await fixture(t)
+  const from = 'original'
+  const base = await call('video_rough_cut', { name: from, sources, shots, ...canvas })
+  const file = path.join(folder, base.path)
+  const bytes = await readFile(file)
+  let replacement
+  const next = await reviseVideo(
+    store,
+    {
+      projectId: id,
+      from,
+      name: 'edited',
+      patches: [{ id: 's1', src: [0.24, 0.8] }]
+    },
+    {
+      _meta: { progressToken: 1 },
+      async sendNotification() {
+        if (replacement) return
+        await rm(file)
+        await store.get(id)
+        await writeFile(file, bytes)
+        replacement = await call('register_artifact', { path: base.path })
+      }
+    }
+  )
+  assert.notEqual(replacement.fileId, base.fileId)
+  assert.match(next.warning, /not linked as a replacement/)
+  const { files } = await store.get(id)
+  assert.equal(files.find((f) => f.id === replacement.fileId).retired, false)
+  assert.equal(files.find((f) => f.id === next.fileId).previousId, undefined)
 })
 
 test('visual bindings, per-source geometry and inherited masks fail closed', async (t) => {

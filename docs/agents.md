@@ -14,9 +14,9 @@ The sidebar uses the app’s [native video and slide plugins](native-plugins.md)
 
 For standalone CLI sessions, open **Connect agents → Plugins**. Review the selected clients and confirm once. This step is optional. Codex and Claude Code use the local `storybench-native` marketplace. OpenCode uses two library entry skills. Connect the same library under **MCP setup**. Restart the selected client after a change.
 
-* **Install both** registers Storybench Video and Storybench Slides. Upgrades retire verified, unchanged legacy copies managed by Storybench. Customized files and independent installations stay in place.
-* **Update** installs the bundled versions for a client. **Reinstall** can restore missing managed files. **Remove** targets managed installations. Finish active work first and review any reported custom edits.
-* Production setup is separate. Use the Windows installer option below or run `bash install.sh --deps --plugins` on macOS or Arch with the prerequisites in [desktop setup](desktop.md).
+- **Install both** registers Storybench Video and Storybench Slides. Upgrades retire verified, unchanged legacy copies managed by Storybench. Customized files and independent installations stay in place.
+- **Update** installs the bundled versions for a client. **Reinstall** can restore missing managed files. **Remove** targets managed installations. Finish active work first and review any reported custom edits.
+- Production setup is separate. Use the Windows installer option below or run `bash install.sh --deps --plugins` on macOS or Arch with the prerequisites in [desktop setup](desktop.md).
 
 ### Local transcription
 
@@ -46,13 +46,13 @@ The bundled Windows video tools support individual thumbnails. Use **Assets → 
 
 **Balanced** is the default. Switch between **Balanced**, **Eco** and **Quality** beside the composer or in **Connect agents → Delegation**. A selection applies across all libraries and productions on this desktop account. Use **Edit presets** to change the ordered client, model and effort choices for each role, including **Main chat**. Each preset remembers its own edits. **Restore original preset** resets the selected preset.
 
-| Role | Balanced | Eco | Quality |
-| --- | --- | --- | --- |
-| Main chat | Sol or Sonnet · High where supported | Same defaults | Same defaults |
-| Creative design (`design`) | Astra, Fable, Opus · High | Opus, Astra, Fable · Medium | Same as Balanced |
-| Briefs and story options (`research`) | Opus · Medium, Sonnet or Sol · High | Sonnet or Sol · High | Fable · Medium, Astra · High |
-| Edit assembly and technical checks (`bulk`) | Opus · Medium, Sonnet or Sol · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
-| Output QA (`review`) | Opus · Medium, Astra or Fable · High | Sonnet or Sol · High | Opus · High, Astra · Medium |
+| Role                                        | Balanced                             | Eco                         | Quality                      |
+| ------------------------------------------- | ------------------------------------ | --------------------------- | ---------------------------- |
+| Main chat                                   | Sol or Sonnet · High where supported | Same defaults               | Same defaults                |
+| Creative design (`design`)                  | Astra, Fable, Opus · High            | Opus, Astra, Fable · Medium | Same as Balanced             |
+| Briefs and story options (`research`)       | Opus · Medium, Sonnet or Sol · High  | Sonnet or Sol · High        | Fable · Medium, Astra · High |
+| Edit assembly and technical checks (`bulk`) | Opus · Medium, Sonnet or Sol · High  | Sonnet or Sol · High        | Opus · High, Astra · Medium  |
+| Output QA (`review`)                        | Opus · Medium, Astra or Fable · High | Sonnet or Sol · High        | Opus · High, Astra · Medium  |
 
 When you start an agent in a terminal, its CLI controls the main model and effort. The active preset applies to workers launched through Storybench. The first available choice in each role is the default, and every listed choice is approved for the lead to use when you ask for it. Ask the agent to call `delegation_plan` to check the available routes.
 
@@ -91,13 +91,13 @@ does not start a turn.
 
 The line above the message tracks the active view. Each message takes a snapshot at send time. Changing views afterwards leaves the running request attached to the original production.
 
-| View | What goes with your message |
-| --- | --- |
-| Story | The production and mode. Click **Ask about beat** on a row for its beat ID and title. |
-| Assets or Release | Up to 40 selected file IDs and paths. |
-| Review | The current draft, video time or range, slide, reveal stage and any active rectangle. Click a saved note to include its feedback. |
-| Compare | The chosen graphic ID, if any. |
-| Other production tabs | The current view and production revision. |
+| View                  | What goes with your message                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Story                 | The production and mode. Click **Ask about beat** on a row for its beat ID and title.                                             |
+| Assets or Release     | Up to 40 selected file IDs and paths.                                                                                             |
+| Review                | The current draft, video time or range, slide, reveal stage and any active rectangle. Click a saved note to include its feedback. |
+| Compare               | The chosen graphic ID, if any.                                                                                                    |
+| Other production tabs | The current view and production revision.                                                                                         |
 
 The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. If the file changed on disk, refresh and check the new version before resending. Active reviews and edits show a refresh button when the agent changes a production. Other views can refresh automatically.
 
@@ -125,13 +125,13 @@ Use **Chat settings → Refresh client and models** after changing an account, p
 
 ### Sessions and permissions
 
-* Select **New chat** for a fresh context or when the active preset chooses a different CLI. **Chat history** lists earlier conversations for this production and lets you load older messages on demand.
-* Main chat compacts long conversations for you. There are no settings. Claude Code sessions compact on their own at 400k tokens. Codex keeps its native limit. After an idle period, the provider's prompt cache has expired and the next message would resend the whole conversation. So when you return after **50 minutes** with Claude Code, or **20 minutes** with Codex, and the conversation is at least **150k tokens**, Storybench compacts it before sending your message. A line in the chat records each compaction. A conversation you never return to is not compacted. If compaction fails or takes longer than four minutes, your message goes out with the full conversation. **Stop** cancels both. Compaction summarizes earlier detail, so restate anything important. Its tokens are not included in turn usage.
-* One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
-* The CLI uses its own credentials, plans, configuration and permissions. To review requests, select [Ask each time](#tool-permissions). Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
-* The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.
-* Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
-* Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
+- Select **New chat** for a fresh context or when the active preset chooses a different CLI. **Chat history** lists earlier conversations for this production and lets you load older messages on demand.
+- Main chat compacts long conversations for you. There are no settings. Claude Code sessions compact on their own at 400k tokens. Codex keeps its native limit. After an idle period, the provider's prompt cache has expired and the next message would resend the whole conversation. So when you return after **50 minutes** with Claude Code, or **20 minutes** with Codex, and the conversation is at least **150k tokens**, Storybench compacts it before sending your message. A line in the chat records each compaction. A conversation you never return to is not compacted. If compaction fails or takes longer than four minutes, your message goes out with the full conversation. **Stop** cancels both. Compaction summarizes earlier detail, so restate anything important. Its tokens are not included in turn usage.
+- One sidebar turn can run at a time per production in the server. Closing the panel leaves the turn active. **Stop** interrupts the current turn. Quitting Storybench stops integrated turns. Neither action reverses file changes. External agents have their own process lifetime.
+- The CLI uses its own credentials, plans, configuration and permissions. To review requests, select [Ask each time](#tool-permissions). Pending requests expire after five minutes. Unsupported interactive prompts are declined. Existing CLI permissions still apply, so already permitted actions may run without a prompt.
+- The injected Storybench MCP is scoped to the production. The CLI may have broader file, network and tool access. Only use trusted libraries and clients. Sending a message can share project content with the provider configured in the CLI. The loopback server assumes a trusted local user.
+- Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
+- Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
 
 ## Connect Canva
 
@@ -166,11 +166,11 @@ For desktop apps with a local `mcpServers` configuration, use **Desktop MCP (JSO
 For manual setup, the server command is `storybench-next mcp --root "/path/to/library"`.
 Use the absolute executable path if the client's PATH differs from your shell.
 
-| Client | Check registration | Disconnect |
-| --- | --- | --- |
-| Codex | `codex mcp get storybench` | `codex mcp remove storybench` |
-| Claude Code | `claude mcp get storybench` in a trusted project | `claude mcp remove storybench -s user` |
-| OpenCode | `opencode mcp list` | Remove the `storybench` entry under `mcp` in the config file reported by OpenCode |
+| Client      | Check registration                               | Disconnect                                                                        |
+| ----------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Codex       | `codex mcp get storybench`                       | `codex mcp remove storybench`                                                     |
+| Claude Code | `claude mcp get storybench` in a trusted project | `claude mcp remove storybench -s user`                                            |
+| OpenCode    | `opencode mcp list`                              | Remove the `storybench` entry under `mcp` in the config file reported by OpenCode |
 
 ### Use the video and slide pipelines
 
@@ -243,13 +243,12 @@ handoffs include an optional path to the sample's editable source.
    For an audience copy, use the pipeline export with `--without-notes`.
    Verify the contents and place the approved ZIP under `Release/Slides`.
 
-
 ### How to keep an assignment small
 
 For organizing work across a project, use [workspace administration](browser-tools.md#agent-administration). The tool loads detailed schemas one operation at a time. Read batch receipts before retrying individual failures.
 
-* `workspace_overview` finds a production by name. Use its ID for subsequent calls.
-* `project_context` returns the summary or a selected scope. Read `story`, `files`,
+- `workspace_overview` finds a production by name. Use its ID for subsequent calls.
+- `project_context` returns the summary or a selected scope. Read `story`, `files`,
   `style`, `feedback` or `history` as needed. Filter files or notes by mode and file
   ID. Ask for history since a known revision. Continue pages at `nextOffset`.
   For a still of a marked frame or page, replace `NOTE_ID` in the feedback
@@ -258,27 +257,27 @@ For organizing work across a project, use [workspace administration](browser-too
   the command prints the location of a private temporary PNG. Remove it
   after inspection. The installed equivalent is
   `storybench-next frame --root LIBRARY --project PROJECT_ID --note NOTE_ID`.
-* In an external session, `create_project` starts a new project with one production.
+- In an external session, `create_project` starts a new project with one production.
   For an existing project, use `workspace_overview` with `projectsOnly: true`
   to find its `parentId`. Pass that ID, a name and a mode to `create_production`.
   Include a production's `sourceId` to copy its Story and attached assets.
   Choose the other format for a companion. Sidebar chats stay in one production.
-* `update_project` requires a current
+- `update_project` requires a current
   revision. A stale write fails. A beats array replaces the whole story, so
   retrieve all pages first and preserve unchanged IDs, body text and attachments.
   Style keys merge. An empty value restores inheritance. For approved changes
   across the whole library, use `update_global_style` with `globalVersion`.
-* `pipeline_skill` supplies one job's instructions. Respect host capabilities and
+- `pipeline_skill` supplies one job's instructions. Respect host capabilities and
   creator preferences. Delegate expensive verification with input
   and output paths, a stop rule and a short return report. Keep editorial
   decisions and user questions with the designated agent.
-* `register_artifact` takes a project-relative path like `Drafts/Video/Cut 3.mp4`.
+- `register_artifact` takes a project-relative path like `Drafts/Video/Cut 3.mp4`.
   Complete the file under a fresh name first. Registration is in place. Use
   `Assets`, `Drafts/Video`, `Drafts/Slides`, `Release/Video`, `Release/Slides` or
   `Work` directly. Only register outputs you made. Work files may eventually expire. Keep source material out of these categories.
   Render drafts and exports directly to their destination where possible.
   Keep a single copy and preserve any dependencies needed to rebuild the edit.
-* For an interactive page, create a fresh folder such as `Assets/Trail map/`.
+- For an interactive page, create a fresh folder such as `Assets/Trail map/`.
   Put the entry page at its top level and use relative URLs for local CSS,
   modules, fonts, media and data. Register `Assets/Trail map/index.html` once
   with `register_artifact`. Storybench discovers the other files automatically.
@@ -287,27 +286,38 @@ For organizing work across a project, use [workspace administration](browser-too
   identifies the folder available to that page. A null folder means standalone.
   For shared pages, use `workspace_admin` operation `project` with `htmlOnly: true`.
   Use `copy_shared` with a page ID to bring its folder into a production.
-* After registering a draft, use `update_review` with projectId, fileId, the
+- After registering a draft, use `update_review` with projectId, fileId, the
   latest revision and a patch. Set format to `long`, `short` or `presentation`.
-  Include tags and title. Only set previousId to retire a verified predecessor.
+  Include tags and title. `video_revision` and direct delegated edits link a
+  verified replacement of the same cut automatically. For a delegated `edit`
+  with `from` and `episode`, set `sameCut: true` to revise that installment
+  or `false` to produce a separate video. A selected proposal,
+  companion Short or separate episode can reuse footage without replacing
+  its source. For other verified replacements, set `previousId`. Each draft
+  can have only one successor. Revise the latest cut.
   Keep the publishing details for Release.
-* For a pass on all Shorts, check every page of video drafts in `project_context`
+- For a pass on all Shorts, check every page of video drafts in `project_context`
   scope `files`. Work on the active versions only. Leave retired Shorts out,
   even when an old plan still lists them. Only restore or recreate a retired
   Short when the creator explicitly asks for it.
-* For a staged video, use `project_context` with scope `files`, kind `release`
+- For a staged video, use `project_context` with scope `files`, kind `release`
   and the selected file ID. Call `update_release` with projectId, the release
   fileId, a fresh revision and a patch containing just the requested changes.
   The patch supports format, tags, titles, description, canvaUrl, thumbnailIds and captionId.
   Register approved exports individually under Assets before attaching them.
   Keep the creator’s chosen thumbnail in the list. Only the creator can
   select the final title and thumbnail, stage a draft or record consumption.
-* Use `address_feedback` with projectId, revision, noteId and addressed to mark
-  completed changes before retiring the draft. Read a fresh revision for every
+- Use `address_feedback` with projectId, revision, noteId and addressed to mark
+  completed changes. Note IDs survive replacement. Read a fresh revision for every
   change. Feedback queries default to actionable notes. Pass includeResolved
   to also see addressed and resolved notes on active drafts.
-* The creator resolves comments in the app. A new draft leaves comments on the
-  original version. Publishing, cleanup, and external sharing remain outside
+- The creator resolves comments in the app. Replacing a draft retires it and
+  moves unresolved notes to the successor, including those marked addressed.
+  Resolved notes stay on the old draft. Carry-over applies only to new
+  replacements. Previously retired drafts keep their notes. For carried notes,
+  anchors, `surface_frame` and `frameCommand` refer to the original draft
+  identified by `fromFileId`.
+  Publishing, cleanup, and external sharing remain outside
   the MCP tools. Independently installed agents can have broader filesystem
   access through their own shells.
 
@@ -341,7 +351,7 @@ plugin creates the project, resolves a paper edit and renders the cut.
 
 ### Thumbnail and slide graphic options
 
-**Copy to Release** retires the video's review draft. Its open notes stop counting as pending review, and the staged cut becomes the production's cover. Agents can still revise the staged cut. Retiring the last staged copy brings the draft back. Restore the draft from Review to stage another copy. After **Copy to Release** or adding a finished video directly, choose **Launch agent** to prepare the missing details. You can also choose **Not now**, open the staged video and select **Generate Publish Info** above the title options. The agent fills gaps up to three title options, a description and three thumbnail images. Save any edits first. The agent keeps your existing choices and leaves publication to you.
+**Copy to Release** retires the video's review draft. Its open notes stop counting as pending review, and the staged cut becomes the production's cover. Agents can revise the staged cut until a successor replaces it. Retiring the last staged copy brings the draft back unless it already has a successor. Restore the draft from Review to stage another copy. After **Copy to Release** or adding a finished video directly, choose **Launch agent** to prepare the missing details. You can also choose **Not now**, open the staged video and select **Generate Publish Info** above the title options. The agent fills gaps up to three title options, a description and three thumbnail images. Save any edits first. The agent keeps your existing choices and leaves publication to you.
 
 Without Canva, the agent uses the local thumbnail tools and frames from the staged cut. With [Canva connected](#connect-canva), it works on one editable design per release and adds both the edit link and images. **Edit in Canva** beside the thumbnails opens that design. If your connector only returns page previews, the agent can save them as local proofs. Download final artwork in Canva and use **Manage thumbnails** to replace those proofs. A design link alone still leaves the image slots open. If you connect after generating local thumbnails, use **Generate Publish Info** to add an editable design while keeping all three images. If a Canva operation fails, the agent is instructed to finish locally and explain what remains.
 

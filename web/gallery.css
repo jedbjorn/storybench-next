@@ -264,10 +264,15 @@ body:has(.ga-backdrop) {
 .ga-content .rv-note > div {
   display: grid;
 }
+.rv-jump span {
+  flex-wrap: wrap;
+}
 .rv-jump em {
+  font-style: normal;
+}
+.rv-jump em:not(.rv-from) {
   color: #246248;
   background: #def4e5;
-  font-style: normal;
 }
 .ga-retired {
   padding: 15px;

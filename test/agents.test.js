@@ -731,19 +731,22 @@ test('agents only receive actionable review feedback and can retire a verified p
   await assert.rejects(draft(main, { retired: true }, revision))
   const next = await create('Walkthrough 2')
   await draft(next, { previousId: main, format: 'long' })
-  assert.equal((await call('workspace_overview')).items[0].openFeedback, 0)
+  assert.equal((await call('workspace_overview')).items[0].openFeedback, 1)
   assert.equal((await get('feedback', { includeResolved: true, fileId: main })).total, 0)
-  assert.equal((await get('feedback', { includeResolved: true })).total, 2)
-  await assert.rejects(
-    call('address_feedback', {
-      projectId,
-      noteId: notes[0].id,
-      addressed: true,
-      revision: (await get('summary')).revision
-    })
-  )
+  assert.equal((await get('feedback', { includeResolved: true })).total, 3)
+  const current = await get('feedback', { fileId: next })
+  assert.deepEqual(current.items, [
+    { ...notes[0], fileId: next, fromFileId: main, path: 'Drafts/Video/Walkthrough 2.mp4' }
+  ])
+  await call('address_feedback', {
+    projectId,
+    noteId: notes[0].id,
+    addressed: true,
+    revision: current.revision
+  })
   await draft(main, { retired: false })
-  assert.equal((await get('feedback')).items[0].text, 'New opening')
+  assert.equal((await get('feedback')).total, 0)
+  assert.equal((await get('feedback', { includeResolved: true, fileId: next })).items[0].addressed, true)
   assert.equal((await get('files', { fileId: main })).items[0].title, 'Full tour')
   await draft(clip, { retired: true })
   const inventory = await get('files', { kind: 'draft', mode: 'video' })

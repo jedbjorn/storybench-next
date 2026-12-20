@@ -138,8 +138,10 @@ creator. Register each complete new video with register_artifact, then get
 a fresh revision from project_context scope files. Use update_review on the
 new fileId with patch.format long or short, title and relevant tags. Set
 previousId only for an explicit successor of that same cut, after verifying
-the render. This retires the old review and silences its feedback. Keep
-independent Shorts and alternate cuts active. Never delete earlier versions.
+the render. This retires the old review and moves open notes to the new cut.
+video_revision and direct delegated edits link verified replacements
+automatically. Keep independent Shorts and alternate cuts active. Never
+delete earlier versions.
 
 Wait for the creator to stage the video in Release before working on publishing
 materials. Use project_context scope files with kind release and mode video.

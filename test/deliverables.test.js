@@ -18,7 +18,7 @@ async function workspace(t) {
   return { store, id, add, read, folder: path.join(root, folder) }
 }
 
-test('Replacement preserves original feedback and never retires unrelated drafts or expires versions', async (t) => {
+test('Replacement moves unresolved feedback and never retires unrelated drafts or expires versions', async (t) => {
   const { store, id, add } = await workspace(t)
   const original = await add('first.mp4')
   const other = await add('independent.mp4')
@@ -26,10 +26,14 @@ test('Replacement preserves original feedback and never retires unrelated drafts
   await store.configure({ policy: { draftDays: 0, automatic: true } })
   assert.equal((await store.cleanup(true, 'automatic')).items.length, 0)
   const {
-    notes: [note],
+    notes: [note, resolved, independent],
     revision
   } = await store.update(id, {
-    notes: [{ fileId: original.id, text: 'Shorten opening', time: 3 }]
+    notes: [
+      { fileId: original.id, text: 'Shorten opening', time: 3, end: 4 },
+      { fileId: original.id, text: 'Done', resolved: true },
+      { fileId: other.id, text: 'Independent' }
+    ]
   })
   const addressed = await store.address(id, note.id, true, 'agent', revision)
   assert.equal(addressed.resolved, false)
@@ -49,18 +53,55 @@ test('Replacement preserves original feedback and never retires unrelated drafts
   const p = await new Store(store.root).get(id)
   assert.equal(p.files.find((f) => f.id === original.id).retired, true)
   assert.equal(p.files.find((f) => f.id === other.id).retired, false)
-  assert.deepEqual(p.notes, [addressed])
-  await assert.rejects(store.address(id, note.id, false), /active/)
+  const carried = { ...addressed, fileId: next.id, fromFileId: original.id }
+  assert.deepEqual(p.notes, [carried, resolved, independent])
+  assert.equal(summarizeLibraryProject(p).stats.open, 2)
   await assert.rejects(store.update(id, { notes: [] }), /Restore/)
   await assert.rejects(
-    store.update(id, { notes: [addressed, { fileId: original.id, text: 'New' }] }),
+    store.update(id, { notes: [...p.notes, { fileId: original.id, text: 'New' }] }),
     /Restore/
   )
   await assert.rejects(store.deliverable(id, original.id, { previousId: next.id }), /itself/)
   await assert.rejects(store.release(id, original.id), /active/)
   await store.deliverable(id, original.id, { retired: false })
-  assert.deepEqual((await store.update(id, { notes: [note] })).notes, [addressed])
+  await store.deliverable(id, next.id, { retired: true })
+  await assert.rejects(store.address(id, note.id, false), /active/)
+  await store.deliverable(id, next.id, { retired: false })
+  assert.deepEqual((await store.get(id)).notes, p.notes)
   assert.equal((await store.address(id, note.id, false)).addressed, false)
+  const updated = await store.update(id, {
+    notes: [
+      { ...carried, resolved: true, addressed: false, fromFileId: other.id },
+      resolved,
+      independent,
+      { fileId: next.id, text: 'New', fromFileId: other.id }
+    ]
+  })
+  assert.deepEqual(updated.notes[0], { ...carried, resolved: true, addressed: false })
+  assert.equal(updated.notes[3].fromFileId, undefined)
+})
+
+test('Only one successor can take open notes, keeping its own notes and explicit format', async (t) => {
+  const { store, id, add } = await workspace(t)
+  const original = await add('first.mp4')
+  const next = await add('second.mp4')
+  const other = await add('another.mp4')
+  await store.deliverable(id, original.id, { format: 'short' })
+  const { notes } = await store.update(id, {
+    notes: [
+      { fileId: original.id, text: 'Original' },
+      { fileId: next.id, text: 'Already here' }
+    ]
+  })
+  const patch = { previousId: original.id }
+  const linked = await store.deliverable(id, next.id, { ...patch, format: 'long' })
+  assert.equal(linked.format, 'long')
+  await store.deliverable(id, next.id, patch)
+  await store.deliverable(id, original.id, { retired: false })
+  await assert.rejects(store.deliverable(id, other.id, patch), /already replaced by second\.mp4/)
+  const project = await store.get(id)
+  assert.equal(project.files.find((f) => f.id === other.id).previousId, undefined)
+  assert.deepEqual(project.notes, [{ ...notes[0], fileId: next.id, fromFileId: original.id }, notes[1]])
 })
 
 test('Independent release packages retain chosen copy, images, caption, edits and publication history', async (t) => {
@@ -281,6 +322,17 @@ test('retiring a release preserves its draft and package and removes it from sta
   await assert.rejects(toggle(true), /staged/)
 })
 
+test('conflicting release formats leave an unclassified replacement unclassified', async (t) => {
+  const { store, id, add } = await workspace(t)
+  const cut = await add('cut.mp4')
+  await store.release(id, cut.id, { format: 'short' })
+  await store.deliverable(id, cut.id, { retired: false })
+  await store.release(id, cut.id, { format: 'long' })
+  const next = await add('cut-v2.mp4')
+  const linked = await store.deliverable(id, next.id, { previousId: cut.id })
+  assert.equal(linked.format, undefined)
+})
+
 test('Copy to Release retires a video review draft, keeps decks, and restores it with the last staged copy', async (t) => {
   const { store, id, add } = await workspace(t)
   const files = async () => new Map((await store.get(id)).files.map((f) => [f.id, f]))
@@ -299,6 +351,7 @@ test('Copy to Release retires a video review draft, keeps decks, and restores it
   await store.deliverable(id, long.id, { retired: false })
   const next = await add('cut-v2.mp4')
   await store.deliverable(id, next.id, { previousId: cut.id })
+  assert.equal((await files()).get(next.id).format, 'long')
   await store.deliverable(id, long.id, { retired: true })
   assert.equal((await files()).get(cut.id).retired, true)
   // Other review files keep their draft active.

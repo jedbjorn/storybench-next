@@ -13,7 +13,6 @@ import {
 } from './review-media.js'
 
 // Only transient player positions and unfinished notes stay in this tab.
-// A saved note belongs to its exact file even if a newer cut appears.
 const sessions = new Map()
 
 function drawBox(plane, box) {
@@ -79,11 +78,12 @@ export function mountReview(el, ctx) {
   }
   if (!retired) sessions.set(file.id, session)
   const notes = project.notes.filter((n) => n.fileId === file.id)
+  const anchored = notes.filter((n) => !n.fromFileId)
   el.innerHTML =
     header +
     `<section class="rv-layout${deck ? ' rv-live' : ''}">
     <div class="rv-left">
-      ${notes.some((n) => n.createdAt < file.changedAt) ? '<p class="rv-warning">This file changed on disk. Check earlier notes against the new content.</p>' : ''}
+      ${anchored.some((n) => n.createdAt < file.changedAt) ? '<p class="rv-warning">This file changed on disk. Check earlier notes against the new content.</p>' : ''}
       <div class="rv-player" tabindex="0" aria-label="Draft player">
         <div class="rv-stage">
           <div class="rv-frame">
@@ -167,17 +167,16 @@ export function mountReview(el, ctx) {
     const selected =
       !session.box &&
       session.range == null &&
-      notes.find((n) => n.id === session.selected && n.resolved === session.resolved && here(n))
+      notes.find(
+        (n) => n.id === session.selected && n.resolved === session.resolved && (n.fromFileId || here(n))
+      )
+    const review = { fileId: file.id, changedAt: file.changedAt ?? file.createdAt }
+    if (selected?.fromFileId) return { review, noteId: selected.id }
     const target = session.box || session.range != null ? anchor() : position()
     if (selected?.end != null) Object.assign(target, { time: selected.time, end: selected.end })
     const box = session.box || selected?.box
     return {
-      review: {
-        fileId: file.id,
-        changedAt: file.changedAt ?? file.createdAt,
-        ...target,
-        ...(box ? { box } : {})
-      },
+      review: { ...review, ...target, ...(box ? { box } : {}) },
       ...(selected ? { noteId: selected.id } : {})
     }
   })
@@ -199,7 +198,7 @@ export function mountReview(el, ctx) {
     if (preview) drawBox(plane, preview)
     else if (session.box && here(target)) drawBox(plane, session.box)
     else if (!drawing) {
-      const current = notes.filter((n) => n.box && n.resolved === session.resolved && here(n))
+      const current = anchored.filter((n) => n.box && n.resolved === session.resolved && here(n))
       const selected = current.find((n) => n.id === session.selected)
       for (const n of selected ? [selected] : current) drawBox(plane, n.box)
     }
@@ -283,7 +282,7 @@ export function mountReview(el, ctx) {
       session.resolved = note.resolved
       list()
     }
-    player.goto(note)
+    if (!note.fromFileId) player.goto(note)
     setDrawing(false)
     for (const card of el.querySelectorAll('.rv-note')) {
       const active = card.dataset.id === note.id
@@ -322,8 +321,12 @@ export function mountReview(el, ctx) {
       row.className = 'rv-note' + (session.selected === n.id ? ' is-active' : '')
       row.dataset.id = n.id
       const action = n.resolved ? 'Reopen' : 'Resolve'
+      const origin = n.fromFileId && project.files.find((f) => f.id === n.fromFileId)
+      const tag = n.fromFileId
+        ? `<em class="rv-from">From ${origin ? esc(draftName(origin)) : 'earlier draft'}</em>`
+        : ''
       row.innerHTML = `<button class="rv-jump"><span>${icon(n.box ? 'square-dashed' : video ? 'clock' : 'presentation', 14)}
-          ${esc(headerTime(n))}${n.addressed ? '<em>Addressed</em>' : ''}</span>${esc(n.text)}</button>
+          ${esc(headerTime(n))}${n.addressed ? '<em>Addressed</em>' : ''}${tag}</span>${esc(n.text)}</button>
         ${
           retired
             ? ''
@@ -442,7 +445,7 @@ export function mountReview(el, ctx) {
       files,
       toolbar: $('.rv-toolbar'),
       ctx,
-      notes,
+      notes: anchored,
       session,
       clock,
       jump,
