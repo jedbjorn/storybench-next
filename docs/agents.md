@@ -109,13 +109,15 @@ The moving filmstrip and elapsed time show activity. The animation pauses for de
 
 Native questions expire after five minutes. The MCP fallback waits up to 40 seconds to fit within client timeouts. Agents are instructed to finish with a plain-text question if interactive input is unavailable. A reply ending in a question mark or using the “Question for you” prefix pauses queued follow-ups. Send your answer first or explicitly resume. Failed and interrupted turns also pause the queue.
 
-Codex requests workspace write access for ordinary production work when the client reports no explicit sandbox selection and its requirements permit this. Explicit read-only settings, untrusted projects and managed profiles remain under CLI control. Claude Code routes permission requests through Storybench. OpenCode uses the installed client’s permission rules. A denied operation stays denied. Complete sign-in, interactive setup and elevated package installs in the appropriate client or terminal.
+Codex requests workspace write access for ordinary production work when the client reports no explicit sandbox selection and its requirements permit this. Explicit read-only settings, untrusted projects and managed profiles remain under CLI control. Claude Code routes permission requests through Storybench. OpenCode uses the installed client’s permission rules and sends each **ask** decision to Storybench for one-time approval. A declined request lets the agent continue without it. Storybench chats in OpenCode cannot create OpenCode automations, because they would run later without these approvals. A denied operation stays denied. Complete sign-in, interactive setup and elevated package installs in the appropriate client or terminal.
 
 ### Models and client updates
 
 The active preset’s **Main chat** role provides the defaults for new conversations. The chat bar shows the chosen client and model. The built-in role tries Sol in Codex, Sonnet in Claude Code, then Sol or Sonnet in OpenCode when available. It requests high effort when supported and otherwise uses the client’s setting. Storybench reads the installed clients’ model lists without sending a prompt. In the preset editor, choose **Client setting** for a model or effort to leave that choice to the CLI.
 
 To choose a different setup for one conversation, click the provider or model beside Send. Under **This chat**, choose **Provider**, **Model** and **Effort**. **Client setting** uses that provider’s default. Select **Follow preset** to clear your choice. Sending saves the selection with the chat on this desktop. Other chats and workers keep their settings. If a selected model becomes unavailable, choose another or follow the preset.
+
+Storybench requires OpenCode 2.x. Older versions show “Update OpenCode to 2.x”. Each turn starts a private OpenCode server on loopback with a random password and never connects to the OpenCode background service. OpenCode keeps its own sign-in and provider credentials. Storybench lists the same models as `opencode models`, for every provider connected in OpenCode, including free OpenCode models. Use `opencode auth login` to connect a provider, then refresh. If OpenCode cannot list models, the availability note shows why.
 
 You can change models within a provider. Switching providers requires **Start a new chat** because the original session belongs to its provider. You can reopen it from **Chat history**.
 
@@ -184,8 +186,11 @@ Check production dependencies and whether Whisper is cached before requesting an
 
 OpenCode users can run `storybench-next skills --root "/path/to/library"`. This copies
 two small launchers into the library's `.opencode/skills/` directory and preserves
-custom files. Start OpenCode **in that directory's library root** and use
-`opencode debug skill` to confirm `storybench-video` and `storybench-slides`.
+custom files. Start OpenCode **in that directory's library root**. To confirm
+`storybench-video` and `storybench-slides` without a model call, run
+`opencode api skill.list --param "location[directory]=$PWD"` in the library root.
+OpenCode 2 loads a directory's skills on its first request, so run it again if
+the first list is empty.
 Other clients can use the same skills directly through `pipeline_skill`. None of
 these launchers grants permission to run external commands or call providers.
 

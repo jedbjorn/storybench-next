@@ -5,9 +5,51 @@ import { copyFile, mkdtemp, mkdir, realpath, rm, symlink, readFile } from 'node:
 import { delimiter, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { windows } from './test-platform.js'
+
+// OpenCode 2 has no skill debug command. Ask a private server, which loads a
+// directory's skills after its first request. No model is called.
+async function openCodeSkills(executable, env, cwd) {
+  const password = randomBytes(16).toString('hex')
+  const child = spawn(executable, ['serve', '--hostname=127.0.0.1', '--port=0'], {
+    cwd,
+    env: { ...env, OPENCODE_PASSWORD: password, OPENCODE_SERVER_PASSWORD: password },
+    stdio: ['ignore', 'pipe', 'ignore'],
+    detached: !windows
+  })
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let buffer = ''
+      child.once('exit', () => reject(Error('OpenCode stopped before listening.')))
+      child.stdout.setEncoding('utf8').on('data', (chunk) => {
+        buffer += chunk.replace(/\x1b\[[0-9;]*m/g, '')
+        const match = /server listening on http:\/\/127\.0\.0\.1:(\d+)/.exec(buffer)
+        if (match) resolve(match[1])
+      })
+    })
+    const url =
+      'http://127.0.0.1:' + port + '/api/skill?location%5Bdirectory%5D=' + encodeURIComponent(cwd)
+    const authorization = 'Basic ' + Buffer.from('opencode:' + password).toString('base64')
+    let skills = []
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const response = await fetch(url, { headers: { authorization } })
+      skills = (await response.json()).data ?? []
+      if (skills.some((skill) => /^storybench-/.test(skill.id))) break
+      await delay(500)
+    }
+    return skills
+  } finally {
+    try {
+      if (windows) child.kill()
+      else process.kill(-child.pid)
+    } catch {
+      /* already stopped */
+    }
+  }
+}
 const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench onboarding ')))
 const output = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
 let browser, page, server
@@ -81,13 +123,12 @@ try {
     await page.locator('#view').innerText()
   )
   await page.screenshot({ path: join(output, 'native-plugins.png') })
-  const { stdout } = await promisify(execFile)(clis.opencode, ['debug', 'skill'], {
-    env,
-    cwd: root,
-    timeout: 30000
-  })
+  const skills = await openCodeSkills(clis.opencode, env, root)
   for (const name of ['storybench-video', 'storybench-slides']) {
-    assert.ok(stdout.includes(name))
+    assert.ok(
+      skills.some((skill) => skill.id === name && skill.path.includes('.opencode')),
+      JSON.stringify(skills.map((skill) => skill.id))
+    )
     assert.ok(
       (await readFile(join(root, '.opencode/skills', name, 'SKILL.md'), 'utf8')).includes(
         'pipeline_skill'
