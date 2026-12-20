@@ -1,3 +1,4 @@
+import { quotaDialog } from './quota.js'
 import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
@@ -324,7 +325,9 @@ const modes = { video: 'Video', slides: 'Slide deck' }
 function sampleButton() {
   return '<button class="btn" data-do="sample">' + icon('train-front', 16) + ' Try sample deck</button>'
 }
+const usageButton = `<button class="dg-entry usage-toggle" data-do="quota" aria-label="Provider usage" title="Provider usage">${icon('gauge', 16)} <span>Usage</span></button>`
 const agentButton = (scope) =>
+  usageButton +
   `<button class="btn agent-toggle" data-do="chat" aria-controls="agent-pane" title="Open ${scope} chat">${icon('messages-square', 16)} Agent</button>`
 function home(retired) {
   const onboarding =
@@ -615,6 +618,7 @@ async function render({ background = false } = {}) {
           ? agentSettings(data, id)
           : '<div id="view"></div>') +
     '</div></main>'
+  if (!app.querySelector('.usage-toggle')) $('.inner').insertAdjacentHTML('afterbegin', usageButton)
   let viewContext
   const selection = page === 'release' && sample ? new Set([sample.id]) : picked
   setupRail()
@@ -897,6 +901,8 @@ document.addEventListener('click', async (e) => {
     i = Number(id)
   const file = p?.files.find((x) => x.id === id)
   switch (action) {
+    case 'quota':
+      return quotaDialog({ api, modal, show })
     case 'updates':
       return updatesDialog({ api, show, modal })
     case 'skip-setup':

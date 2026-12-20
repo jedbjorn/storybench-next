@@ -202,7 +202,10 @@ function viewer(el, ctx, file) {
      <div class="ga-content"></div>
   </section></div>`
   const head = el.querySelector('.ga-head')
-  head.lastElementChild.before(document.querySelector('.agent-toggle'))
+  head.lastElementChild.before(
+    document.querySelector('.usage-toggle'),
+    document.querySelector('.agent-toggle')
+  )
   head.after(document.querySelector('#alert'))
   for (const sibling of document.querySelectorAll('.rail, .inner > :not(#view)')) sibling.inert = true
   const close = () => {

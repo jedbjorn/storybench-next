@@ -438,7 +438,7 @@ export function mountRelease(el, ctx, file) {
     </div>
   </div>`
   const head = el.querySelector('.ga-head')
-  head.append(document.querySelector('.agent-toggle'))
+  head.append(document.querySelector('.usage-toggle'), document.querySelector('.agent-toggle'))
   head.after(document.querySelector('#alert'))
   async function change(patch) {
     const save = (revision) => ctx.api('deliverable/' + project.id, { fileId: file.id, patch, revision })

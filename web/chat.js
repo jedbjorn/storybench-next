@@ -1,3 +1,4 @@
+import { confirmQuota } from './quota.js'
 import { displayMessage, displayTitle, packMessage, renderFiles } from './chat-files.js'
 import { questionPanel } from './chat-questions.js'
 import { renderUsage, usageCaption, usageMetrics } from './chat-usage.js'
@@ -783,7 +784,14 @@ export function createChat({ api, toast, refresh }) {
         body.expected = settings.selection()
         body.override = settings.override()
       }
-      const result = await send(action, body)
+      let result
+      try {
+        result = await send(action, body)
+      } catch (error) {
+        if (error.status !== 429 || !['send', 'resume-queue'].includes(action)) throw error
+        if (token !== epoch || !(await confirmQuota(error.message)) || token !== epoch) return
+        result = await send(action, { ...body, allowOverQuota: true })
+      }
       if (token !== epoch) return
       if (action === 'set-permissions') {
         toolPermissions = result.toolPermissions
@@ -1160,7 +1168,7 @@ export function createChat({ api, toast, refresh }) {
         !submitting &&
         !settings.checking() &&
         state &&
-        state.revision !== settings.revision()
+        (state.revision !== settings.revision() || settings.retryQuota())
       ) {
         showError()
         settings.preview(state)
