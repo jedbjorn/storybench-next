@@ -33,7 +33,7 @@ test('both native plugins initialize, resolve every step and respect the browser
       assert.equal(skill, join(base, 'skills', step, 'SKILL.md'))
       const body = readFileSync(skill, 'utf8')
       assert(body.includes('name: storybench-' + mode + '-' + step))
-      assert(body.length < 2500)
+      assert(body.replace(/\r?\n/g, '\r\n').length < 2500, skill)
     }
     const file = mode === 'video' ? 'demo.mov' : 'demo.pdf'
     const reader = referenceHandoff({ path: file, role: 'example' }).optional

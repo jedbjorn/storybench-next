@@ -15,11 +15,10 @@ Match the release format. A Short (release format `short`) gets portrait
 for a Short. Long videos keep 1280×720 (16:9). Check the dimensions of every image
 before registering it.
 
-Use Canva whenever connected unless the creator explicitly opts out.
-The lead follows the [editable guide](canva.md) for new images, revisions
-and missing links. Build editable pages in Canva without Canva AI or document imports. Follow the host tool permissions. Save the verified edit link in
-`canvaUrl`. Download missing images and keep existing ones when adding a link.
-If blocked, report pending work without local substitutes.
+Use connected Canva unless the creator opts out. Follow the [editable guide](canva.md)
+for new pages, revisions and missing links. Skip Canva AI and document imports.
+Save the verified edit link in `canvaUrl`. Keep existing images when adding a link.
+Report blockers without local substitutes.
 
 When disconnected or opted out, use [local JPG proofs](../publish/thumbnails.md)
 or `thumbnail_set.py` for custom `thumbnail-templates/layouts.json` sets. For
