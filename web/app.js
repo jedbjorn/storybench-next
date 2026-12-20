@@ -491,7 +491,10 @@ function canSync() {
   )
     return false
   if (page === 'home') return !$('#library input')?.value && !$('#library details[open]')
-  if (page === 'story') return !$('#arc-list:not([hidden]) #arc-preview > *, .production-menu[open]')
+  // A disk change can arrive between opening the options list and picking a
+  // story. Keep the focused list open even before it has a preview.
+  if (page === 'story')
+    return !$('#arcs:focus-within, #arc-list:not([hidden]) #arc-preview > *, .production-menu[open]')
   if (page === 'assets') return !$('.file-search input')?.value
   if (page === 'review' || page === 'release')
     return !!$('.ga-bar') && !$('.ga-bar input[type=search]')?.value
