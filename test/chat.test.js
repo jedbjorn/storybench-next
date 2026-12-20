@@ -560,6 +560,8 @@ test('Generate Publish Info follows Canva availability at execution and stays sc
     assert.match(prompt, /update_release/)
     assert.match(prompt, /thumbnailIds/)
   }
+  assert.match((await call({ action: 'read', id })).turns[0].reply, /missing editable Canva link/)
+  assert.match(calls[0].prompt, /attach-thumbnail-board/)
   assert.equal(calls[0].canva, '1')
   assert.match(calls[0].prompt, /canva tool as lead for all thumbnail creation and revisions/)
   assert.match(calls[0].prompt, /unless the creator explicitly opts out of Canva/)
@@ -567,7 +569,8 @@ test('Generate Publish Info follows Canva availability at execution and stays sc
   assert.match(calls[0].prompt, /canvaUrl/)
   assert.match(calls[0].prompt, /export-design/)
   assert.match(calls[0].prompt, /save-page/)
-  assert.match(calls[0].prompt, /Ask before uploading files/)
+  assert.match(calls[0].prompt, /Never use Canva AI/)
+  assert.doesNotMatch(calls[0].prompt, /Ask before uploading files/)
   assert.equal(calls[1].canva, undefined)
   assert.match(calls[1].prompt, /native thumbnail\.py/)
   assert.match(calls[1].prompt, /source local/)

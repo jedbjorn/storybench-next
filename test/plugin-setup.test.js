@@ -16,7 +16,7 @@ import {
 } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
-import { pluginSetup } from '../lib/plugin-setup.js'
+import { pluginSetup, refreshInstalledPlugins } from '../lib/plugin-setup.js'
 import { nativePlugin } from '../lib/agents.js'
 import { directoryLink, windows } from './test-platform.js'
 
@@ -64,9 +64,11 @@ function make(t, clients = [open], options = {}) {
       : {})
   }
   for (const path of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, root]) mkdirSync(path)
-  const call = (data) => pluginSetup({ home, root, env, clients, ...options }, data)
+  const config = { home, root, env, clients, ...options }
+  const call = (data) => pluginSetup(config, data)
+  const refresh = () => refreshInstalledPlugins(config)
   const run = (action) => call({ action, providers: clients.map((c) => c.id) })
-  return { env, home, root, base: join(home, '.local/share/storybench-next'), run, call }
+  return { env, home, root, base: join(home, '.local/share/storybench-next'), run, call, refresh }
 }
 
 function inventory(root) {
@@ -383,7 +385,9 @@ for (const id of ['codex', 'claude']) {
       skip: !executable && 'Set STORYBENCH_TEST_' + id.toUpperCase()
     },
     async (t) => {
-      const { base, env, run } = make(t, [{ id, name: id, executable }])
+      const packagePath = (name) => join(base, 'fixture-bundle', name)
+      const { base, env, run, refresh } = make(t, [{ id, name: id, executable }], { packagePath })
+      for (const name of names) cpSync(nativePlugin(name), packagePath(name), { recursive: true })
       const catalog = join(base, 'marketplace', id + '-native')
       const profile = id === 'codex' ? env.CODEX_HOME : env.CLAUDE_CONFIG_DIR
       const installed = (await run('install')).providers[0]
@@ -399,8 +403,78 @@ for (const id of ['codex', 'claude']) {
         assert(existsSync(join(target, 'resources/steps/setup/SKILL.md')))
       }
       assert((await run('install')).providers[0].installed)
+      const guide = join(packagePath(names[0]), 'SKILL.md')
+      writeFileSync(guide, readFileSync(guide, 'utf8') + '\nUpdated guide.\n')
+      assert.deepEqual(await refresh(), [])
+      const refreshed = (await run('status')).providers[0]
+      assert(refreshed.installed && !refreshed.updateAvailable, JSON.stringify(refreshed))
+      assert.notEqual(refreshed.versions, installed.versions)
       const removed = (await run('remove')).providers[0]
       assert(!removed.installed && !removed.managed && !removed.error, JSON.stringify(removed))
     }
   )
 }
+
+for (const id of ['codex', 'claude']) {
+  test(id + ' automatic refresh only updates enabled, unchanged, managed plugins', async (t) => {
+    let home
+    const packagePath = (name) => join(home, 'bundle', name)
+    const fixture = fakeSetup(t, id, { packagePath })
+    home = fixture.home
+    const { cli, run, refresh, profile } = fixture
+    for (const name of names)
+      for (const file of ['SKILL.md', 'skills/setup/SKILL.md', 'delegation.md', 'LICENSE', 'NOTICE'])
+        write(join(packagePath(name), file), name)
+    assert.deepEqual(await refresh(), [])
+    assert.deepEqual(cli.calls, [])
+    assert((await run('install')).providers[0].installed)
+    cli.calls.length = 0
+    await refresh()
+    assert.deepEqual(cli.calls, [])
+    const [video, slides] = names.map((name) => name + '@' + nativeMarket)
+    const before = cli.rows.get(video).version
+    const other = cli.rows.get(slides)
+    other.enabled = false
+    for (const name of names) write(join(packagePath(name), 'SKILL.md'), 'new ' + name)
+    cli.fail = video
+    assert.match((await refresh())[0], /Could not run/)
+    assert.equal(cli.rows.get(video).version, before)
+    cli.fail = undefined
+    assert.deepEqual(await refresh(), [])
+    const updated = cli.rows.get(video).version
+    assert.notEqual(updated, before)
+    assert.equal(cli.rows.get(slides), other)
+    assert.equal(other.enabled, false)
+    cli.rows.delete(slides)
+    const guide = join(
+      profile,
+      'plugins/cache',
+      nativeMarket,
+      names[0],
+      updated,
+      'skills',
+      names[0],
+      'SKILL.md'
+    )
+    write(guide, 'my edits')
+    write(join(packagePath(names[0]), 'SKILL.md'), 'newer')
+    await refresh()
+    assert.equal(readFileSync(guide, 'utf8'), 'my edits')
+    assert.equal(cli.rows.get(video).version, updated)
+    assert(!cli.rows.has(slides))
+  })
+}
+
+test('OpenCode automatic refresh skips removed or edited skills while updating managed guides', async (t) => {
+  const { root, base, refresh } = make(t)
+  const file = (name) => join(root, '.opencode/skills', name, 'SKILL.md')
+  const owned = Object.fromEntries(names.map((name) => [name, sha('previous')]))
+  write(join(base, 'opencode-' + sha(root) + '.json'), JSON.stringify({ owned }))
+  write(file(names[0]), 'previous')
+  assert.deepEqual(await refresh(), [])
+  checkEntryGuide(file(names[0]))
+  assert(!existsSync(file(names[1])))
+  write(file(names[1]), 'custom')
+  await refresh()
+  assert.equal(readFileSync(file(names[1]), 'utf8'), 'custom')
+})

@@ -87,5 +87,5 @@ register_artifact with option title and source local for a JPG proof or canva
 only for a genuine, locally saved Canva export. Include an approved Canva edit
 URL and one-based page if available.
 Use Canva for thumbnails whenever connected unless the creator explicitly opts out.
-Other slide graphics require opt-in for Canva. Never upload automatically. Share only explicitly approved artwork
+Other slide graphics require opt-in for Canva. Design the layouts yourself. Build native editable pages with Canva MCP. Use copy-design and edit-design, never PDFs, slide decks or flattened page uploads. Never use Canva AI or spend credits. Follow Storybench tool permissions without asking again for approved artwork. Share only explicitly approved artwork
 and public copy. The creator picks the option in Storybench. Keep alternatives.

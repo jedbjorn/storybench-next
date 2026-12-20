@@ -75,7 +75,7 @@ try {
     await page.getByLabel('Message agent').fill(text)
     await click('Send message')
   }
-  await page.goto(url + '/#p/' + projectId + '/review')
+  await page.goto(url + '/#p/' + projectId + '/review', { timeout: 30000 })
   await page.locator('.ga-open').first().click()
   await click('Next slide')
   await click('Agent')

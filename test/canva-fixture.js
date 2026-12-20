@@ -9,6 +9,7 @@ export function canvaFixture() {
       const url = new URL(input)
       const authorization = new Headers(init.headers).get('authorization')
       requests.push({ url: url.href, authorization, body: init.body })
+      if (url.pathname === '/fixture-artwork') return Response.json({ mediaId: 'Media' })
       if (url.hostname === 'media.canva.com') return new Response(Buffer.from('89504e470d0a1a0a', 'hex'))
       if (url.pathname === '/register') {
         if (fixture.blocked) return Response.json({ error: 'invalid_redirect_uri' }, { status: 400 })
@@ -36,7 +37,15 @@ export function canvaFixture() {
         return result({
           tools: fixture.empty
             ? []
-            : ['search-designs', 'upload-asset-from-url'].map((name) => ({
+            : [
+                'search-designs',
+                'upload-asset-from-url',
+                'create-design',
+                'generate-image',
+                'create-upload-url',
+                'read-design',
+                'import-design-from-url'
+              ].map((name) => ({
                 name,
                 inputSchema: { type: 'object' }
               }))

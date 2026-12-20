@@ -145,7 +145,14 @@ test('production lead discovers Canva operations without credentials and denied 
       await client.connect(new StdioClientTransport(run.mcp))
       const call = async (args) => client.callTool({ name: 'canva', arguments: { projectId, ...args } })
       const result = async (args) => JSON.parse((await call(args)).content[0].text)
-      assert.deepEqual(await result({}), ['search-designs', 'upload-asset-from-url', 'save-page'])
+      assert.deepEqual(await result({}), [
+        'search-designs',
+        'upload-asset-from-url',
+        'read-design',
+        'upload-artwork',
+        'attach-thumbnail-board',
+        'save-page'
+      ])
       const search = { operation: 'search-designs' }
       assert.deepEqual((await result(search)).inputSchema, { type: 'object' })
       assert.equal(
@@ -179,6 +186,7 @@ test('production lead discovers Canva operations without credentials and denied 
     403
   )
   const chat = (body) => api(body, 'chat/' + projectId)
+  await chat({ action: 'set-permissions', toolPermissions: 'ask' })
   let state = await chat({
     action: 'send',
     text: 'Find my Canva design',
@@ -188,9 +196,10 @@ test('production lead discovers Canva operations without credentials and denied 
   for (let i = 0; state.live && i < 120; i++) {
     const { id, approval } = state.live
     if (approval) {
-      assert.match(approval.title, /upload-asset/)
-      await chat({ action: 'approve', turn: id, request: approval.id, allow: false })
-      denied = true
+      assert.match(approval.title, /search-designs|upload-asset/)
+      const allow = approval.title.includes('search-designs')
+      await chat({ action: 'approve', turn: id, request: approval.id, allow })
+      denied ||= !allow
     }
     await delay(50)
     state = await chat({ action: 'read' })
@@ -224,4 +233,139 @@ test('Canva download references stay in one turn and never reveal signed URLs', 
   assert.equal(fake.requests.at(-1).authorization, null)
   await canva.action({ action: 'disconnect' }, 'http://127.0.0.1:4716')
   await assert.rejects(call(save, signal), { name: 'AbortError' })
+})
+
+test('Allow all runs repeated Canva uploads without prompts and excludes generation', async (t) => {
+  let projectId
+  const { api, store, fake, begin } = await fixture(t, async (run) => {
+    const client = new Client({ name: 'fixture', version: '1' })
+    try {
+      await client.connect(new StdioClientTransport(run.mcp))
+      const call = (operation) =>
+        client.callTool({
+          name: 'canva',
+          arguments: { projectId, operation, parameters: { url: 'https://example.org/photo' } }
+        })
+      for (const operation of [
+        'create-design',
+        'generate-image',
+        'create-video',
+        'import-design-from-url',
+        'unknown'
+      ])
+        assert.match((await call(operation)).content[0].text, /Unsupported Canva operation/)
+      await Promise.all([call('upload-asset-from-url'), call('upload-asset-from-url')])
+      run.onText('Done')
+    } finally {
+      await client.close()
+    }
+  })
+  projectId = (await store.create({ name: 'Studio', template: 'walkthrough' })).id
+  await (await begin()).callback()
+  const chat = (body) => api(body, 'chat/' + projectId)
+  let state = await chat({
+    action: 'send',
+    text: 'Upload the artwork',
+    surface: { mode: 'video', page: 'story' }
+  })
+  for (let i = 0; state.live && i < 120; i++) {
+    assert.equal(state.live.approval, undefined)
+    await delay(50)
+    state = await chat({ action: 'read' })
+  }
+  assert.equal(state.live, undefined)
+  assert.equal(state.turns[0].error, null)
+  assert.deepEqual(
+    fake.calls.map((call) => call.name),
+    ['upload-asset-from-url', 'upload-asset-from-url']
+  )
+})
+
+test('native board handoff reads committed text and saves its link and three matching previews once', async (t) => {
+  const { store, options, fake, begin } = await fixture(t)
+  const { id: projectId, folder } = await store.create({ name: 'Board', template: 'walkthrough' })
+  await (await begin()).callback()
+  await writeFile(join(store.root, folder, 'Drafts/Video/Cut.mp4'), 'fixture')
+  const draft = (await store.get(projectId)).files.find((f) => f.name === 'Cut.mp4')
+  const release = await store.release(projectId, draft.id)
+  const call = canvaService(store, options).forTurn()
+  const attach = () =>
+    call(
+      {
+        projectId,
+        operation: 'attach-thumbnail-board',
+        parameters: {
+          fileId: release.id,
+          design_id: 'Board',
+          headlines: ['Beach day', 'My AI team', 'Trust the agent?']
+        }
+      },
+      AbortSignal.timeout(10000)
+    )
+  const canvaUrl = 'https://www.canva.com/d/Saved'
+  const board = {
+    design_metadata: { id: 'Board', page_count: 3, urls: { edit_url: canvaUrl + '?private' } },
+    design_content: 'Template text',
+    thumbnails: [3, 1, 2].map((page) => ({
+      page,
+      url: 'https://media.canva.com/' + page + '.png?private'
+    }))
+  }
+  fake.response = { content: [], structuredContent: board }
+  await assert.rejects(attach(), /headline/)
+  const read = async () => (await store.get(projectId)).files.find((f) => f.id === release.id)
+  assert.equal((await read()).canvaUrl, undefined)
+  board.design_content = 'Beach day\nMy AI\nteam\nTrust the agent?'
+  fake.response = { content: [{ type: 'text', text: JSON.stringify(board) }] }
+  assert.equal((await attach()).missingPreviews, 0)
+  const saved = await read()
+  assert.equal(saved.canvaUrl, canvaUrl)
+  assert.equal(saved.thumbnailIds.length, 3)
+  await store.deliverable(projectId, release.id, { thumbnailId: saved.thumbnailIds[1] })
+  await attach()
+  const again = await read()
+  assert.deepEqual(again.thumbnailIds, saved.thumbnailIds)
+  assert.equal(again.thumbnailId, saved.thumbnailIds[1])
+  assert.deepEqual(
+    fake.requests.filter((r) => r.url.includes('media.canva.com')).map((r) => new URL(r.url).pathname),
+    ['/1.png', '/2.png', '/3.png']
+  )
+  assert.ok(fake.calls.every((c) => c.name === 'read-design' && !c.arguments.transaction_id))
+})
+
+test('upload-artwork keeps one-use URLs internal and refuses documents even if renamed', async (t) => {
+  const { store, options, fake, begin } = await fixture(t)
+  const { id: projectId, folder } = await store.create({ name: 'Artwork' })
+  await (await begin()).callback()
+  const call = canvaService(store, options).forTurn()
+  const png = Buffer.from('89504e470d0a1a0a', 'hex')
+  for (const [name, data] of [
+    ['layer.png', png],
+    ['deck.pdf', '%PDF'],
+    ['disguised.jpg', '%PDF']
+  ])
+    await writeFile(join(store.root, folder, 'Assets', name), data)
+  const { files } = await store.get(projectId)
+  const upload = (name) =>
+    call(
+      {
+        projectId,
+        operation: 'upload-artwork',
+        parameters: { fileId: files.find((f) => f.name === name).id }
+      },
+      AbortSignal.timeout(5000)
+    )
+  await assert.rejects(upload('deck.pdf'), /approved image/)
+  await assert.rejects(upload('disguised.jpg'), /PNG/)
+  assert.equal(fake.calls.length, 0)
+  fake.response = {
+    content: [],
+    structuredContent: { httpMethod: 'POST', uploadUrl: 'https://www.canva.com/fixture-artwork?secret' }
+  }
+  assert.deepEqual(await upload('layer.png'), { mediaId: 'Media' })
+  assert.deepEqual(fake.requests.at(-1).body, png)
+  assert.equal(fake.requests.at(-1).authorization, null)
+  fake.response.structuredContent.uploadUrl = 'https://invalid.example/fixture-artwork'
+  await assert.rejects(upload('layer.png'), /Could not confirm/)
+  assert.ok(!fake.requests.some((r) => r.url.includes('invalid.example')))
 })

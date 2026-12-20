@@ -206,7 +206,7 @@ test('pipeline bridge ignores external overrides and resolves native plugin path
     assert.equal(plan.configured, false)
     assert.match(plan.style.video, /No intro/)
     if (['thumbnails', 'publish', 'build'].includes(step)) {
-      assert.match(plan.handoff.join(' '), /Never upload automatically/)
+      assert.match(plan.handoff.join(' '), /Never use Canva AI/)
       assert.match(
         plan.handoff.join(' '),
         /Use Canva for thumbnails whenever connected unless the creator explicitly opts out/

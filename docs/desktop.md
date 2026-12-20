@@ -89,7 +89,9 @@ Open **Updates** in the sidebar. Storybench checks public GitHub releases when y
 Save your work, let exports finish and close external agents using Storybench. The server blocks installation during active in-app chat, uploads and ZIP exports. It cannot see work in another process. Keep a backup of your library.
 
 * **Windows** checks the release signature, file digest and timestamped **AnJ Arch-Tech LLC** publisher before closing the tray and opening Setup. Finish the wizard and reopen the app. If you cancel, reopen your existing installation.
-* **macOS and Arch Linux** verify the signed manifest and download digest, then build the source release in a new directory using your installed tools and npm. Quit and reopen Storybench from Applications to switch. Refresh old tabs. Your Git checkout, external plugins and library stay in place.
+* **macOS and Arch Linux** verify the signed manifest and download digest, then build the source release in a new directory using your installed tools and npm. Quit and reopen Storybench from Applications to switch. Refresh old tabs. Your Git checkout and library stay in place.
 * **Development checkouts and standalone Windows CLI sessions** show release links. Update these manually using the instructions above.
+
+When you reopen the updated app, it refreshes [installed Storybench plugins](native-plugins.md#plugin-updates-between-releases) in your connected clients automatically.
 
 If the check fails, retry when GitHub is reachable. If verification fails, keep your current version and check the published release. A failed transfer leaves the existing app in place. To recover after an installation problem, reinstall a known good release and reopen your library. There is no automatic rollback.
