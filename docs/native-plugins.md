@@ -34,7 +34,12 @@ plugin release for sessions that already started. If the files change on disk
 or the app is updated, Storybench returns to the plugins bundled with the app.
 A source checkout always uses its own `plugins/` folder.
 
-After a plugin update, choose **Update** for each CLI in **Agents → Plugins**.
+Storybench automatically refreshes managed CLI plugins after a plugin update
+and when you open the updated desktop app. It checks the current Codex and
+Claude Code profiles and the current library’s OpenCode skills. Disabled,
+removed and locally edited copies stay untouched. Reopen external sessions
+to use new versions. If a client is unavailable, Storybench retries on the
+next launch. Check **Agents → Plugins** for status.
 
 ## Manage productions
 

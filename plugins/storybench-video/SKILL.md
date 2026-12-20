@@ -155,7 +155,7 @@ For Generate Publish Info, fill missing slots for three distinct thumbnail
 images. A Short's thumbnails are portrait 1080×1920; long videos are 1280×720.
 Use Canva for thumbnails whenever connected unless the creator explicitly opts out.
 Use native tools when disconnected or opted out. In Canva, reuse or create one editable design per release. Send only public
-copy and approved artwork. Ask before uploading files. Save and return the
+copy and approved artwork. Design the layouts yourself. Build native editable pages with Canva MCP. Use copy-design and edit-design, never PDFs, slide decks or flattened page uploads. Never use Canva AI or spend credits. Follow Storybench tool permissions without asking again for approved artwork. Save and return the
 verified edit link in canvaUrl and download the individual pages. If exports
 fail, keep the link, use available previews and report any gaps.
 

@@ -17,7 +17,7 @@ before registering it.
 
 Use Canva whenever connected unless the creator explicitly opts out.
 The lead follows the [editable guide](canva.md) for new images, revisions
-and missing links. Ask before uploads. Save the verified edit link in
+and missing links. Build editable pages in Canva without Canva AI or document imports. Follow the host tool permissions. Save the verified edit link in
 `canvaUrl`. Download missing images and keep existing ones when adding a link.
 If blocked, report pending work without local substitutes.
 

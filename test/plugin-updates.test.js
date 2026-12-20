@@ -320,3 +320,18 @@ test('installed bundles activate for the matching installed app and fall back wh
   writeFileSync(join(pluginHome(dir), 'active.json'), '{')
   assert.equal(activePlugins(options), null)
 })
+
+test('only an activated plugin bundle refreshes clients and client failures leave the bundle active', async () => {
+  const events = []
+  const f = fixture({
+    installPluginFiles: () => events.push('activated'),
+    refreshPlugins: () => {
+      events.push('refreshed')
+      return ['Client unavailable']
+    }
+  })
+  await f.check()
+  assert.deepEqual(events, [])
+  assert.deepEqual(await f.install(), { plugins: version, warnings: ['Client unavailable'] })
+  assert.deepEqual(events, ['activated', 'refreshed'])
+})

@@ -26,13 +26,14 @@ function pluginSection({ api, modal }, plugins) {
     box.querySelector('[data-plugins]').onclick = async () => {
       box.innerHTML = '<p>Downloading and verifying the plugins…</p>'
       try {
-        const { plugins: version } = await api('updates', {
+        const { plugins: version, warnings = [] } = await api('updates', {
           action: 'install-plugins',
           confirm: true,
           version: plugins.version
         })
         box.innerHTML = `<strong>Plugins ${label(version)} installed</strong>
-          <p>New agent sessions use them now. If you installed the plugins in an external CLI, update them in Connect agents.</p>`
+          <p>New agent sessions use them now. Storybench refreshes managed CLI plugins automatically.</p>
+          ${warnings.map((message) => `<p role="alert">${esc(message)} Storybench will retry on launch.</p>`).join('')}`
       } catch (error) {
         box.innerHTML = `<p role="alert">${esc(error.message)}</p>`
       }
@@ -69,7 +70,7 @@ export async function updatesDialog({ api, show, modal }) {
         '<p>Automatic installation is unavailable for this build. Follow the setup instructions in the release notes.</p>'
       return
     }
-    panel.innerHTML += `<p>Save your work, finish exports and close external agent sessions first. Your library stays in place.</p>
+    panel.innerHTML += `<p>Save your work, finish exports and close external agent sessions first. Your library stays in place. Storybench refreshes managed CLI plugins when you reopen the app.</p>
       <p>${windows ? 'Storybench will verify the signed installer, quit and open Windows Setup.' : 'Storybench will verify the download and install it alongside this version. Quit and reopen the desktop app to switch.'}</p>
       <footer><button class="btn" data-do="close">Later</button><button class="btn primary">Update now</button></footer>`
     panel.querySelector('.primary').onclick = async () => {

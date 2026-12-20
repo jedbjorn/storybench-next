@@ -1,64 +1,26 @@
 # Canva production
 
 Use Canva for thumbnails whenever connected unless the creator explicitly opts out.
-Use the connected Canva app or MCP for both new images and revisions.
-Ask before uploading files.
-Never use a public intermediary for a file. No credentials belong in the channel or ZIP.
+Build each release as one editable Canva design with three pages. Use the
+Storybench canva tool as lead. Follow the host tool permissions for approved
+artwork. Never use Canva AI, spend credits, upload documents or flatten the
+thumbnail into a single image. Never send footage, transcripts or private data.
 
-1. Read the channel's guide, master page map and portrait library. Check the connector's
-   current tools. Inspect the relevant pages or local examples. The configured master,
-   example designs and shared headshots are read-only references for episode work.
-2. Keep the same episode's revision history in its edit folder. If an edit link or
-   pending import already exists, check it before retrying. Avoid duplicate designs.
-3. For channels with `thumbnail-templates/layouts.json`, prefer a single multi-page static HTML
-   ZIP from the episode command below. Without layouts, make [classic proofs](../publish/thumbnails.md)
-   and use the design creation tool in step 4 if available. Preview
-   locally. Only include the public-facing words and reviewed JPEG or PNG crops. Check
-   for sensitive metadata too. Exclude source videos, personal identifiers, working
-   paths, raw stills, transcripts and the profile. Never attach the entire workspace.
-4. Import that ZIP as a new YouTube thumbnail design (a 1080×1920 portrait design for a Short) through the supported local file
-   input. Give it a topic and revision. If the host only supports remote references,
-   use existing Canva media and the design creation tool with the relevant master as
-   a style reference. Specify a real presenter and evidence by asset ID, exact words,
-   placement and separate editable layers. Follow tool-specific previews, approvals
-   and job instructions. Never substitute stock people, invented results or a fake UI.
-5. File the episode in `canva.drafts`. If unavailable use the configured folder or
-   leave the new design in place and report its location. Read back page count, 1280×720
-   dimensions (1080×1920 for a Short), text, media slots and the edit link. Inspect rendered previews if possible.
-   Record the design ID, page-to-option mapping and evidence in the episode edit notes.
-6. Save and return the verified edit link. Export each required page separately as PNG
-   or JPG and check it. If exports are unavailable, download page previews when possible
-   and label them as local proofs. Only call an actual export a Canva export.
-   Never post, change shared masters, publish an organization-wide template or delete
-   a remote design as part of routine cleanup.
-
-If blocked, explain the limitation and keep any pending import package in the
-episode's `edit/` folder for retry. Deliver local renders only on explicit request.
-
-## One editable file for multiple ideas
-
-```sh
-python3 "$P/thumbnail_set.py" "$B" work/thumbnail-v1 --episode edit/thumbnail-v1.json
-```
-
-The spec is a list of objects in review order. Each has a short public-facing `title`
-for the Canva page, a `layout` key, and `fields` for every slot. Example for one page
-of a channel with a discussion master, with relative paths starting at the spec folder.
-
-```json
-[
-  {"title":"A / Practical value","layout":"discussion",
-   "fields":{"portrait":"../thumbnails/headshot.jpg","line1":"Is it","line2":"worth it?","line3":"A week with the tool"}}
-]
-```
-
-For custom composition, include a new `bg` hex colour and a full ordered `layers` array
-on that page. For a Short, set `"canvas": [1080, 1920]` on the page or layout. All pages
-of one set share a canvas. Start from the channel layout JSON. Adjust the placement, number of slots
-and type to suit the episode. The base layout remains unchanged. Each box is
-`[left,top,width,height]` in pixels. A solid needs `color`. An image needs `slot` and
-`file` set to an empty string, with the path in fields. Text needs `slot`, empty `text`,
-`x,y,w,size`, font role `font`, booleans `bold,italic`, tracking in pixels `k` and
-`color`. Use one slot per line. Use pre-cropped media matching the box ratio. Keep
-each element inside the canvas. Check the actual proof after editing. The renderer
-allows deliberate overlaps and cannot judge graphic quality or factual accuracy.
+1. Find the release board or an unfinished copy first. Otherwise search for the
+   channel thumbnail master. Use copy-design with three suitable page numbers.
+   Keep the master untouched. Prefer autofill-design into a new design when
+   the source has matching fillable fields. Never overwrite the source.
+2. Open the copy with read-design and open_transaction. Inspect the elements.
+   Use edit-design to change the title, replace sample text, position and crop
+   separate artwork, and make each option distinct. Use approved Canva media or
+   use upload-artwork with each approved image fileId. Keep headlines as native text.
+3. Check all three previews, dimensions and wording. Follow Canva's save
+   requirements. Read the saved design outside the transaction. A draft,
+   unchanged master copy or media upload is incomplete.
+4. For a staged video, call attach-thumbnail-board with fileId, design_id and
+   headlines (the exact three editable headlines in order). Verify canvaUrl and
+   three thumbnailIds on the release. Return the edit link. If the operation is
+   unavailable, use update_release with the verified design_metadata.urls.edit_url
+   and page previews from the same saved board. Keep existing creator choices.
+5. Report any missing link or previews. Resume on the same design. Never
+   publish, delete a design, or sync later manual edits without a request.
