@@ -45,3 +45,22 @@ export function quotaDialog({ api, modal, show }) {
   modal.addEventListener('close', () => clearTimeout(timer), { once: true })
   load(true)
 }
+
+export function confirmQuota(message) {
+  const dialog = document.createElement('dialog')
+  dialog.setAttribute('aria-labelledby', 'quota-confirm-title')
+  dialog.innerHTML = `<form method="dialog">
+    <h2 id="quota-confirm-title">Usage limit reached</h2>
+    <p>${esc(message)}</p>
+    <p>This turn and its delegated workers can use the remaining quota. The cutoff applies again on the next message.</p>
+    <footer><button autofocus class="btn" value="cancel">Cancel</button><button class="btn primary" value="continue">Continue once</button></footer>
+  </form>`
+  document.body.append(dialog)
+  return new Promise((resolve) => {
+    dialog.onclose = () => {
+      dialog.remove()
+      resolve(dialog.returnValue === 'continue')
+    }
+    dialog.showModal()
+  })
+}

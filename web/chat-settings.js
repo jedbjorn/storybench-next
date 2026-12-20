@@ -206,9 +206,11 @@ export function clientSettings({
       const data = await send('catalog', { refresh: force, discoverLead: true, override })
       if (token !== serial) return
       catalog = data
+      if (data.overQuota) retryQuotaAt = Date.now() + 30000
       state = data.state
       client.textContent = data.name
       label.textContent = [data.model || 'Client setting', data.effort].filter(Boolean).join(' · ')
+      if (data.overQuota) label.textContent += ' · At limit'
       label.title = label.textContent
       status.textContent = data.name + ' ' + (data.version || '· version unavailable')
       status.title = data.executable

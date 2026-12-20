@@ -66,6 +66,8 @@ Storybench checks each role against installed clients and picks its first eligib
 
 Open **Usage** beside **Agent** to see reported percentages and local reset times. Storybench checks Codex and Claude Code before routing new work. At 90% used in any applicable window, it skips the provider or just the affected model (such as Fable). It tries remaining approved choices in order. OpenCode is exempt. Running turns and workers finish, even if they cross 90%.
 
+If every eligible choice reaches the cutoff, send your message to see the proposed agent. **Continue once** allows that turn and its delegated workers to use the remaining quota. **Cancel** keeps your draft. Each subsequent message needs a fresh decision while the limit applies.
+
 Readings are cached for up to 30 seconds and expire at reset. The dialog refreshes automatically while open. When usage drops below 90%, the choice becomes eligible again. An explicit selection stays pinned. Existing chats stay with their original provider, so switching providers requires a new chat. If usage is unavailable, normal routing continues.
 
 Codex reports limits through its local app server. For Claude Code subscriptions, Storybench uses the CLI's OAuth token from the environment or local credentials file to request usage directly from Anthropic. It does not refresh credentials or send them to the browser. Keychain-only sign-ins and custom API providers may have no reading.
