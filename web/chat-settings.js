@@ -87,6 +87,7 @@ export function clientSettings({
   const buttons = [...panel.querySelectorAll('.agent-presets [data-preset]')]
   let catalog,
     override,
+    retryQuotaAt = Infinity,
     serial = 0,
     checking = false,
     locked = false,
@@ -176,6 +177,7 @@ export function clientSettings({
   function preview(next, force = false) {
     const token = ++serial
     const focused = document.activeElement
+    retryQuotaAt = Infinity
     state = next
     catalog = undefined
     update.hidden = true
@@ -213,7 +215,9 @@ export function clientSettings({
       update.hidden = !data.update
     } catch (error) {
       if (token !== serial) return
-      label.textContent = status.textContent = 'Client unavailable'
+      if (error.status === 429) retryQuotaAt = Date.now() + 30000
+      label.textContent = status.textContent =
+        error.status === 429 ? 'Usage limit reached' : 'Client unavailable'
       report(error.message)
     } finally {
       if (token === serial) {
@@ -281,6 +285,7 @@ export function clientSettings({
     override: () => override,
     provider: () => catalog?.id,
     checking: () => checking || changing,
+    retryQuota: () => Date.now() >= retryQuotaAt,
     revision: () => state?.revision,
     ready: () => lookup,
     cancel() {

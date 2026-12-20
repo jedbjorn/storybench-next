@@ -1160,7 +1160,7 @@ export function createChat({ api, toast, refresh }) {
         !submitting &&
         !settings.checking() &&
         state &&
-        state.revision !== settings.revision()
+        (state.revision !== settings.revision() || settings.retryQuota())
       ) {
         showError()
         settings.preview(state)

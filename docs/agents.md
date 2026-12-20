@@ -62,6 +62,14 @@ The [video iteration workflow](iteration.md) checks all required routes before s
 
 Storybench checks each role against installed clients and picks its first eligible choice. To use a different agent for one job, name it in chat, for example “use Opus for the story options”. The lead can run any choice listed in the active preset, from any role, without reordering it. A model outside the preset needs **Edit presets** first. The lead can run two workers at once. Workers use their own client accounts and quota and may share production content with those providers. If a worker fails after starting, check its report and any file changes before requesting a fresh attempt.
 
+### Provider usage
+
+Open **Usage** beside **Agent** to see reported percentages and local reset times. Storybench checks Codex and Claude Code before routing new work. At 90% used in any applicable window, it skips the provider or just the affected model (such as Fable). It tries remaining approved choices in order. OpenCode is exempt. Running turns and workers finish, even if they cross 90%.
+
+Readings are cached for up to 30 seconds and expire at reset. The dialog refreshes automatically while open. When usage drops below 90%, the choice becomes eligible again. An explicit selection stays pinned. Existing chats stay with their original provider, so switching providers requires a new chat. If usage is unavailable, normal routing continues.
+
+Codex reports limits through its local app server. For Claude Code subscriptions, Storybench uses the CLI's OAuth token from the environment or local credentials file to request usage directly from Anthropic. It does not refresh credentials or send them to the browser. Keychain-only sign-ins and custom API providers may have no reading.
+
 The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
 
 ### What happens while a worker runs

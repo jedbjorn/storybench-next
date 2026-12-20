@@ -449,3 +449,45 @@ body:has(.dg-save) .toast {
   font-weight: 400;
   margin-top: 4px;
 }
+.usage-toggle {
+  background: transparent;
+  border: none;
+  flex: none;
+}
+.dg-entry + .usage-toggle,
+.actions .usage-toggle {
+  margin-left: 0;
+}
+.inner > .usage-toggle {
+  float: right;
+}
+.quota section {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.quota h3 {
+  margin: 0;
+}
+.quota-window {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.quota-window b {
+  float: right;
+}
+.quota-window progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 6px 0;
+  accent-color: #29785f;
+}
+.quota-window small,
+.quota p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.quota-window.blocked :is(b, small, progress) {
+  color: var(--accent);
+  accent-color: var(--accent);
+}
