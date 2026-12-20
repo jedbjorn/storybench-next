@@ -9,8 +9,8 @@ import { createMcp } from '../lib/mcp.js'
 import { Store } from '../lib/store.js'
 import { fixture, inputs, score } from './video-fixture.js'
 import { loadVideoTimeline } from '../lib/video-timeline.js'
-import { focusRows, outputMap, affectedSegments } from '../lib/video-revision.js'
-import { planIteration } from '../lib/video-workflow.js'
+import { focusRows, outputMap, affectedSegments, reviseVideo } from '../lib/video-revision.js'
+import { finishStage, planIteration } from '../lib/video-workflow.js'
 
 test('output focus honors half-open frame boundaries, repeats, inserts and removals', () => {
   const a = { id: 'a', src: [6, 6.52] },
@@ -84,8 +84,13 @@ test('reuse a grounded brief across revisions, reject unsafe edits before commit
   const file = join(folder, original.path)
   const copy = readFileSync(file)
   const from = 'before'
+  await store.deliverable(projectId, original.fileId, { format: 'short' })
+  const { notes } = await store.update(projectId, {
+    notes: [{ fileId: original.fileId, text: 'Tighten', time: 4.4 }]
+  })
   const { data: focus } = await invoke('video_revision', { from, start: 4.4 })
   assert.equal(focus.items.length, 1)
+  assert.deepEqual(focus.items[0].feedback, [notes[0].id])
   assert.equal(focus.items[0].id, 's2')
   assert.equal(focus.items[0].previous, 's1')
   const plan = await planIteration(
@@ -115,10 +120,18 @@ test('reuse a grounded brief across revisions, reject unsafe edits before commit
     patches: [{ id: 's1', src: [5.75, 9.4] }]
   })
   assert.equal(flagged.rendered, false)
+  const fileById = async (id) => (await store.get(projectId)).files.find((f) => f.id === id)
+  assert.equal((await fileById(original.fileId)).retired, false)
   assert.equal(loadVideoTimeline(folder, 'before').revision, 1)
   const args = { from, name: 'after', patches: [{ id: 's1', src: [5.4, 9.4] }] }
   const { data: revised } = await invoke('video_revision', args)
   assert.equal(revised.registered, true)
+  assert.equal((await fileById(original.fileId)).retired, true)
+  assert.equal((await fileById(revised.fileId)).previousId, original.fileId)
+  assert.equal((await fileById(revised.fileId)).format, 'short')
+  const { data: inspected } = await invoke('video_revision', { from: 'after' })
+  assert.equal(inspected.openNotes, 1)
+  assert.ok(inspected.items.every((row) => !row.feedback))
   assert.equal(revised.briefRevision, 1)
   assert.deepEqual(revised.reuse, { reused: 4, encoded: 1, total: 5 })
   assert.deepEqual(revised.reviewIds, ['s1', 's2'])
@@ -161,13 +174,37 @@ test('reuse a grounded brief across revisions, reject unsafe edits before commit
     scope: 'fix',
     request: 'Move s4 to the front, same timing.'
   }
+  const release = await store.release(projectId, revised.fileId)
+  await store.deliverable(projectId, release.id, { consumed: true })
+  await assert.rejects(planIteration(folder, await store.get(projectId), move), /active or staged/)
+  await store.deliverable(projectId, release.id, { consumed: false })
   const movePlan = await planIteration(folder, await store.get(projectId), move)
   assert.deepEqual(movePlan.roles, ['bulk', 'review'])
-  const { data: moved } = await invoke('video_revision', {
-    from: move.from,
-    name: move.name,
-    patches: [{ id: 's4', after: null }]
-  })
+  const moved = await reviseVideo(
+    store,
+    { projectId, from: move.from, name: move.name, patches: [{ id: 's4', after: null }] },
+    {},
+    'bulk'
+  )
+  assert.equal((await fileById(moved.fileId)).previousId, undefined)
+  await finishStage(
+    movePlan,
+    { project: projectId, info: { role: 'bulk', report: 'Done' } },
+    store,
+    folder
+  )
+  assert.equal((await fileById(revised.fileId)).retired, true)
+  assert.equal((await fileById(moved.fileId)).previousId, revised.fileId)
+  assert.equal((await fileById(moved.fileId)).format, 'short')
+  await assert.rejects(
+    planIteration(folder, await store.get(projectId), { ...move, name: 'branch' }),
+    /already replaced by moved\.mp4/
+  )
+  await store.deliverable(projectId, release.id, { retired: true })
+  assert.equal((await fileById(revised.fileId)).retired, true)
+  assert.deepEqual((await store.get(projectId)).notes, [
+    { ...notes[0], fileId: moved.fileId, fromFileId: original.fileId }
+  ])
   assert.deepEqual(moved.reuse, { reused: 5, encoded: 0, total: 5 })
   assert.equal(score(folder, before, 'moved', [9, 1, 4, 17, 11]).pass, true)
   const { data: movedReview } = await invoke('video_review', { name: move.name })

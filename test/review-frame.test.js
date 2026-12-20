@@ -5,6 +5,10 @@ import { promisify } from 'node:util'
 import { mkdtemp, rm, stat, symlink, writeFile, readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { handoff } from '../lib/chat-context.js'
+import { createMcp } from '../lib/mcp.js'
 import { Store } from '../lib/store.js'
 import { reviewFrame } from '../lib/review-frame.js'
 import { runtimeEnv } from '../lib/platform.js'
@@ -28,7 +32,7 @@ async function fixture(t) {
     const p = await store.update(id, { notes: [{ fileId: draft.id, text: 'Check this', ...props }] })
     return (output) => reviewFrame(store.root, id, p.notes[0].id, output)
   }
-  return { dir, annotate, store }
+  return { dir, annotate, store, id }
 }
 
 async function pixels(file) {
@@ -41,7 +45,7 @@ async function pixels(file) {
 }
 
 test('extracts the start of a video range, marks its normalized box and protects existing files', async (t) => {
-  const { dir, annotate, store } = await fixture(t)
+  const { dir, annotate, store, id } = await fixture(t)
   const file = path.join(dir, 'footage.mp4')
   await run('ffmpeg', [
     '-v',
@@ -71,6 +75,11 @@ test('extracts the start of a video range, marks its normalized box and protects
     file
   ])
   const extract = await annotate(file, { time: 1.2, end: 1.8, box })
+  // The replacement has no decodable frames. The mark belongs to the original.
+  const replacement = path.join(dir, 'next.mp4')
+  await writeFile(replacement, 'new cut')
+  const next = await store.addFile(id, { kind: 'draft', mode: 'video' }, replacement)
+  await store.deliverable(id, next.id, { previousId: (await store.get(id)).notes[0].fileId })
   const output = path.join(dir, 'note.png')
   assert.equal(await extract(output), output)
   if (!windows) assert.equal((await stat(output)).mode & 0o077, 0)
@@ -78,6 +87,37 @@ test('extracts the start of a video range, marks its normalized box and protects
   assert.ok(pixel(32, 32).every((n) => n > 230))
   const [r, g, b] = pixel(16, 26)
   assert.ok(r > 210 && g < 95 && b < 95)
+  const project = await store.get(id)
+  const queued = {
+    mode: 'video',
+    page: 'review',
+    review: { fileId: next.id, changedAt: next.createdAt },
+    noteId: project.notes[0].id
+  }
+  const { review } = handoff(project, store.projectFolder(id), queued)
+  const server = createMcp(store.root, id, review)
+  const client = new Client({ name: 'carried-frame', version: '1' })
+  t.after(() => Promise.all([client.close(), server.close()]))
+  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverSide)
+  await client.connect(clientSide)
+  const frame = await client.callTool({ name: 'surface_frame', arguments: {} })
+  assert.equal(frame.content[0].data, await readFile(output, 'base64'))
+  const checkStale = async () => {
+    const resumed = handoff(await store.get(id), store.projectFolder(id), queued)
+    assert.equal(resumed.review, undefined)
+    const context = JSON.parse(resumed.brief.split('\n')[1])
+    assert.equal(context.draft, undefined)
+    assert.equal(context.feedback, undefined)
+  }
+  await store.deliverable(id, next.id, { retired: true })
+  await checkStale()
+  await store.deliverable(id, next.id, { retired: false })
+  const final = await store.addFile(id, { kind: 'draft', mode: 'video' }, replacement)
+  await store.deliverable(id, final.id, { previousId: next.id })
+  await checkStale()
+  await store.deliverable(id, next.id, { retired: false })
+  await checkStale()
   await assert.rejects(extract(output), /EEXIST/)
   await assert.rejects(extract(path.join(store.root, 'preview.png')), /outside the library/)
   const link = path.join(dir, 'alias')

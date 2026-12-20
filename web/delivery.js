@@ -83,7 +83,7 @@ export function editDetails(file, ctx, copy) {
     ${
       prior.length
         ? `<label>Replaces<select name="previousId"><option value="">Independent draft</option>${prior.map((f) => option(f)).join('')}</select>
-      <small>Linking a previous draft retires it and keeps its notes.</small></label>`
+      <small>Linking a previous draft retires it and moves its open notes here.</small></label>`
         : ''
     }
     ${copy ? '<p>Keep a separate copy for delivery. The original draft and its feedback stay in Review.</p>' : ''}

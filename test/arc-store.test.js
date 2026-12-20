@@ -595,7 +595,7 @@ test('iteration planning requires a transcript for a draft that uses audio', asy
     format: 1,
     settings: { name: from, timeline: from, revision: 1, width: 64, height: 64, fps: 25 },
     timelineFingerprint: createHash('sha256').update(JSON.stringify(version)).digest('hex'),
-    sha256: '0'.repeat(64),
+    sha256: createHash('sha256').update('fixture draft identity').digest('hex'),
     frames: 25,
     cuts: [{ id: 'one', src: [0, 1], frames: [0, 25], masks: [], mute: false }],
     audio: 'source',
