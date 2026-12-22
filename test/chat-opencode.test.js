@@ -583,8 +583,16 @@ nativeFixtureTest('OpenCode reports advancing hidden work and ignores repeat sna
 nativeFixtureTest('OpenCode counts each finished step once and ignores session totals', async (t) => {
   const { input, output } = await fake(t)
   input.env.TEST_USAGE = '1'
-  const usage = []
-  await runOpenCode({ ...input, onUsage: (snapshot) => usage.push(snapshot) })
+  const usage = [],
+    requests = []
+  await runOpenCode({
+    ...input,
+    onUsage: (snapshot) => usage.push(snapshot),
+    onRequest: (request) => requests.push(request)
+  })
+  const sum = (key) => requests.reduce((total, request) => total + request[key], 0)
+  assert.deepEqual(['input', 'cached', 'write', 'output'].map(sum), [30, 25, 2, 17])
+  assert.ok(requests.every((request) => request.model === 'fixture/actual'))
   assert.equal(output.text.join(''), 'Review complete')
   assert.equal(usage[0].total, 30)
   assert.ok(usage.every((snapshot) => snapshot.total <= 74))

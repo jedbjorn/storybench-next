@@ -268,7 +268,8 @@ nativeFixtureTest(
     send({type:'system',subtype:'init',model:'claude-new-7',session_id:'sid'})
     const event=event=>send({type:'stream_event',event})
     for (const [id,input,read,write,output] of [['one',10,20,5,4],['two',15,30,0,9]]) {
-      const usage={input_tokens:input,cache_read_input_tokens:read,cache_creation_input_tokens:write,output_tokens:1}
+      const usage={input_tokens:input,cache_read_input_tokens:read,cache_creation_input_tokens:write,output_tokens:1,
+        ...(write && {cache_creation:{ephemeral_5m_input_tokens:2,ephemeral_1h_input_tokens:write-2}})}
       const message={id,model:'claude-new-7',usage,content:[]}
       event({type:'message_start',message})
       event({type:'message_delta',usage:{output_tokens:2}})
@@ -284,7 +285,21 @@ nativeFixtureTest(
   `
     )
     const usage = []
-    await run({ sessionId: 'sid', onUsage: (snapshot) => usage.push(snapshot) })
+    const requests = new Map()
+    await run({
+      sessionId: 'sid',
+      onUsage: (snapshot) => usage.push(snapshot),
+      onRequest: ({ at, ...request }) => requests.set(request.key, request)
+    })
+    // Prices need each request's own cache durations and final output.
+    const model = 'claude-new-7'
+    assert.deepEqual(
+      [...requests.values()],
+      [
+        { key: 'one', model, input: 10, cached: 20, write: 2, write1h: 3, output: 4 },
+        { key: 'two', model, input: 15, cached: 30, write: 0, write1h: 0, output: 9 }
+      ]
+    )
     assert.equal(usage[0].output, undefined)
     assert.ok(usage.every((snapshot) => (snapshot.total ?? 0) <= 93))
     const expected = {

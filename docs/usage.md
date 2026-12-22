@@ -6,7 +6,7 @@ Input counts include repeated context and cache reads. Uncached input includes c
 
 Storybench stores these counts with completed chat and worker records in its local `chats.sqlite`. An external MCP lead runs outside the sidebar, so the sidebar can show only its Storybench worker usage. Provider-native background work may fall outside the counts exposed for the lead.
 
-To compare production revisions or editing approaches, use a fresh chat for each run and compare the reported totals and their coverage. Dollar cost is unavailable because token counts alone do not describe the billing terms for the connected CLI.
+To compare production revisions or editing approaches, use a fresh chat for each run and compare the reported totals and their coverage. For estimated dollars across the whole library, open **Settings → Cost**. See [estimated cost](cost.md).
 
 ## Tokens through an acceptable cut
 
