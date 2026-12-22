@@ -1,0 +1,56 @@
+{
+  "asOf": "2026-12-22",
+  "sources": [
+    "https://developers.openai.com/api/docs/pricing",
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://ollama.com/pricing"
+  ],
+  "models": {
+    "openai/gpt-6.3-astra": {
+      "input": 8,
+      "cached": 0.4,
+      "write": 10,
+      "output": 40,
+      "long": { "above": 272000, "input": 16, "cached": 0.8, "write": 20, "output": 60 },
+      "priority": { "input": 16, "cached": 0.8, "write": 20, "output": 80 }
+    },
+    "openai/gpt-6.2-sol": {
+      "input": 2,
+      "cached": 0.1,
+      "write": 2.5,
+      "output": 10,
+      "long": { "above": 272000, "input": 4, "cached": 0.2, "write": 5, "output": 15 },
+      "priority": { "input": 4, "cached": 0.2, "write": 5, "output": 20 }
+    },
+    "anthropic/claude-opus-5-6": { "input": 4, "cached": 0.2, "write": 5, "write1h": 8, "output": 20 },
+    "anthropic/claude-opus-5-5": { "input": 4, "cached": 0.2, "write": 5, "write1h": 8, "output": 20 },
+    "anthropic/claude-sonnet-5-6": {
+      "input": 2,
+      "cached": 0.1,
+      "write": 2.5,
+      "write1h": 4,
+      "output": 10
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "input": 2,
+      "cached": 0.1,
+      "write": 2.5,
+      "write1h": 4,
+      "output": 10
+    },
+    "anthropic/claude-fable-5-2": {
+      "input": 8,
+      "cached": 0.2,
+      "write": 10,
+      "write1h": 16,
+      "output": 40
+    },
+    "ollama-cloud/deepseek-v4.1-flash:1214": {
+      "pinned": true,
+      "input": 0.15,
+      "cached": 0.003,
+      "output": 0.6,
+      "peak": { "days": [1, 2, 3, 4, 5], "from": 12, "to": 18, "factor": 2 }
+    }
+  }
+}

@@ -348,7 +348,7 @@ createInterface({input:process.stdin}).on('line',line=>{
    case 'thread/resume':
    case 'thread/start':
      if(scenario==='bad') return send({id:m.id,error:{code:-1,message:'Account login required'}})
-     return reply({thread:{id:'thread'}})
+     return reply({thread:{id:'thread'},...(scenario==='usage'&&{serviceTier:'priority'})})
    case 'turn/start': {
      note('item/agentMessage/delta',{itemId:'msg',delta:'old',threadId:'elsewhere'})
      note('item/agentMessage/delta',{itemId:'msg',delta:'previous',turnId:'previous'})
@@ -471,9 +471,11 @@ nativeFixtureTest(
   'Codex scopes cumulative token snapshots to the current turn and ignores repeats',
   async (t) => {
     const usage = [],
-      sizes = []
+      sizes = [],
+      requests = []
     await runCodex({
       ...fixture(t, 'usage'),
+      onRequest: ({ at, ...request }) => requests.push(request),
       sessionId: 'thread',
       model: 'new-model',
       effort: 'low',
@@ -482,6 +484,11 @@ nativeFixtureTest(
     })
     // The latest request of the current turn approximates the context.
     assert.deepEqual(sizes, [23, 37, 37])
+    const shared = { model: 'new-model', write: 0, write1h: 0, speed: 'priority' }
+    assert.deepEqual(requests, [
+      { ...shared, key: 1, input: 10, cached: 10, output: 3 },
+      { ...shared, key: 2, input: 15, cached: 15, output: 7 }
+    ])
     assert.equal(usage[0].total, 23)
     assert.ok(usage.every((snapshot) => snapshot.total <= 60))
     assert.deepEqual(usage.at(-1), {

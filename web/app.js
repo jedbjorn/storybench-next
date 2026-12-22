@@ -5,6 +5,7 @@ import { addHtmlFolder } from './html-folder.js'
 import { importFromDisk, importRequests } from './source-import.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
+import { mountCost } from './cost.js'
 import { createChat } from './chat.js'
 import { mountArcs, optionsUrl, storyRoute } from './arcs.js'
 import { mountProfile } from './style-profile.js'
@@ -237,7 +238,7 @@ function projectNav() {
 
 const compact = window.matchMedia('(max-width: 900px)')
 function sidebar() {
-  const settings = `<nav aria-label="Settings">${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>`
+  const settings = `<nav aria-label="Settings">${nav('style', 'Global style', 'swatch-book')}${nav('agents', 'Connect agents', 'unplug')}${nav('cost', 'Cost', 'circle-dollar-sign')}${nav('storage', 'Storage', 'hard-drive')}<button class="nav" data-do="updates" aria-label="Updates" title="Check for updates">${icon('arrow-down-circle', 17)}<span>Updates</span></button></nav>`
   const libraryNav = `<nav>${nav('home', 'Projects', 'layout-grid')}</nav>
     <div class="recent"><h4>Recent projects</h4>${
       groups
@@ -579,7 +580,7 @@ async function render({ background = false } = {}) {
     for (const id of picked) if (!visible.has(id)) picked.delete(id)
   }
   page = !p
-    ? ['style', 'agents', 'storage'].includes(route)
+    ? ['style', 'agents', 'cost', 'storage'].includes(route)
       ? route
       : 'home'
     : p.projectOnly
@@ -651,6 +652,8 @@ async function render({ background = false } = {}) {
     })
     if ($('#styles'))
       teardown = mountProfile($('#styles'), { data, project: p, api, save, render, show, toast })
+  } else if (page === 'cost') {
+    teardown = mountCost(view, { api })
   } else if (page === 'storage') {
     plan = await api('cleanup')
     if (seq !== renderId) return

@@ -46,6 +46,6 @@ export function renderUsage(target, usage, { label, external, model, chat = fals
     ${partial ? `<small>${usage.reported} of ${usage.invocations} runs reported usage · Partial coverage</small>` : ''}
     ${acceptedCut ? `<small>Through acceptable cut · ${usageCaption(acceptedCut)}</small>` : ''}
     ${chat && !busy ? (acceptedCut ? '<button type="button" class="textlink" data-chat="clear-cut">Clear cut marker</button>' : '<button type="button" class="textlink" data-chat="mark-cut" title="Save this chat’s token count through the latest turn">Mark acceptable cut</button>') : ''}
-    ${chat ? '<small>Cost unavailable</small><button type="button" class="textlink" data-chat="usage-report">Download production usage</button>' : ''}
+    ${chat ? '<a class="textlink" href="#cost">See estimated cost</a><button type="button" class="textlink" data-chat="usage-report">Download production usage</button>' : ''}
     </div>`
 }
