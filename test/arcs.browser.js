@@ -412,6 +412,34 @@ try {
   assert.equal(await beats.count(), 4)
   assert.equal((await store.get(series.id)).shortBeats[1].body, 'Just for shorts.')
 
+  const picks = await store.create({ name: 'Picks', mode: 'video', template: 'youtube' })
+  const picksFolder = store.projectFolder(picks.id)
+  await writeFile(path.join(picksFolder, 'Source', 'one.mp4'), 'synthetic video')
+  saveArcRound(picksFolder, picks.id, {
+    ...plans,
+    inputs: { sources: [captureVideoInput(picksFolder, 'Source/one.mp4', 'source')] },
+    documents: [arc('Alpha', 'One.'), arc('Beta', 'Two.'), arc('Gamma', 'Three.')]
+  })
+  await page.goto(url + '/#p/' + picks.id + '/story')
+  const pick = (letter) => page.getByLabel('Pick option ' + letter, { exact: true })
+  await pick('C').check()
+  await button('Use 1 option').waitFor()
+  await pick('A').check()
+  if (process.env.STORYBENCH_TEST_OUTPUT)
+    await page.screenshot({ path: path.join(process.env.STORYBENCH_TEST_OUTPUT, 'arcs-pick.png') })
+  await button('Use 2 options').click()
+  await collapsed()
+  await page.getByRole('heading', { name: 'Video 2', exact: true }).waitFor()
+  assert.equal(await beats.count(), 8)
+  await showOptions()
+  assert.equal(await page.locator('.arc-selected').count(), 2)
+  for (const letter of ['A', 'B', 'C']) await pick(letter).check()
+  await button('Use 3 options').click()
+  assert.equal(await page.locator('.arc-preview li').count(), 12)
+  await button('Replace beats').click()
+  await page.getByRole('heading', { name: 'Video 3', exact: true }).waitFor()
+  assert.equal(await beats.count(), 12)
+
   deck = await store.create({
     name: 'Designs',
     projectOnly: true,
