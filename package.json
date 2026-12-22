@@ -1,6 +1,6 @@
 {
   "name": "storybench-next",
-  "version": "3.15.1",
+  "version": "3.16.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node bin/storybench.js",
     "test": "node --test test/*.test.js",
-    "test:browser": "node test/browser.js && node test/deliverables.browser.js && node test/assets.browser.js && node test/html.browser.js && node test/library.browser.js && node test/browse.browser.js && node test/production.browser.js && node test/project.browser.js && node test/admin.browser.js && node test/references.browser.js && node test/deck.browser.js && node test/clip.browser.js && node test/sample.browser.js && node test/chat.browser.js && node test/quota.browser.js && node test/delegation.browser.js && node test/workers.browser.js && node test/arcs.browser.js && node test/queue.browser.js && node test/questions.browser.js"
+    "test:browser": "node test/browser.js && node test/deliverables.browser.js && node test/assets.browser.js && node test/html.browser.js && node test/library.browser.js && node test/browse.browser.js && node test/production.browser.js && node test/project.browser.js && node test/admin.browser.js && node test/references.browser.js && node test/deck.browser.js && node test/clip.browser.js && node test/sample.browser.js && node test/chat.browser.js && node test/quota.browser.js && node test/delegation.browser.js && node test/workers.browser.js && node test/arcs.browser.js && node test/queue.browser.js && node test/steer.browser.js && node test/questions.browser.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

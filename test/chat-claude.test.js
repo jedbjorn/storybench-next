@@ -192,6 +192,7 @@ nativeFixtureTest(
       '--output-format',
       'stream-json',
       '--include-partial-messages',
+      '--replay-user-messages',
       '--permission-mode',
       'manual',
       '--permission-prompt-tool',
@@ -778,3 +779,47 @@ nativeFixtureTest(
     )
   }
 )
+
+nativeFixtureTest('Claude receives a message mid-turn and counts usage once', async (t) => {
+  for (const late of [false, true]) {
+    const { run, wire, events } = await fixture(
+      t,
+      `
+    const say = (id, text, input) => send({type:'assistant',session_id:'sid',message:{id,
+      usage:{input_tokens:input,output_tokens:1}, content:[{type:'text',text}]}})
+    const end = (input) => send({type:'result',subtype:'success',result:'',session_id:'sid',
+      usage:{input_tokens:input,cache_read_input_tokens:0,cache_creation_input_tokens:0,output_tokens:5}})
+    if (!frame.uuid) {
+      send({type:'system',subtype:'init',session_id:'sid',permissionMode:'default'})
+      send({type:'user',uuid:'first',isReplay:true,message:{role:'user',content:frame.message.content}})
+      say('a', 'Working.', 10)
+      return
+    }
+    // The turn can end just as the message arrives. It then opens another one.
+    if (${late}) end(10)
+    send({type:'user',uuid:frame.uuid,isReplay:true,message:{role:'user',content:frame.message.content}})
+    say('b', 'Changed.', 20)
+    end(${late} ? 20 : 30)
+  `
+    )
+    let steer, sent
+    const usage = []
+    await run({
+      onUsage: (counts) => usage.push(counts),
+      onSteerable(send) {
+        steer = send
+        sent = send('Use the short cut', 'message-1')
+      }
+    })
+    assert.equal(await sent, true)
+    assert.equal(await steer('Too late', 'message-2'), false)
+    const text = events.filter(([kind]) => kind === 'text').map(([, value]) => value)
+    assert.equal(text.join(''), 'Working.\n\nChanged.')
+    assert.equal(usage.at(-1).input, 30)
+    assert.equal(usage.at(-1).output, late ? 10 : 5)
+    const frames = (await wire()).filter((frame) => frame.type === 'user')
+    assert.equal(frames.length, 2)
+    assert.equal(frames[1].message.content, 'Use the short cut')
+    assert.equal(frames[1].uuid, 'message-1')
+  }
+})

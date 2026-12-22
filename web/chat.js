@@ -13,6 +13,7 @@ const arcUrl = (projectId, round) =>
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(round ?? '')
     ? '#p/' + encodeURIComponent(projectId) + '/story/' + round
     : ''
+const queueKey = (/^Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl') + ' + Enter'
 const admin = (mode) => mode === 'library' || mode === 'project'
 const names = {
   library: 'Library',
@@ -137,6 +138,7 @@ export function createChat({ api, toast, refresh }) {
             aria-controls="chat-settings" aria-expanded="false" aria-describedby="chat-provider chat-model">
             <b id="chat-provider" data-chat="client"></b><span id="chat-model" data-chat="selection"></span>${icon('sliders-horizontal', 15)}
           </button>
+          ${button('queue', 'Queue message', 'list-plus')}
           <button type="submit" class="btn primary" aria-label="Send message" title="Send message">${icon('arrow-up')}</button>
         </div>
       </form>
@@ -151,6 +153,7 @@ export function createChat({ api, toast, refresh }) {
     queue = $('.agent-queue'),
     items = $('#queued-items'),
     submitButton = $('.agent-composer [type=submit]'),
+    queueButton = $('[data-chat=queue]'),
     stopButton = $('[data-chat=stop]'),
     permission = $('.agent-permission'),
     error = $('.agent-error')
@@ -277,16 +280,26 @@ export function createChat({ api, toast, refresh }) {
     const active = !!live && thread?.provider !== 'external'
     const canType = available || active || choosing
     const stack = stacking()
+    const steer = !!live?.steerable
     const full = stack && queued.length >= 12
     settings.lock(!!live || submitting)
-    submitButton.disabled =
-      full || submitting || !!upload || !(available || active) || !field.value.trim()
-    const action = stack ? 'Queue message' : 'Send message'
+    const blocked = submitting || !!upload || !(available || active) || !field.value.trim()
+    submitButton.disabled = blocked || (full && !steer)
+    queueButton.hidden = !steer
+    queueButton.disabled = blocked || full
+    queueButton.title = full ? 'Queue full · 12 messages' : 'Queue for the next turn · ' + queueKey
+    const action = steer ? 'Send now' : stack ? 'Queue message' : 'Send message'
     if (submitButton.getAttribute('aria-label') !== action) {
       submitButton.setAttribute('aria-label', action)
-      submitButton.innerHTML = icon(stack ? 'list-plus' : 'arrow-up')
+      submitButton.innerHTML = icon(stack && !steer ? 'list-plus' : 'arrow-up')
     }
-    submitButton.title = choosing ? 'Choosing an agent…' : full ? 'Queue full · 12 messages' : action
+    submitButton.title = steer
+      ? 'Send to the working agent · Enter'
+      : choosing
+        ? 'Choosing an agent…'
+        : full
+          ? 'Queue full · 12 messages'
+          : action
     submitButton.hidden = thread?.provider === 'external'
     stopButton.title = queued.length ? 'Stop agent and pause queue' : 'Stop agent'
     $('[data-chat=new]').disabled = $('[data-chat=fresh]').disabled = !!live || submitting || !!upload
@@ -300,13 +313,15 @@ export function createChat({ api, toast, refresh }) {
         ? 'Choosing an agent…'
         : !available
           ? 'Copy context for your external agent'
-          : full
-            ? 'Queue full · Remove a message to add another'
-            : answering
-              ? 'Answer before the queued messages…'
-              : stack
-                ? 'Queue a follow-up with this context…'
-                : 'Message ' + client.name + '…'
+          : steer
+            ? 'Message the working agent…'
+            : full
+              ? 'Queue full · Remove a message to add another'
+              : answering
+                ? 'Answer before the queued messages…'
+                : stack
+                  ? 'Queue a follow-up with this context…'
+                  : 'Message ' + client.name + '…'
     if (thread?.provider === 'external')
       field.placeholder = 'External request · Start a new chat to send a message'
     field.disabled = !canType || thread?.provider === 'external'
@@ -328,7 +343,7 @@ export function createChat({ api, toast, refresh }) {
     for (const b of fileList.querySelectorAll('button')) b.disabled = submitting || !!upload
     const conflict = restricted && !!attachments.length
     $('.agent-file-warning').hidden = !conflict
-    if (conflict) submitButton.disabled = true
+    if (conflict) submitButton.disabled = queueButton.disabled = true
   }
   function activityBar() {
     progress.hidden = !live
@@ -516,6 +531,7 @@ export function createChat({ api, toast, refresh }) {
       const summary = job.iterationId
         ? [job.render, job.scope, job.briefReused && 'brief reused'].filter(Boolean).join(' · ')
         : job.task
+      const waiting = job.status === 'Queued' && job.detail
       const round = job.arcRound ?? job.info?.arcRound
       const url = arcUrl(project.id, round)
       const arcLink = url
@@ -523,12 +539,13 @@ export function createChat({ api, toast, refresh }) {
         : ''
       card.querySelector('.agent-worker-details').innerHTML =
         `<summary><b>${esc(name)}</b><span>${esc(job.status)}</span><small>${esc(summary)}</small>
+      ${waiting ? '<small>' + esc(job.detail) + '</small>' : ''}
       ${job.usage || job.finished ? `<small class="agent-worker-usage">${usageCaption(job.usage)}</small>` : ''}${arcLink}</summary><div>
       <strong>${esc(provider)} · ${esc(job.role)}</strong>
       ${job.reuse ? '<small>' + esc(String(job.reuse.reused)) + ' of ' + esc(String(job.reuse.total)) + ' segments reused · ' + esc(String(job.reuse.encoded)) + ' encoded</small>' : ''}
       ${job.reviewFrames ? '<small>' + job.reviewFrames.length + ' output frames sampled</small>' : ''}
       <div>${esc(job.task)}</div>
-      ${job.detail ? '<small class="agent-worker-detail">' + esc(job.detail) + '</small>' : ''}
+      ${job.detail && !waiting ? '<small class="agent-worker-detail">' + esc(job.detail) + '</small>' : ''}
       ${job.report ? '<pre>' + esc(job.report) + '</pre>' : ''}
       ${job.usage ? usageMetrics(job.usage) : job.finished ? '<small>Usage unavailable</small>' : ''}
       ${job.finished ? '' : '<button type="button" class="textlink" data-chat="cancel-worker">Stop worker</button>'}
@@ -545,6 +562,37 @@ export function createChat({ api, toast, refresh }) {
     if (line.dataset.state !== state) line.dataset.state = state
     const span = line.querySelector('span')
     if (span.textContent !== label) span.textContent = label
+  }
+  // Show each message sent during the turn where the agent received it.
+  function answer(target, { reply, steers = [] }) {
+    if (!steers.length) {
+      if (target.textContent !== reply) target.textContent = reply
+      return
+    }
+    const parts = []
+    let from = 0
+    for (const steer of steers) {
+      const at = steer.at === undefined ? reply.length : Math.max(from, Math.min(steer.at, reply.length))
+      parts.push({ text: reply.slice(from, at).trim() }, { steer })
+      from = at
+    }
+    parts.push({ text: reply.slice(from).trim() })
+    if (target.childElementCount !== parts.length) target.replaceChildren()
+    for (const [index, { text, steer }] of parts.entries()) {
+      let part = target.children[index]
+      if (!part) {
+        part = document.createElement('div')
+        target.append(part)
+      }
+      if (steer) {
+        const state = steer.id + (steer.at === undefined ? ' waiting' : '')
+        if (part.dataset.steer === state) continue
+        part.dataset.steer = state
+        part.className = 'agent-steer'
+        part.innerHTML = `<small>${steer.at === undefined ? 'Sending · The agent gets this at its next step' : esc(steer.context)}</small>${displayMessage(steer.text)}`
+      } else if (part.textContent !== text) part.textContent = text
+      part.hidden = !steer && !text
+    }
   }
   function reply(section, t) {
     compaction(section, t.compaction)
@@ -565,8 +613,7 @@ export function createChat({ api, toast, refresh }) {
         exchanges.append(card)
       }
     }
-    const text = section.querySelector('.agent-answer')
-    if (text.textContent !== t.reply) text.textContent = t.reply
+    answer(section.querySelector('.agent-answer'), t)
     const failure = section.querySelector(':scope > p')
     failure.hidden = !t.error
     failure.textContent = t.error || ''
@@ -880,19 +927,22 @@ export function createChat({ api, toast, refresh }) {
     }
   }
 
-  async function submit(e) {
+  async function submit(e, later) {
     e.preventDefault()
-    if (!field.value.trim() || submitting || field.disabled || submitButton.disabled) return
-    await sendMessage(field.value, snapshot())
+    const control = later ? queueButton : submitButton
+    if (!field.value.trim() || submitting || field.disabled || control.disabled) return
+    await sendMessage(field.value, snapshot(), later)
   }
-  async function sendMessage(text, surface) {
+  async function sendMessage(text, surface, later) {
+    const steer = !!live?.steerable && !surface.publishing && !later
     const stack = stacking() || (surface.publishing && queued.length)
     const message = surface.publishing ? text : packMessage(text, attachments)
     if (message.length > field.maxLength)
       return showError('The message and attachments are too long. Shorten it or remove a few files.')
     const body = { id: thread?.id, text: message, surface }
-    if (!stack) body.last = feed.lastElementChild?.dataset.turn
-    await mutate(stack ? 'queue' : 'send', body, () => {
+    if (steer) body.turn = live.id
+    else if (!stack) body.last = feed.lastElementChild?.dataset.turn
+    await mutate(steer ? 'steer' : stack ? 'queue' : 'send', body, () => {
       if (!stack) settings.close()
       if (!surface.publishing) {
         drafts.delete(draftKey())
@@ -905,7 +955,7 @@ export function createChat({ api, toast, refresh }) {
       }
     })
   }
-  $('.agent-composer').onsubmit = submit
+  $('.agent-composer').onsubmit = (e) => submit(e)
   panel.ondrop = (e) => {
     e.stopPropagation()
     if (!e.dataTransfer.types.includes('Files')) return
@@ -923,7 +973,8 @@ export function createChat({ api, toast, refresh }) {
     controls()
   }
   field.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e)
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
+    submit(e, (e.ctrlKey || e.metaKey) && !queueButton.hidden)
   }
   panel.onkeydown = (e) => {
     e.stopPropagation()
@@ -979,6 +1030,7 @@ export function createChat({ api, toast, refresh }) {
           el.disabled = false
         }
       }
+      if (action === 'queue') return submit(e, true)
       if (action === 'fold') foldQueue(!items.hidden)
       if (action === 'dequeue')
         return mutate('dequeue', { id: thread.id, queueId: el.closest('li').dataset.id })

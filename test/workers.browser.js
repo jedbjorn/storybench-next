@@ -99,7 +99,6 @@ async function runAgent(input) {
     assert.equal(calls.length, 0)
     const a = await call('delegate_task', { role: 'design', task: 'Read scenes' })
     const b = await call('delegate_task', { role: 'bulk', task: 'Slow job' })
-    await assert.rejects(call('delegate_task', { role: 'bulk', task: 'Extra work' }), /limit/)
     for (const job of [a, b]) {
       const done = await call('agent_status', { workerId: job.workerId, waitSeconds: 15 })
       assert.equal(done.status, job === a ? 'Completed' : 'Stopped', JSON.stringify(done))

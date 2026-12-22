@@ -35,9 +35,11 @@ jobs:
           node test/admin.browser.js
           node test/arcs.browser.js
           node test/chat.browser.js
+          node test/workers.browser.js
+          node test/steer.browser.js
           app="$HOME/.local/share/storybench-next/current"
           cp -R test "$app/"
-          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/delegation.test.js)
+          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/chat-steer.test.js test/device-load.test.js test/delegation.test.js)
           test ! -L "$HOME/Applications/Storybench Next.app"
           if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
           bash install.sh --uninstall
@@ -65,7 +67,7 @@ jobs:
           node --test "test/*.test.js"
           $failed = @()
           if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','browse.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','questions.browser') {
+          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','browse.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','steer.browser','questions.browser') {
             node "test/$script.js"
             if ($LASTEXITCODE) { $failed += $script }
           }

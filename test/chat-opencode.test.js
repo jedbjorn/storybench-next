@@ -369,6 +369,32 @@ async function fakeServer() {
     if (path === '/api/session/' + sessionID + '/model') return empty()
     if (path === '/api/session/' + sessionID + '/interrupt') return reply({ interrupted: true })
     if (path.endsWith('/prompt')) {
+      if (env.TEST_STEER) {
+        const prompt = JSON.parse(body)
+        if (!prompt.delivery) {
+          reply({ data: { id: 'msg_user', sessionID } })
+          send('session.execution.started')
+          send('session.inbox.delivered', { inboxID: 'msg_user' })
+          return text('Working. ')
+        }
+        if (env.TEST_STEER === 'refused') {
+          reply({ _tag: 'ConflictError' }, 409)
+          return finish('Working. ')
+        }
+        // The run can end while the message is on its way. It wakes the session.
+        const late = env.TEST_STEER === 'late'
+        if (late) {
+          send('session.execution.succeeded')
+          send('session.idle')
+        }
+        return setTimeout(() => {
+          reply({ data: { id: 'msg_steer', sessionID } })
+          if (late) send('session.execution.started')
+          send('session.inbox.delivered', { inboxID: 'msg_steer' })
+          send('session.text.delta', { assistantMessageID: 'msg_b', ordinal: 0, delta: 'Changed.' })
+          finish('Working. ')
+        }, 60)
+      }
       if (env.TEST_PROMPT_FAIL) return reply({ _tag: 'ConflictError', message: 'confidential' }, 409)
       reply({ data: { id: 'msg_user', sessionID, type: 'user', payload: JSON.parse(body) } })
       if (env.TEST_IDLE) {
@@ -882,4 +908,25 @@ nativeFixtureTest('OpenCode accepts a settled catalog when no model update arriv
     openCodeModels({ ...input, signal: AbortSignal.timeout(400) }),
     (error) => error.expose && /took too long to list models/.test(error.message)
   )
+})
+
+nativeFixtureTest('OpenCode confirms a steered message, even when the run was ending', async (t) => {
+  for (const mode of ['during', 'late', 'refused']) {
+    const { input, output, read } = await fake(t)
+    input.env.TEST_STEER = mode
+    let steer, sent
+    await runOpenCode({
+      ...input,
+      onSteerable(send) {
+        steer = send
+        sent = send('Use the short cut', 'local-id')
+      }
+    })
+    assert.equal(await sent, mode !== 'refused')
+    const text = output.text.join('')
+    if (mode === 'refused') assert.doesNotMatch(text, /Changed/)
+    else assert.match(text, /^Working\. [\s\S]*Changed\.$/)
+    assert.match(await read('requests'), /{"text":"Use the short cut","delivery":"steer"}/)
+    assert.equal(await steer('Too late', 'other'), false)
+  }
 })

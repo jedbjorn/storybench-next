@@ -385,6 +385,7 @@ createInterface({input:process.stdin}).on('line',line=>{
      if(scenario==='error')return finish('failed')
      if(scenario==='stop')return note(command,{itemId:'cmd',command:'date'},80)
      if(scenario==='exit')return process.exit(1)
+     if(scenario.startsWith('steer'))return
      note('item/agentMessage/delta',{itemId:'msg',delta:' there'})
      note('item/completed',{item:{id:'msg',type:'agentMessage',text:'Hello there!'}})
      note('item/completed',{item:{id:'msg',type:'agentMessage',text:'Hello there!'}})
@@ -421,6 +422,17 @@ createInterface({input:process.stdin}).on('line',line=>{
      }
      return note('turn/completed',{turn:{id:'compaction',status:'completed'},...scope})
    }
+   case 'turn/steer':
+     if(scenario==='steer-refused'){
+       send({id:m.id,error:{code:-32600,message:'no active turn to steer'}})
+       return finish()
+     }
+     reply({turnId:'turn'})
+     // Accepted, then the turn ends before the model takes it in.
+     if(scenario==='steer-unread')return finish()
+     note('item/started',{item:{id:'u',type:'userMessage',clientId:m.params.clientUserMessageId,content:m.params.input}})
+     note('item/agentMessage/delta',{itemId:'second',delta:'Changed'})
+     return finish()
    case 'turn/interrupt':return finish('interrupted')
    default: if(m.id==='last')finish()
  }
@@ -773,5 +785,39 @@ nativeFixtureTest(
     const none = fixture(t, 'compact-none')
     await assert.rejects(compactCodex({ ...none, sessionId: 'thread' }), /did not compact/)
     await assert.rejects(compactCodex({ ...none, sessionId: undefined }), /no thread/)
+  }
+)
+
+nativeFixtureTest(
+  'Codex steers the running turn and confirms only what the model received',
+  async (t) => {
+    for (const [scenario, delivered] of [
+      ['steer', true],
+      ['steer-unread', false],
+      ['steer-refused', false]
+    ]) {
+      const options = fixture(t, scenario)
+      const text = []
+      let steer, sent
+      await runCodex({
+        ...options,
+        onText: (delta) => text.push(delta),
+        onSteerable(send) {
+          steer = send
+          sent = send('Use the short cut', 'message-1')
+        }
+      })
+      assert.equal(await sent, delivered, scenario)
+      assert.equal(text.join('').includes('Changed'), delivered)
+      assert.equal(await steer('Too late', 'message-2'), false)
+      const requests = options.log().filter((m) => m.method === 'turn/steer')
+      assert.equal(requests.length, 1)
+      assert.deepEqual(requests[0].params, {
+        threadId: 'thread',
+        expectedTurnId: 'turn',
+        clientUserMessageId: 'message-1',
+        input: [{ type: 'text', text: 'Use the short cut', text_elements: [] }]
+      })
+    }
   }
 )
