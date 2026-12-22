@@ -1,3 +1,4 @@
+import { chosenIndexes, combineOptions } from './arc-choice.js'
 import { esc, icon, when } from './ui.js'
 
 const letters = ['A', 'B', 'C']
@@ -33,19 +34,20 @@ function history(projectId, round, rounds) {
     </select></label>`
 }
 
-function options(documents, active, chosen) {
+function options(documents, active, chosen, picks, disabled) {
   if (!documents.length) return ''
   return `<div class="arc-options" aria-label="Proposed stories">${documents
     .map(
       (doc, index) => `
-    <button class="arc-option" type="button" data-arc="select" data-index="${index}" aria-expanded="${index === active}" aria-controls="arc-preview">
+    <div class="arc-card"><button class="arc-option" type="button" data-arc="select" data-index="${index}" aria-expanded="${index === active}" aria-controls="arc-preview">
       <span class="arc-option-top"><span class="arc-letter">${letters[index]}</span>
-        ${index === chosen ? '<span class="arc-selected">' + icon('check', 14) + ' Chosen</span>' : ''}
+        ${chosen.includes(index) ? '<span class="arc-selected">' + icon('check', 14) + ' Chosen</span>' : ''}
       </span>
       <strong>${esc(doc.title)}</strong>
       <span class="arc-summary">${esc(doc.summary)}</span>
       <span class="arc-see">${index === active ? 'Hide' : 'Preview'} ${doc.beats.length} beats ${icon(index === active ? 'chevron-up' : 'chevron-down', 14)}</span>
-    </button>`
+    </button>
+    ${documents.length > 1 ? `<label class="arc-pick"><input type="checkbox" data-arc="pick" value="${index}" aria-label="Pick option ${letters[index]}" ${picks.has(index) ? 'checked' : ''} ${disabled ? 'disabled' : ''}> Pick</label>` : ''}</div>`
     )
     .join('')}</div>`
 }
@@ -118,7 +120,8 @@ function comparison(documents, short) {
 
 function reader(doc, index, state, pending) {
   const { round, chosen } = state
-  const isChosen = chosen?.round === round.id && chosen?.index === index
+  const picks = chosen?.round === round.id ? chosenIndexes(chosen) : []
+  const isChosen = picks.includes(index)
   const deck = round.inputs.kind === 'slides'
   return `<article class="arc-document" aria-labelledby="arc-document-title">
     <header class="arc-document-head">
@@ -126,7 +129,7 @@ function reader(doc, index, state, pending) {
         <div class="arc-document-kicker">Option ${letters[index]}${isChosen ? ' · Chosen' : ''}</div>
         <h3 id="arc-document-title">${esc(doc.title)}</h3>
       </div>
-      ${button('choose', isChosen ? 'Reapply beats' : 'Use these beats', 'check', true, round.stale || pending)}
+      ${button('choose', isChosen && picks.length === 1 ? 'Reapply beats' : 'Use these beats', 'check', true, round.stale || pending)}
     </header>
     <div class="arc-document-body">
       ${doc.sections
@@ -177,6 +180,7 @@ export function mountArcs(
   const controller = new AbortController()
   let state
   let index
+  const picks = new Set()
   let expanded
   let comparing = false
   let pending = false
@@ -186,7 +190,7 @@ export function mountArcs(
 
   function draw() {
     const { round, rounds, chosen, versions } = state
-    const selected = chosen?.round === round?.id ? chosen?.index : undefined
+    const selected = chosen?.round === round?.id ? chosenIndexes(chosen) : []
     const latest = rounds[0]
     const refresh = `<button type="button" class="icon-btn" data-arc="reload" aria-label="Refresh story options" title="Refresh story options" ${pending ? 'disabled' : ''}>${icon('refresh-cw', 15)}</button>`
     const switcher = state.both
@@ -242,8 +246,9 @@ export function mountArcs(
         </div>
         ${round.stale ? `<p class="arc-status" role="status">${icon('triangle-alert', 18)} ${esc(round.reason || 'The inputs for this round have changed.')}</p>` : ''}
         ${!round.inputs?.transcript && round.inputs?.sources?.length ? `<p class="arc-evidence">${icon('film', 16)} <span><strong>Visual-only round.</strong> The proposals use sampled frames and may miss events between them. Drafts start muted.</span></p>` : ''}
-        ${options(round.documents, index, selected)}
+        ${options(round.documents, index, selected, picks, round.stale || pending)}
         <div class="arc-controls">
+          ${picks.size ? button('combine', picks.size === 1 ? 'Use 1 option' : 'Use ' + picks.size + ' options', 'check', true, round.stale || pending) : ''}
           ${round.documents.length > 1 ? button('compare', comparing ? 'Close comparison' : 'Compare', 'columns-2') : ''}
           ${proposal}
           ${!state.dismissed && (chosen?.round ?? latest.id) === round.id ? button('dismiss', chosen ? 'Clear choice' : 'Dismiss', 'x', false, pending) : ''}
@@ -291,6 +296,7 @@ export function mountArcs(
         expanded = !!roundId || (!result.chosen && !result.dismissed)
         index = roundId ? (result.chosen?.round === roundId ? result.chosen.index : 0) : undefined
         comparing = false
+        picks.clear()
       }
       state = result
       draw()
@@ -318,12 +324,12 @@ export function mountArcs(
         round: state.round.id,
         revision: state.revision,
         ...(action !== 'dismiss' && { projectRevision: project.revision }),
-        ...(action === 'choose' && { index }),
         ...fields
       })
       if (controller.signal.aborted) return
       state = result
       expanded = false
+      picks.clear()
       toast(
         action === 'dismiss'
           ? 'Options dismissed'
@@ -342,6 +348,18 @@ export function mountArcs(
       pending = false
       if (!controller.signal.aborted && state) draw()
     }
+  }
+
+  function apply(indexes) {
+    const fields = indexes.length > 1 ? { indexes } : { index: indexes[0] }
+    if (!state.story.hasAuthoredBeats) return decide('choose', fields)
+    const plan = combineOptions(
+      indexes.map((row) => state.round.documents[row]),
+      project.mode === 'video'
+    )
+    return promptForm('Replace Story beats?', preview(plan, state.story.count), 'Replace beats', () =>
+      decide('choose', { ...fields, story: 'replace' })
+    )
   }
 
   const click = (event) => {
@@ -405,6 +423,7 @@ export function mountArcs(
       return
     }
     if (action === 'dismiss') return void decide('dismiss')
+    if (action === 'combine') return void apply([...picks].sort())
     const doc = round.documents[index]
     if (!doc) return
     if (action === 'download') return download(doc, index, round)
@@ -415,14 +434,9 @@ export function mountArcs(
           esc(doc.title) +
           '” for a draft. Your current Story will guide the draft.</p>',
         'Use sources only',
-        () => decide('choose', { story: 'keep' })
+        () => decide('choose', { index, story: 'keep' })
       )
-    if (action === 'choose') {
-      if (!state.story.hasAuthoredBeats) return void decide('choose')
-      return promptForm('Replace Story beats?', preview(doc, state.story.count), 'Replace beats', () =>
-        decide('choose', { story: 'replace' })
-      )
-    }
+    if (action === 'choose') return void apply([index])
     const title = '“' + doc.title + '”'
     const prompts = {
       discuss: 'Let’s discuss ' + title + '. What works here, and what should we reconsider?',
@@ -444,6 +458,13 @@ export function mountArcs(
   }
 
   const selectRound = (event) => {
+    if (event.target.dataset.arc === 'pick') {
+      const { value, checked } = event.target
+      if (checked) picks.add(Number(value))
+      else picks.delete(Number(value))
+      draw()
+      host.querySelector('[data-arc=pick][value="' + value + '"]')?.focus()
+    }
     if (event.target.dataset.arc === 'target') target = event.target.value
     if (event.target.dataset.arc === 'history') location.hash = event.target.value
   }

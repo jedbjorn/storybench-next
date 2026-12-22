@@ -739,3 +739,56 @@ test('shorts retain independent versions and only the requested episode reaches 
   assert.equal(index().revision, 1)
   assert.equal(index().versions, undefined)
 })
+
+test('several options become separate videos or one deck, and a draft gets only its own premise', async (t) => {
+  const { folder, projectId, save, index } = await fixture(t)
+  const pair = markdown('Two parts').replace(
+    /(## Open[^]*)(?=## Why this arc)/,
+    (middle) => middle + middle
+  )
+  const { round, revision } = save({
+    documents: [pair, markdown('Skipped'), markdown('Finale')]
+  })
+  const production = { ...newProject({ name: 'Test', mode: 'video' }), id: projectId, beats: [] }
+  const decide = (data, target = production) => {
+    let applied
+    const state = decideArc(
+      folder,
+      projectId,
+      {
+        action: 'choose',
+        revision: index().revision,
+        round: round.id,
+        projectRevision: target.revision,
+        story: 'replace',
+        ...data
+      },
+      target,
+      (beats, title) => (applied = { beats, title })
+    )
+    return { state, ...applied }
+  }
+  assert.throws(() => decide({ indexes: [2, 0] }), /in order/)
+  assert.throws(() => decide({ indexes: [0, 0] }), /distinct/)
+  assert.throws(() => decide({ index: 0, indexes: [0, 2] }), /Choose a story option/)
+  assert.throws(() => decide({ indexes: [0, 2], story: 'keep' }), /one option/)
+  assert.equal(index().revision, revision)
+
+  const { state, beats, title } = decide({ indexes: [0, 2] })
+  assert.deepEqual(state.chosen, { round: round.id, index: 0, indexes: [0, 2] })
+  assert.deepEqual(index().chosen, state.chosen)
+  assert.equal(title, 'Two parts + Finale')
+  assert.deepEqual(
+    beats.map(({ episode }) => episode),
+    [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+  )
+  const draft = (episode) =>
+    resolveArcs(folder, projectId, { scope: 'edit', round: round.id, episode }).selection.title
+  assert.equal(draft(2), 'Two parts')
+  assert.equal(draft(3), 'Finale')
+  assert.equal(draft(), 'Two parts + Finale')
+
+  const deck = decide({ indexes: [1, 2] }, { ...production, mode: 'slides' })
+  assert.equal(deck.beats.length, 8)
+  assert.ok(deck.beats.every((beat) => beat.episode === undefined))
+})

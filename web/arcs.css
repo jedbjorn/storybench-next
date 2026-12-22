@@ -71,6 +71,33 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+.arc-card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.arc-pick {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 27px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.arc-pick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.arc-card:has(.arc-pick) .arc-option-top {
+  justify-content: start;
+  padding-right: 64px;
+}
 .arc-option {
   background: #fff;
   border: 1px solid var(--line);
