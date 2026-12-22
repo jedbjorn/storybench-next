@@ -72,7 +72,21 @@ Readings are cached for up to 30 seconds and expire at reset. The dialog refresh
 
 Codex reports limits through its local app server. For Claude Code subscriptions, Storybench uses the CLI's OAuth token from the environment or local credentials file to request usage directly from Anthropic. It does not refresh credentials or send them to the browser. Keychain-only sign-ins and custom API providers may have no reading.
 
-The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments. Reports are capped at 4,000 characters, so keep detailed results in production files.
+The lead decides when a task merits a worker. For a substantial job it can call `delegation_plan`, search `available_agents`, dispatch `delegate_task`, wait for reports with `wait_for_workers`, and use `cancel_agent`. Assign disjoint outputs and give workers paths and a stopping point. Open a worker card to inspect the assignment, status or report. **Stop worker** leaves the rest of the turn running. **Stop** interrupts the lead and its Storybench workers. A turn accepts up to 40 worker assignments, with up to eight running or waiting at once. Reports are capped at 4,000 characters, so keep detailed results in production files.
+
+### Workers and your device
+
+Storybench reads the computer before starting each worker and adjusts on its own. There is nothing to configure. All productions share the same slots.
+
+| Device                                    | Workers at once                                |
+| ----------------------------------------- | ---------------------------------------------- |
+| Quiet, with processor and memory to spare | Up to four, depending on cores and free memory |
+| Normal                                    | Two                                            |
+| Processor busy or memory low              | One                                            |
+
+The reading covers processor use, system load and available memory. On Linux it also includes how long programs are stalled waiting for the processor or memory. Other workers wait as **Queued**, show the reason and start in order. Storybench checks again every few seconds while something is waiting. It slows down after one busy reading and speeds up after two calmer ones. Running work is never stopped, and one worker can always run. A worker waiting for your answer lends its slot to the next one.
+
+Workers, renders and transcription run at a lower system priority, so your other apps stay responsive. The main chat keeps normal priority.
 
 ### What happens while a worker runs
 
@@ -111,9 +125,13 @@ The line above the message tracks the active view. Each message takes a snapshot
 
 The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. If the file changed on disk, refresh and check the new version before resending. Active reviews and edits show a refresh button when the agent changes a production. Other views can refresh automatically.
 
-### Follow-ups, questions and stop
+### Steering, follow-ups, questions and stop
 
-During a turn, type another message and press Enter to queue it. Each of up to twelve follow-ups keeps its own selected beat, assets or review point. The next turn checks the selection again before sending. You can remove a queued message. **Stop** interrupts the active turn and pauses the queue. Closing the sidebar keeps it running. Quitting the app leaves unsent follow-ups paused. Open the chat and choose **Resume** to continue. If an item references a deleted beat or changed draft, remove it and select the new target.
+Send a message while the agent works to change direction. Press Enter or **Send now**. The agent gets it at its next step, usually when the current tool finishes, and continues the same turn. The message shows **Sending** until the client confirms that the model has it. It then appears in the reply at that point. If your view changed since the turn began, the new selection goes along. This works in Codex, Claude Code and OpenCode.
+
+If the agent is waiting for workers, your message ends the wait and the workers keep running. If the client finishes before it can take the message, Storybench continues the same session with it. If you stop the turn first, the message becomes a paused follow-up. Steering applies to the main chat. To change a worker, tell the main chat. A message that needs different tools, such as asking for story options during an ordinary turn, waits in the queue.
+
+To hold a message for the next turn, choose **Queue message** or press Ctrl+Enter (⌘+Enter on a Mac). Each of up to twelve follow-ups keeps its own selected beat, assets or review point. The next turn checks the selection again before sending. You can remove a queued message. **Stop** interrupts the active turn and pauses the queue. Closing the sidebar keeps it running. Quitting the app leaves unsent follow-ups paused. Open the chat and choose **Resume** to continue. If an item references a deleted beat or changed draft, remove it and select the new target.
 
 The moving filmstrip and elapsed time show activity. The animation pauses for decisions and follows the operating system’s reduced motion setting. The agent can ask a question in the sidebar using a supported CLI question prompt or the in-app `ask_creator` tool. Pick one or several choices, type an answer when allowed, or **Skip**. The question and answer are shared with that agent and saved in local chat history. Keep credentials and secrets out of chat. A question never grants a tool permission.
 

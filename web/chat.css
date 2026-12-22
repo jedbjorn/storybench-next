@@ -146,6 +146,23 @@ body {
   margin-bottom: 4px;
   font-weight: 600;
 }
+.agent-steer {
+  width: fit-content;
+  max-width: 94%;
+  margin: 14px 0 14px auto;
+  padding: 10px 14px;
+  border-radius: 14px 14px 3px 14px;
+  background: #f3f2ef;
+}
+.agent-steer small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.agent-steer[data-steer$='waiting'] small {
+  color: var(--muted);
+}
 .agent-feed h4 {
   display: flex;
   align-items: center;
@@ -702,7 +719,7 @@ body {
   padding: 5px 2px 0;
   color: var(--muted);
 }
-.agent-controls :is([data-chat='attach'], [data-chat='folder']) {
+.agent-controls :is([data-chat='attach'], [data-chat='folder'], [data-chat='queue']:not([hidden])) {
   width: 30px;
   height: 33px;
   flex: none;
