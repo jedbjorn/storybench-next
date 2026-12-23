@@ -944,7 +944,8 @@ document.addEventListener('click', async (e) => {
       return projectStorage(group.owner, { api, modal, show, promptForm, toast, render })
     case 'retire-production':
     case 'restore-production': {
-      const owner = group.owner.id
+      // The library restores productions with no project open.
+      const owner = group?.owner.id
       const item = id ? data.projects.find((row) => row.id === id) : p
       const retired = action === 'retire-production'
       const change = async () => {

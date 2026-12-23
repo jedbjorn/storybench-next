@@ -59,18 +59,20 @@ Choose **All projects** to return to the library. **All** searches project and p
 
 ![Projects with global search and section counts](browse-home.png)
 
-Keep your search text and pick a section to narrow the results. **Projects** searches project names and opens the overview. **Productions** lists each active production once. **Videos**, **Shorts** and **Decks** show work in the selected format. Set the format to **Short Form** on the draft or release to put a cut in Shorts. Unclassified videos appear in Videos.
+Keep your search text and pick a section to narrow the results. **Projects** searches project names and opens the overview. **Productions** lists each production once. **Videos**, **Shorts** and **Decks** show work in the selected format. Set the format to **Short Form** on the draft or release to put a cut in Shorts. Unclassified videos appear in Videos.
 
-![Productions with publication status, next steps and pending and done counts](browse-productions.png)
+![Productions with status filters and next steps](browse-productions.png)
 
-- **Pending** shows unfinished work. Follow a link in **Next step** to plan a story, review a draft, check notes or open a staged release.
-- **Unpublished** means no release in this section has been marked consumed. Use **Unpublished first** to group these items at the top.
-- **Published** means at least one release has been marked consumed. Choose **Mark consumed** in **Release** to record this yourself. Storybench does not check publishing platforms.
-- **Done** means published with no staged release, newer active draft or open review note. A published production can become pending again.
+Select a status to filter the list. Select several to see work in any of them. With none selected, the list shows everything, with retired work last.
 
-For example, a published Short can be done while the full video is still staged. The same production appears in both sections with a separate status in each. Use Back to return to your search. Archived productions stay out of the work lists. Restore them from **Archived productions** in the project overview.
+- **Review** has a draft that is not released yet, was edited after its release or has open notes. Follow **Next step** to check open notes or review the draft.
+- **Published** has a release that is staged and ready to use. Storybench does not check publishing platforms.
+- **Consumed** has a release you marked done with **Mark consumed** in **Release**.
+- **Retired** is scheduled for permanent deletion. The row shows the date and a **Restore** button. Productions in a retired project are restored with the whole project.
 
-Ask the library agent “Which Shorts still need my attention?” to check the same pending work across projects.
+One production can have several statuses. For example, a Short can be consumed while the full video is still in review. The production appears in both sections with a separate status in each. Use Back to return to your search. Archived productions stay out of the work lists. Restore them from **Archived productions** in the project overview.
+
+Ask the library agent “Which Shorts still need my attention?” to check unfinished work across projects.
 
 ## 7. Switch productions on a small screen
 

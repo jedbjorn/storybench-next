@@ -1,5 +1,5 @@
 import { art, esc, icon, when } from './ui.js'
-import { browse } from './library-browse.js'
+import { browse, stages, stagesOf } from './library-browse.js'
 
 export const referenceBytes = (data) =>
   data.detached.bytes + data.references.reduce((sum, ref) => sum + (ref.size || 0), 0)
@@ -98,7 +98,7 @@ function progress(items) {
     [
       active && count(active, 'review'),
       open && count(open, 'open note'),
-      staged && staged + ' staged',
+      staged && staged + ' published',
       consumed && consumed + ' consumed'
     ]
       .filter(Boolean)
@@ -231,7 +231,9 @@ function card({ group, item, stats }, scope, query) {
   const summary =
     item &&
     (project
-      ? (stats.consumed ? 'Published' : 'Unpublished') + ' · ' + (stats.pending ? 'Pending' : 'Done')
+      ? stagesOf(stats, retired)
+          .map((stage) => stages[stage])
+          .join(' · ') || 'No drafts yet'
       : icon(modeIcon(item), 14) + ' ' + esc(item.name) + (retired ? '' : ' ' + icon('arrow-right', 14)))
   const content = `<div class="cover">${artwork(item || owner)}
     <span>${icon('layers', 15)} ${badge || (archived.length ? archived.length + ' archived' : 'Empty project')}</span></div>
@@ -360,7 +362,7 @@ function fileMatch(item, production) {
     : release
       ? item.consumed
         ? 'Consumed'
-        : 'Staged'
+        : 'Published'
       : item.open
         ? item.open + ' open'
         : ''
@@ -388,7 +390,7 @@ const formats = {
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function browseRow({ item, group, stats, formats: types }) {
+function browseRow({ item, group, stats, retired, formats: types }) {
   const { active, staged, consumed, open, updatedAt, pending } = stats
   const base = '#p/' + item.id
   const updated = new Date(updatedAt)
@@ -403,23 +405,45 @@ function browseRow({ item, group, stats, formats: types }) {
   const action = (href, label) =>
     `<a class="browse-action" href="${href}">${label} ${icon('arrow-right', 14)}</a>`
   const next = []
-  if (open) next.push(action(gallery('review', 'open'), count(open, 'open note')))
-  if (staged) next.push(action(gallery('release', 'staged'), staged + ' staged'))
+  if (retired) {
+    // A project's deadline and Restore cover all of its productions.
+    const { owner } = group
+    const whole = !!owner.retired
+    const due = (whole ? owner : item).retirementDueAt
+    next.push(
+      `<button class="textlink" data-do="restore-${whole ? 'project' : 'production'}" data-id="${esc(whole ? owner.id : item.id)}">${icon('rotate-ccw', 14)} Restore${whole ? ' project' : ''}</button>`,
+      `<span>${due ? 'Deletes ' + date.format(new Date(due)) : 'Cleanup paused'}</span>`
+    )
+  } else if (open) next.push(action(gallery('review', 'open'), count(open, 'open note')))
+  if (staged && !retired)
+    next.push(action(gallery('release', 'staged'), 'Open release' + (staged > 1 ? 's' : '')))
   if (!next.length && pending)
     next.push(
       active
         ? action(gallery('review', 'active'), 'Review draft' + (active > 1 ? 's' : ''))
         : action(base + '/story', 'Plan story')
     )
-  const project = group.owner.projectOnly
-    ? `<a href="#p/${esc(group.owner.id)}" title="${esc(group.name)}">${esc(group.name)}</a>`
-    : esc(group.name)
-  const status = consumed
-    ? `<a class="browse-status" href="${gallery('release/consumed', 'consumed')}" title="${count(consumed, 'release')} marked consumed">${icon('circle-check', 14)} Published${consumed > 1 ? ' · ' + consumed : ''}</a>`
-    : '<span class="browse-status">Unpublished</span>'
+  const project =
+    group.owner.projectOnly && !group.owner.retired
+      ? `<a href="#p/${esc(group.owner.id)}" title="${esc(group.name)}">${esc(group.name)}</a>`
+      : esc(group.name)
+  const links = {
+    review: ['review', 'review', stats.review],
+    published: ['release', 'staged', staged],
+    consumed: ['release/consumed', 'consumed', consumed]
+  }
+  const badges = stagesOf(stats, retired).map((stage) => {
+    if (stage === 'retired') return `<span data-stage="retired">${stages.retired}</span>`
+    const [tab, key, total] = links[stage]
+    return `<a data-stage="${stage}" href="${gallery(tab, key)}">${stages[stage]}${total > 1 ? ' · ' + total : ''}</a>`
+  })
   return `<article class="browse-row" data-production="${esc(item.id)}">
     <div class="browse-title">
-      <a class="browse-name" href="${esc(item.href)}" title="${esc(item.name)}">${esc(item.name)}</a>
+      ${
+        retired
+          ? `<span class="browse-name" title="${esc(item.name)}">${esc(item.name)}</span>`
+          : `<a class="browse-name" href="${esc(item.href)}" title="${esc(item.name)}">${esc(item.name)}</a>`
+      }
       <small>${project}</small>
     </div>
     <div class="browse-format">${types
@@ -428,14 +452,14 @@ function browseRow({ item, group, stats, formats: types }) {
         return `<span>${icon(glyph, 15)} ${name}</span>`
       })
       .join('')}</div>
-    ${status}
-    <div class="browse-next">${next.join('') || `<span>${icon('check', 14)} Done</span>`}</div>
+    <div class="browse-status">${badges.join('') || '<span>No drafts yet</span>'}</div>
+    <div class="browse-next">${next.join('') || '<span>None</span>'}</div>
     <time datetime="${esc(updatedAt)}" title="${when(updatedAt)}">${(today ? time : date).format(updated)}</time>
   </article>`
 }
 
 const listHeader = `<div class="browse-heading">
-  <span>Production</span><span>Format</span><span>Publication</span><span>Next step</span><span>Updated</span>
+  <span>Production</span><span>Format</span><span>Status</span><span>Next step</span><span>Updated</span>
 </div>`
 
 export function mountLibrary(el, projects, groups, api, retired) {
@@ -455,7 +479,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
   }
   const saved = history.state || {}
   let scope = !retired && Object.hasOwn(scopes, saved.libraryScope) ? saved.libraryScope : 'all'
-  const counts = browse(active, {}).counts
+  const counts = browse(groups, {}).counts
   el.innerHTML = `${
     retired
       ? ''
@@ -471,19 +495,15 @@ export function mountLibrary(el, projects, groups, api, retired) {
         <input type="search" maxlength="512" aria-label="Search projects"></label>
       ${tabs}
       <div class="browse-filters" hidden>
-        <select aria-label="Publication status">
-          <option value="all">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="unpublished">Unpublished</option>
-          <option value="published">Published</option>
-          <option value="done">Done</option>
-        </select>
+        <div class="browse-chips" role="group" aria-label="Filter by status">${Object.entries(stages)
+          .map(([id, label]) => `<button data-stage="${id}">${label} <small></small></button>`)
+          .join('')}</div>
         <select aria-label="Sort by">
           <option value="recent">Recently visited</option>
           <option value="updated">Latest updates</option>
           <option value="name">Name A–Z</option>
-          <option value="unpublished">Unpublished first</option>
-          <option value="published">Published first</option>
+          <option value="unconsumed">Not consumed first</option>
+          <option value="consumed">Consumed first</option>
         </select>
       </div>
     </div>
@@ -497,7 +517,13 @@ export function mountLibrary(el, projects, groups, api, retired) {
     </div><div class="empty" id="none" hidden><h3></h3><button class="textlink">Clear filters</button></div>`
   const $ = (sel) => el.querySelector(sel)
   const input = $('input')
-  const status = $('[aria-label="Publication status"]')
+  const chips = [...el.querySelectorAll('.browse-chips button')]
+  const status = new Set(
+    Array.isArray(saved.libraryStatus)
+      ? saved.libraryStatus.filter((stage) => Object.hasOwn(stages, stage))
+      : []
+  )
+  const title = document.querySelector('.library-heading h1')
   const sort = $('[aria-label="Sort by"]')
   const grid = $('.library')
   const more = $('.library-more')
@@ -524,7 +550,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
       const params = new URLSearchParams({ q: query })
       if (listing()) {
         params.set('scope', scope)
-        params.set('status', status.value)
+        params.set('status', [...status].join())
       }
       const { items, total } = await api('search?' + params, undefined, signal)
       if (signal.aborted) return
@@ -545,12 +571,13 @@ export function mountLibrary(el, projects, groups, api, retired) {
     clearTimeout(timer)
     controller?.abort()
   }
-  function filter(count) {
+  function filter(size) {
     cancel()
     const query = input.value.toLowerCase().trim()
     const global = scope === 'all'
     const list = listing()
     const label = scopes[scope].toLowerCase()
+    title.textContent = global ? 'Projects' : scopes[scope]
     for (const button of el.querySelectorAll('[data-scope]'))
       button.setAttribute('aria-pressed', String(scope === button.dataset.scope))
     input.placeholder = retired
@@ -565,7 +592,14 @@ export function mountLibrary(el, projects, groups, api, retired) {
     $('.browse-filters').hidden = global
     sort.options[0].hidden = list
     if (list && sort.value === 'recent') sort.value = 'updated'
-    if (recent) $('.resume').hidden = !!query || !global
+    const resuming = recent && global && !query
+    if (recent) $('.resume').hidden = !resuming
+    const found = browse(groups, { scope, query, status: [...status], sort: sort.value })
+    for (const chip of chips) {
+      const { stage } = chip.dataset
+      chip.setAttribute('aria-pressed', String(status.has(stage)))
+      chip.querySelector('small').textContent = found.totals[stage]
+    }
     matches = retired
       ? visible
           .filter((group) =>
@@ -574,26 +608,27 @@ export function mountLibrary(el, projects, groups, api, retired) {
             )
           )
           .map((group) => ({ group, item: group.last }))
-      : browse(active, { scope, query, status: status.value, sort: sort.value }).rows
+      : found.rows
+    if (resuming) matches = matches.filter((row) => row.group !== recent)
     shown = 0
     grid.className = list ? 'panel browse-list' : 'cards library'
     grid.innerHTML = list ? listHeader : ''
-    appendCards(count)
+    appendCards(size)
     panel.hidden = !matches.length
     panel.querySelector('h3').hidden = global && !query
-    const pending = global ? 0 : matches.filter((row) => row.stats.pending).length
-    const summary = global ? '' : ` · ${pending} pending · ${matches.length - pending} done`
-    panel.querySelector('h3').innerHTML =
-      `${global ? 'Projects' : scopes[scope]} <small>${matches.length}${summary}</small>`
+    // The page heading already names the section.
+    panel.querySelector('h3').innerHTML = global
+      ? `Projects <small>${matches.length}</small>`
+      : `<small>${count(matches.length, label.slice(0, -1))}</small>`
     const files = query && !retired && scope !== 'projects'
-    $('#none').hidden = !!files || !!matches.length
+    $('#none').hidden = !!resuming || !!files || !!matches.length
     $('#none h3').textContent =
-      query || status.value !== 'all'
+      query || status.size
         ? 'No matching ' +
           (global ? (retired ? 'projects or productions' : 'projects, productions or files') : label) +
           '.'
         : 'No ' + label + ' yet.'
-    $('#none button').hidden = !query && status.value === 'all'
+    $('#none button').hidden = !query && !status.size
     results.hidden = !files
     if (!files) {
       results.replaceChildren()
@@ -612,17 +647,21 @@ export function mountLibrary(el, projects, groups, api, retired) {
         libraryShown: shown,
         libraryScope: scope,
         librarySort: sort.value,
-        libraryStatus: status.value
+        libraryStatus: [...status]
       },
       ''
     )
   }
   el.onclick = (event) => {
-    const button = event.target.closest('[data-scope], [data-show-productions]')
-    if (button) {
+    const button = event.target.closest('[data-scope], [data-show-productions], .browse-chips button')
+    if (button?.dataset.stage) {
+      const { stage } = button.dataset
+      if (!status.delete(stage)) status.add(stage)
+      filter()
+    } else if (button) {
       scope = button.dataset.scope || 'productions'
       if (scope === 'all') {
-        status.value = 'all'
+        status.clear()
         sort.value = 'recent'
       }
       filter()
@@ -632,15 +671,15 @@ export function mountLibrary(el, projects, groups, api, retired) {
   }
   $('#none button').onclick = () => {
     input.value = ''
-    status.value = 'all'
+    status.clear()
     input.focus()
     filter()
   }
   input.value = saved.libraryQuery || ''
   sort.value = saved.librarySort || 'recent'
-  status.value = saved.libraryStatus || 'all'
+  if (!sort.value) sort.value = 'recent'
   el.onchange = remember
-  input.oninput = sort.onchange = status.onchange = () => filter()
+  input.oninput = sort.onchange = () => filter()
   filter(Math.max(pageSize, saved.libraryShown || 0))
   return cancel
 }

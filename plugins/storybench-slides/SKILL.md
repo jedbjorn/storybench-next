@@ -18,9 +18,12 @@ Never substitute whole-project retirement, which
 schedules deletion, or retire an individual draft to archive a production.
 
 For a work list use workspace_admin discover with section set to productions,
-videos, shorts or decks and status set to pending, unpublished, published or done.
-Published means marked consumed in Storybench. A newer draft, open note or
-staged release can make a published production pending again.
+videos, shorts or decks and status set to pending, review, published or consumed.
+Review has a draft that is unreleased, edited since its release or has open
+notes. Published has a staged release that is ready to use.
+Consumed has a release marked consumed in Storybench. One production can match
+several. A newer draft, open note or staged release can make a consumed
+production pending again.
 
 For creative work in a selected production, start with project_context.
 Otherwise use workspace_overview to find it. Request only the scopes you need. Storybench
