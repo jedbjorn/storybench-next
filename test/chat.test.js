@@ -1121,7 +1121,7 @@ test('the sidebar takes over orphaned reads and still receives the first quiet a
 test('an advisory keeps the selected job independent of another outstanding report', async (t) => {
   const one = Promise.withResolvers(),
     two = Promise.withResolvers()
-  let second
+  let first, second
   const { calls, until } = await notificationFixture(
     t,
     async (x) => {
@@ -1130,17 +1130,22 @@ test('an advisory keeps the selected job independent of another outstanding repo
         await two.promise
         x.onText('Other report')
       } else {
+        first = x
         await one.promise
         x.onText('Selected report')
       }
     },
     async (x, dispatch, job) => {
       await dispatch('delegate_task', { role: 'design', task: 'Unrelated job' })
+      // A slow machine can take a while to get here. If the job already looked
+      // quiet, the wait itself would carry the advisory this test expects later.
+      first?.onActivity()
       const response = await dispatch('wait_for_workers', { workerIds: [job.workerId] }, 1)
       assert.equal(response.paused, true)
+      assert.equal(response.workers, undefined)
       x.onText('Waiting.')
     },
-    90
+    400
   )
   await until(() => calls.length === 2)
   assert.match(calls[1].prompt, /Possible stall/)

@@ -286,7 +286,7 @@ try {
   await click('Cancel')
   await page.waitForURL(/#agents\/delegation$/)
   await link('Projects')
-  await $('.production').click()
+  await $('.resume').click()
   await link('Delegation presets')
   await text('Customized')
   assert.equal(new URL(page.url()).hash, '#agents/delegation')

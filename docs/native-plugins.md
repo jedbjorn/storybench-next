@@ -53,8 +53,8 @@ From a CLI, library or project session, the agent uses `workspace_admin`.
 
 - `discover` returns the production ID and revision. Set `includeArchived` to
   `true` to find productions to restore. Filter by `section` (productions,
-  videos, shorts or decks) or `status` (pending, unpublished, published
-  or done) for a work list. Filters apply before pagination. A mixed
+  videos, shorts or decks) or `status` (pending, review, published
+  or consumed) for a work list. Filters apply before pagination. A mixed
   production can have a different status in each section.
 - `create_productions` takes the project ID and a list of new productions.
   Supply a `sourceId` within the same project to duplicate a production in

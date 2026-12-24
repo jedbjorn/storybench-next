@@ -219,7 +219,7 @@ try {
   )
 
   await tab('Projects')
-  await page.locator('.production').click()
+  await page.locator('.resume').click()
   await tab('Style')
   await tab('References')
   const exampleTitle = 'Product education'

@@ -71,8 +71,24 @@ test('library summaries match the Home galleries and omit detailed project field
   const consumed = releases.filter((f) => f.consumed).length
   assert.deepEqual(summary.stats, {
     browse: {
-      videos: { active: 1, staged: 1, consumed: 1, open: 2, updatedAt: createdAt, pending: true },
-      decks: { active: 1, staged: 1, consumed: 0, open: 0, updatedAt: createdAt, pending: true }
+      videos: {
+        active: 1,
+        review: 1,
+        staged: 1,
+        consumed: 1,
+        open: 2,
+        updatedAt: createdAt,
+        pending: true
+      },
+      decks: {
+        active: 1,
+        review: 1,
+        staged: 1,
+        consumed: 0,
+        open: 0,
+        updatedAt: createdAt,
+        pending: true
+      }
     },
     bytes: 130,
     byKind: {
@@ -180,6 +196,7 @@ test('Browse classifies linked shorts once, leaves other video drafts independen
   release.format = 'short'
   assert.deepEqual(browse().shorts, {
     active: 1,
+    review: 1,
     staged: 1,
     consumed: 0,
     open: 2,
@@ -188,6 +205,7 @@ test('Browse classifies linked shorts once, leaves other video drafts independen
   })
   assert.deepEqual(browse().videos, {
     active: 0,
+    review: 0,
     staged: 0,
     consumed: 1,
     open: 0,
@@ -212,7 +230,15 @@ test('Empty productions and pending work are derived separately for each categor
   const project = { ...production(), files: [], notes: [] }
   const browse = () => summarizeLibraryProject(project).stats.browse
   assert.deepEqual(browse(), {
-    videos: { active: 0, staged: 0, consumed: 0, open: 0, updatedAt: createdAt, pending: true }
+    videos: {
+      active: 0,
+      review: 0,
+      staged: 0,
+      consumed: 0,
+      open: 0,
+      updatedAt: createdAt,
+      pending: true
+    }
   })
   project.mode = 'slides'
   assert.deepEqual(Object.keys(browse()), ['decks'])
@@ -245,6 +271,26 @@ test('Empty productions and pending work are derived separately for each categor
   draft.retired = true
   assert.equal(browse().videos.pending, false)
   assert.equal(browse().videos.open, 0)
+})
+
+test('a released deck leaves review until its draft changes or gets a note', () => {
+  const draft = file('deck', 'Drafts/Slides/Live/index.html', 'draft', 'slides')
+  const release = file('zip', 'Release/Slides/Live.zip', 'release', 'slides', { sourceId: 'deck' })
+  const project = { ...production(), mode: 'slides', files: [draft, release], notes: [] }
+  const review = () => summarizeLibraryProject(project).stats.browse.decks.review
+  assert.equal(review(), 0)
+  draft.changedAt = '2026-01-04T10:00:00.000Z'
+  assert.equal(review(), 1)
+  delete draft.changedAt
+  const note = { fileId: 'deck', text: 'Fix the title', createdAt }
+  project.notes.push(note)
+  assert.equal(review(), 1)
+  note.resolved = true
+  assert.equal(review(), 0)
+  release.retired = true
+  assert.equal(review(), 1)
+  Object.assign(release, { retired: false, consumed: true, sourceId: null })
+  assert.equal(review(), 0)
 })
 
 test('a staged video keeps the cover after Copy to Release retires its review draft', () => {
