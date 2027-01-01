@@ -422,15 +422,15 @@ function create(template, initialMode) {
     <label>${newProject ? 'Project' : 'Production'} name<input name="name" maxlength="140" placeholder="${newProject ? 'Give your project a name' : 'Give your production a name'}" required autofocus></label>
     ${newProject ? '<label>Project brief <small>Optional</small><textarea name="projectBrief" maxlength="16000" rows="2" placeholder="What should every production in this project share?"></textarea></label>' : ''}
     <fieldset class="format-picker"><legend>${newProject ? 'Start with' : 'Format'}</legend><div>${options}</div></fieldset>
+    <label class="template-picker">Template<select name="template">${Object.entries(templates)
+      .map(
+        ([id, entry]) =>
+          `<option value="${id}" ${id === (template || 'blank') ? 'selected' : ''}>${esc(entry.name)}</option>`
+      )
+      .join('')}</select></label>
     <details class="production-options" ${template ? 'open' : ''}>
       <summary>Production details <small>Optional</small></summary>
       ${newProject ? '<label>Production name<input name="initialName" maxlength="140" placeholder="Use project name"></label>' : ''}
-      <label>Template<select name="template">${Object.entries(templates)
-        .map(
-          ([id, entry]) =>
-            `<option value="${id}" ${id === (template || 'blank') ? 'selected' : ''}>${esc(entry.name)}</option>`
-        )
-        .join('')}</select></label>
       <label>Production notes<textarea name="brief" rows="3" placeholder="What’s specific to this production?"></textarea></label>
     </details>`,
     newProject ? 'Create project' : 'Create production',

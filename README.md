@@ -1,4 +1,4 @@
-# Storybench 3.18.0
+# Storybench 3.19.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -46,7 +46,7 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Walk through a video and a companion deck](docs/projects.md)
 
-Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Add an optional **Project brief**. Expand **Production details** to name the first production, pick a template or add notes.
+Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Add an optional **Project brief**. Pick a **Template** for the first production. Expand **Production details** to name it or add notes. Each production has its own template, so one project can hold a hype video, a walkthrough and a deck.
 
 - Use **Project brief** to describe the audience, goals and tone in `PROJECT.md`. This is optional. Your agent reads it across the project.
 - Open **Style & memory** to set shared defaults, add references and see what the agent has learned.
@@ -120,7 +120,7 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 ## Try a walkthrough
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly. **Import from disk…** moves recordings into `Source` and removes the originals, so you keep one copy. An agent can ask for the same move with `import_source`. You approve it in Assets.
-2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. Privacy instructions accumulate. Clear an override to inherit again.
+2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. **Hype video** keeps its own pacing, video direction and deliverables unless you override them in the production. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. When a revision replaces the draft, Storybench retires the old cut and moves open notes to the new one. On the new cut, resolve carried notes or add new ones. The **From** label identifies the cut where you marked the time or box. You can restore retired drafts later.
@@ -129,6 +129,17 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 8. Open a release card in the current tab. Use Back to return to the list. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
+
+## Make a hype video
+
+Choose **Hype video** for a year in review, a launch or a trailer: a montage cut to music, with drops that land on the big moments. The template sets up a Story that follows the energy, from a quiet open to a cliffhanger. It plans a main film and a vertical reel cut separately, plus thumbnails, a description with credits and a reel caption.
+
+1. Write down what the film is about and attach what you have. Personal photos and one unscripted face cam take help most.
+2. Ask your agent to start. It gathers material in parallel, asks what was at stake for you and offers music to choose from by ear. You need tracks licensed for every platform you post to.
+3. Check the plan. Each film gets its own shot list, checked for gaps, missing files and drops that miss the beat. Every third-party clip has a fallback.
+4. Watch the half-resolution proxies in **Review** and leave notes. When you approve the cut, the agent only polishes it, renders both films at full quality and checks the finished files for private details.
+
+Storybench has no dedicated hype renderer yet. The agent assembles the films with the bundled tools and ffmpeg.
 
 ## Guide your agent with style references
 

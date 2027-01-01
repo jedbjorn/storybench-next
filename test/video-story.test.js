@@ -4,7 +4,7 @@ import { newProject } from '../lib/storage-data.js'
 import { hasAuthoredBeats, videoStory } from '../lib/video-story.js'
 
 test('empty Story and unchanged templates stay optional, while edits count as direction', () => {
-  for (const template of ['blank', 'walkthrough', 'youtube']) {
+  for (const template of ['blank', 'walkthrough', 'youtube', 'hype']) {
     const project = newProject({ name: 'Test', template })
     assert.equal(videoStory(project), undefined)
     project.brief = '  Teaching a beginner  '
