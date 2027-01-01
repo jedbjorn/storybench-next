@@ -57,6 +57,22 @@ try {
   await page.getByRole('link', { name: 'Style', exact: true }).first().click()
   await $('[name=deliverables]').waitFor()
   await page.getByText('Inherited · ' + style.deliverables, { exact: true }).waitFor()
+
+  // Each production in a project picks its own template.
+  await store.configure({ style: { video: 'Talking head', voice: 'Dry' } })
+  const parent = (await store.get(project.id)).productionId
+  await page.goto(url + '/#p/' + parent)
+  await page.reload()
+  await page.getByRole('button', { name: 'Add production' }).first().click()
+  assert.equal(await $('dialog .production-options').getAttribute('open'), null)
+  await $('dialog [name=name]').fill('Harbour launch')
+  await $('dialog select[name=template]').selectOption('hype')
+  await shot('add-production')
+  await page.getByRole('button', { name: 'Create production', exact: true }).click()
+  await page.getByText(beats.at(-1), { exact: true }).first().waitFor()
+  await page.getByRole('link', { name: 'Style', exact: true }).first().click()
+  await page.getByText('Inherited · ' + style.video, { exact: true }).waitFor()
+  await page.getByText('Inherited · Dry', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS hype template card, dialog, story and style defaults')
 } catch (error) {

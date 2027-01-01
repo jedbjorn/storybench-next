@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { nativePlugin, pipeline } from '../lib/agents.js'
 import { handoff } from '../lib/chat-context.js'
 import { runtimeEnv } from '../lib/platform.js'
+import { effectiveStyle, templates } from '../lib/templates.js'
 import { Store } from '../lib/store.js'
 import { python } from './test-platform.js'
 
@@ -41,6 +42,33 @@ test('a hype production leads its video chat to the step and its guides', async 
   const entry = readFileSync(join(nativePlugin('storybench-video'), 'SKILL.md'), 'utf8')
   assert.match(entry, /the hype step/)
   assert.match(entry, /\(setup, .*hype, .*publish\)/)
+})
+
+test('a hype production keeps its format under library and project style', async (t) => {
+  const store = new Store(temp(t))
+  t.after(() => store.close())
+  const library = { voice: 'Dry', video: 'Talking head', privacy: 'Hide names' }
+  const parent = await store.create({ name: 'Harbour', projectOnly: true })
+  await store.update(parent.id, { style: { visuals: 'Blue', deliverables: 'One video' } })
+  const add = (name, template, mode = 'video') => store.createOutput(parent.id, { name, mode, template })
+  const { style } = templates.hype
+  const hype = await add('Year', 'hype')
+  const result = effectiveStyle(library, await store.get(hype.id))
+  assert.equal(result.voice, 'Dry')
+  assert.equal(result.visuals, 'Blue')
+  for (const field of templates.hype.owns) assert.equal(result[field], style[field])
+  assert.equal(result.privacy, style.privacy + '\nHide names')
+
+  // A direct choice on the production still wins.
+  await store.update(hype.id, { style: { video: 'One take' } })
+  assert.equal(effectiveStyle(library, await store.get(hype.id)).video, 'One take')
+
+  // Other templates, and a deck made from this one, inherit as before.
+  for (const item of [await add('Tour', 'youtube'), await add('Deck', 'hype', 'slides')]) {
+    const inherited = effectiveStyle(library, await store.get(item.id))
+    assert.equal(inherited.video, 'Talking head')
+    assert.equal(inherited.deliverables, 'One video')
+  }
 })
 
 test(

@@ -46,7 +46,7 @@ The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Chang
 
 [Walk through a video and a companion deck](docs/projects.md)
 
-Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Add an optional **Project brief**. Expand **Production details** to name the first production, pick a template or add notes.
+Choose **New project**, give it a name and start with a video, a slide deck or an empty project. Add an optional **Project brief**. Pick a **Template** for the first production. Expand **Production details** to name it or add notes. Each production has its own template, so one project can hold a hype video, a walkthrough and a deck.
 
 - Use **Project brief** to describe the audience, goals and tone in `PROJECT.md`. This is optional. Your agent reads it across the project.
 - Open **Style & memory** to set shared defaults, add references and see what the agent has learned.
@@ -120,7 +120,7 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 ## Try a walkthrough
 
 1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly. **Import from disk…** moves recordings into `Source` and removes the originals, so you keep one copy. An agent can ask for the same move with `import_source`. You approve it in Assets.
-2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. Privacy instructions accumulate. Clear an override to inherit again.
+2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. **Hype video** keeps its own pacing, video direction and deliverables unless you override them in the production. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
 4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. When a revision replaces the draft, Storybench retires the old cut and moves open notes to the new one. On the new cut, resolve carried notes or add new ones. The **From** label identifies the cut where you marked the time or box. You can restore retired drafts later.

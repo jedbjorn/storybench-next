@@ -235,7 +235,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.format-picker:has([value='empty']:checked) + .production-options {
+.format-picker:has([value='empty']:checked) ~ :is(.template-picker, .production-options) {
   display: none;
 }
 .production-options {
