@@ -1,4 +1,4 @@
-# Storybench 3.18.0
+# Storybench 3.19.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
@@ -129,6 +129,17 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 8. Open a release card in the current tab. Use Back to return to the list. Edit the titles and description alongside the video, ask the agent for changes, or use **Edit in Canva**. Use **Manage thumbnails** to choose an image from Assets or browse for a downloaded file. Download the ZIP and mark the release **Consumed** after posting or presenting.
 
 ![Starter templates](docs/library.png)
+
+## Make a hype video
+
+Choose **Hype video** for a year in review, a launch or a trailer: a montage cut to music, with drops that land on the big moments. The template sets up a Story that follows the energy, from a quiet open to a cliffhanger. It plans a main film and a vertical reel cut separately, plus thumbnails, a description with credits and a reel caption.
+
+1. Write down what the film is about and attach what you have. Personal photos and one unscripted face cam take help most.
+2. Ask your agent to start. It gathers material in parallel, asks what was at stake for you and offers music to choose from by ear. You need tracks licensed for every platform you post to.
+3. Check the plan. Each film gets its own shot list, checked for gaps, missing files and drops that miss the beat. Every third-party clip has a fallback.
+4. Watch the half-resolution proxies in **Review** and leave notes. When you approve the cut, the agent only polishes it, renders both films at full quality and checks the finished files for private details.
+
+Storybench has no dedicated hype renderer yet. The agent assembles the films with the bundled tools and ffmpeg.
 
 ## Guide your agent with style references
 

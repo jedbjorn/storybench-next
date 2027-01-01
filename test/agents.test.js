@@ -179,6 +179,7 @@ test('pipeline bridge ignores external overrides and resolves native plugin path
   const workspaces = new Set()
   for (const [mode, step] of [
     ['video', 'draft'],
+    ['video', 'hype'],
     ['video', 'thumbnails'],
     ['video', 'publish'],
     ['slides', 'build'],
