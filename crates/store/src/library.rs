@@ -1860,10 +1860,41 @@ mod tests {
         })
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn index_accepts_a_workspace_under_an_alias_but_rejects_a_linked_database() -> Result<()> {
+        use std::os::unix::fs::symlink;
+
+        // SQLite NOFOLLOW checks every component, including macOS /var and /tmp.
+        // Store resolves the workspace root before appending the database path.
+        let temp = tempfile::tempdir()?;
+        fs::create_dir_all(temp.path().join("private/tmp"))?;
+        let alias = temp.path().join("tmp");
+        symlink("private/tmp", &alias)?;
+        let store = Store::new(alias.join("Workspace"))?;
+        store.create(&json!({"name": "Atlas"}), "user")?;
+        assert_eq!(store.catalog("")?["warnings"], json!([]));
+
+        let path = store.root.join(".storybench/index.sqlite");
+        assert!(path.is_file());
+        let link = path.with_file_name("linked.sqlite");
+        symlink(&path, &link)?;
+        let Err(err) = Source::open(&link) else {
+            panic!("SQLite followed a linked index");
+        };
+        let err = err.downcast::<rusqlite::Error>()?;
+        assert_eq!(
+            err.sqlite_extended_error_code(),
+            Some(rusqlite::ffi::SQLITE_CANTOPEN_SYMLINK)
+        );
+        Ok(())
+    }
+
     #[test]
     fn search_quotes_trigrams_and_falls_back_to_literal_substrings() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let path = temp.path().join("index.sqlite");
+        let store = Store::new(temp.path())?;
+        let path = store.root.join(".storybench/index.sqlite");
         let mut source = Source::open(&path)?;
         let change = change(
             "Atlas",
@@ -1913,7 +1944,8 @@ mod tests {
     #[test]
     fn projection_writes_are_atomic_and_unchanged_files_keep_their_order() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let mut source = Source::open(&temp.path().join("index.sqlite"))?;
+        let store = Store::new(temp.path())?;
+        let mut source = Source::open(&store.root.join(".storybench/index.sqlite"))?;
         let old = change(
             "Atlas",
             json!([file("one", "Camera"), file("two", "Camera")]),
