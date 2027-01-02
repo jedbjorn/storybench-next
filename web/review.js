@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { esc, icon } from './ui.js'
 import { deckActions, draftName, isDeck, mountDeck, reviewFiles } from './deck.js'
 import {
@@ -31,10 +32,11 @@ function rectangle(a, b) {
 }
 
 export function mountReview(el, ctx) {
-  const { project, mode } = ctx
-  const file = project.files.find((f) => f.id === ctx.fileId)
+  const { mode } = ctx
+  let { project } = ctx
+  let file = project.files.find((f) => f.id === ctx.fileId)
   const retired = !!file.retired
-  const files = reviewFiles(project, mode, retired)
+  let files = reviewFiles(project, mode, retired)
   const supported = (f) => isDeck(f) || isVideo(f) || isImage(f) || isPdf(f)
   const slides = mode === 'slides'
   const $ = (sel) => el.querySelector(sel)
@@ -43,32 +45,34 @@ export function mountReview(el, ctx) {
     ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
     : 'Use a local MP4 or WebM preview.'
   const deck = isDeck(file)
-  const previous = project.files.find((f) => f.id === file.previousId && !f.missing)
-  const successor = project.files.find((f) => f.previousId === file.id && !f.missing)
-  const related = (other, label, glyph) =>
-    other
-      ? `<a class="icon-btn" href="#p/${project.id}/review/${esc(other.id)}" aria-label="${label}" title="${label} · ${esc(draftName(other))}">${icon(glyph, 17)}</a>`
-      : ''
-  const pending = new Map()
-  for (const n of project.notes)
-    if (!n.resolved && !retired) pending.set(n.fileId, (pending.get(n.fileId) || 0) + 1)
-  const header = `<div class="rv-toolbar${deck ? ' rv-deck-toolbar' : ''}">
+  function toolbar() {
+    const previous = project.files.find((f) => f.id === file.previousId && !f.missing)
+    const successor = project.files.find((f) => f.previousId === file.id && !f.missing)
+    const related = (other, label, glyph) =>
+      other
+        ? `<a class="icon-btn" href="#p/${project.id}/review/${esc(other.id)}" aria-label="${label}" title="${label} · ${esc(draftName(other))}">${icon(glyph, 17)}</a>`
+        : ''
+    const pending = new Map()
+    for (const n of project.notes)
+      if (!n.resolved && !retired) pending.set(n.fileId, (pending.get(n.fileId) || 0) + 1)
+    return `<div class="rv-toolbar${deck ? ' rv-deck-toolbar' : ''}">
     <div class="rv-versions">${icon('history', 17)}
-      <select aria-label="Draft version">
-        ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(draftName(f))}${isDeck(f) ? ' · Live deck' : ''}${!retired && i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
-      </select>
+        <select aria-label="Draft version">
+          ${files.map((f, i) => `<option value="${esc(f.id)}" ${f.id === file.id ? 'selected' : ''}>${esc(draftName(f))}${isDeck(f) ? ' · Live deck' : ''}${!retired && i === 0 && files.length > 1 ? ' · Latest' : ''}${pending.has(f.id) ? ' · ' + pending.get(f.id) + ' open' : ''}</option>`).join('')}
+        </select>
     </div>
-    ${related(previous, 'Previous version', 'circle-arrow-left')}
-    ${related(successor, 'Next version', 'circle-arrow-right')}
+      ${related(previous, 'Previous version', 'circle-arrow-left')}
+      ${related(successor, 'Next version', 'circle-arrow-right')}
     <button class="btn" data-state-file="${esc(file.id)}">${icon(retired ? 'rotate-ccw' : 'archive', 15)} ${retired ? 'Restore' : 'Retire'}</button>
     <button class="btn" data-do="edit-file" data-id="${esc(file.id)}">${icon('pencil', 15)} Edit details</button>
-    ${
-      deck
-        ? deckActions(file)
-        : `<button ${retired ? 'hidden' : ''} class="btn primary" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)} Copy to Release</button>
+      ${
+        deck
+          ? deckActions(file)
+          : `<button ${retired ? 'hidden' : ''} class="btn primary" data-do="release" data-id="${esc(file.id)}" aria-label="Copy to Release" title="Copy to Release">${icon('package-plus', 16)} Copy to Release</button>
     <a class="btn" aria-label="Download draft" title="Download draft" href="${esc(ctx.media(file))}" download="${esc(file.name)}">${icon('download', 16)}</a>`
-    }
-  </div>`
+      }
+    </div>`
+  }
   const video = isVideo(file)
   const session = (!retired && sessions.get(file.id)) || {
     time: 0,
@@ -77,10 +81,10 @@ export function mountReview(el, ctx) {
     resolved: false
   }
   if (!retired) sessions.set(file.id, session)
-  const notes = project.notes.filter((n) => n.fileId === file.id)
-  const anchored = notes.filter((n) => !n.fromFileId)
+  let notes = project.notes.filter((n) => n.fileId === file.id)
+  let anchored = notes.filter((n) => !n.fromFileId)
   el.innerHTML =
-    header +
+    toolbar() +
     `<section class="rv-layout${deck ? ' rv-live' : ''}">
     <div class="rv-left">
       ${anchored.some((n) => n.createdAt < file.changedAt) ? '<p class="rv-warning">This file changed on disk. Check earlier notes against the new content.</p>' : ''}
@@ -350,6 +354,7 @@ export function mountReview(el, ctx) {
   async function save(next, adding = false) {
     if (busy) return
     busy = true
+    $('.rv-compose').ariaBusy = 'true'
     input.disabled = send.disabled = true
     const rollback = { ...session }
     if (adding)
@@ -367,6 +372,7 @@ export function mountReview(el, ctx) {
       Object.assign(session, rollback)
       ctx.toast(error.message)
     } finally {
+      $('.rv-compose').ariaBusy = 'false'
       input.disabled = busy = false
       if (input.isConnected) clock()
     }
@@ -464,9 +470,30 @@ export function mountReview(el, ctx) {
     message('No preview for this format. ' + formatHint)
     player = {}
   }
-  return () => {
-    document.removeEventListener('keydown', keys)
-    viewport.close()
-    player.close?.()
+  function update(next, current) {
+    ctx.project = project = next
+    file = current
+    files = reviewFiles(project, mode, retired)
+    notes = project.notes.filter((n) => n.fileId === file.id)
+    anchored = notes.filter((n) => !n.fromFileId)
+    paint(
+      el,
+      toolbar() + '<section class="rv-layout"></section>',
+      '.rv-layout, [data-rv=rehearse], [data-rv=deck-zip]'
+    )
+    $('.rv-versions select').value = file.id
+    const scroll = $('.rv-list').scrollTop
+    list()
+    $('.rv-list').scrollTop = scroll
+    player.update?.(files, anchored)
+    clock()
+  }
+  return {
+    update,
+    close() {
+      document.removeEventListener('keydown', keys)
+      viewport.close()
+      player.close?.()
+    }
   }
 }

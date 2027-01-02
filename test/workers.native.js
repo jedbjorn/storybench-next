@@ -3,16 +3,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { start } from '../lib/server.js'
+import { configureCodex, nativeClientFixture, startNativeClientServer } from './native-client-fixture.js'
 
-const { STORYBENCH_TEST_CODEX: codex, STORYBENCH_TEST_CLAUDE: claude } = process.env
-assert(codex && claude, 'Set STORYBENCH_TEST_CODEX and STORYBENCH_TEST_CLAUDE to the installed CLIs.')
-const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench pair ')))
+const profile = await nativeClientFixture(['codex', 'claude'])
 const task = 'Review the production title, report one finding and stop. Do not edit files.'
 const proof = 'Verified ' + randomUUID()
 const lead = []
@@ -116,54 +111,18 @@ const fixture = createServer(async (req, res) => {
   ])
 })
 
-async function post(path, body) {
-  const response = await fetch(app.url + '/api/' + path, {
-    method: 'POST',
-    headers: { origin: app.url, 'x-storybench': '1', 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30000)
-  })
-  const data = await response.json()
-  assert(response.ok, data.error)
-  return data
-}
-
 try {
   fixture.listen(0, '127.0.0.1')
   await once(fixture, 'listening')
   const endpoint = 'http://127.0.0.1:' + fixture.address().port
-  const bin = join(home, 'bin')
-  await mkdir(bin)
-  for (const [name, path] of Object.entries({ codex, claude, node: process.execPath }))
-    await symlink(resolve(path), join(bin, name))
-  await writeFile(
-    join(home, 'config.toml'),
-    `model_provider="local_test"
-check_for_update_on_startup=false
-[model_providers.local_test]
-name="Test"
-wire_api="responses"
-base_url="${endpoint}/v1"
-requires_openai_auth=false
-request_max_retries=0
-stream_max_retries=0
-`
-  )
-  const env = {
-    PATH: bin + ':/usr/bin:/bin',
-    HOME: home,
-    CODEX_HOME: home,
-    CLAUDE_CONFIG_DIR: join(home, '.claude'),
+  await configureCodex(profile.env, endpoint)
+  Object.assign(profile.env, {
     ANTHROPIC_BASE_URL: endpoint,
-    ANTHROPIC_API_KEY: 'local-test-only',
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    DISABLE_AUTOUPDATER: '1',
-    NO_PROXY: '127.0.0.1,localhost',
-    HTTP_PROXY: 'http://127.0.0.1:1',
-    HTTPS_PROXY: 'http://127.0.0.1:1'
-  }
-  app = await start(join(home, 'Library'), 0, { home, env })
-  projectId = (await app.store.create({ name: 'Title fixture', template: 'walkthrough' })).id
+    ANTHROPIC_API_KEY: 'local-test-only'
+  })
+  app = await startNativeClientServer(profile)
+  const post = app.request
+  projectId = (await post('create', { name: 'Title fixture', template: 'walkthrough' })).id
   const { catalogs } = await post('delegation', { action: 'read', refresh: true })
   const model = (id) =>
     catalogs.find((c) => c.id === id)?.models.find((m) => m.id !== 'default' && m.efforts.length)
@@ -183,6 +142,7 @@ stream_max_retries=0
   })
   assert.deepEqual(settings.customized, ['balanced'])
   const chat = (body) => post('chat/' + projectId, body)
+  assert.equal((await chat({ action: 'read' })).toolPermissions, 'allow')
   let state = await chat({
     action: 'send',
     text: 'Delegate a review.',
@@ -233,9 +193,11 @@ stream_max_retries=0
   }
   throw error
 } finally {
-  app?.server.closeAllConnections()
-  app?.server.close()
-  fixture.closeAllConnections()
-  fixture.close()
-  await rm(home, { recursive: true, force: true })
+  try {
+    await app?.stop()
+  } finally {
+    fixture.closeAllConnections()
+    await new Promise((resolve) => fixture.close(resolve))
+    await profile.dispose()
+  }
 }

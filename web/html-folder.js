@@ -6,7 +6,7 @@ export function addHtmlFolder(project, { api, promptForm, render, toast, assetSt
     'Add HTML folder',
     `<p>Choose a folder with an HTML page and its local files. Keep the page at the top of the folder so it can load scripts, styles and images inside.</p>
      <label>HTML folder<input type="file" name="files" webkitdirectory multiple required></label>
-     <small>Hidden files are skipped. For large folders, copy the folder into Assets on disk and choose Refresh.</small>
+     <small>Hidden files are skipped. For large folders, copy the folder into Assets on disk. It will appear automatically.</small>
      <output></output>`,
     'Add folder',
     async (values, form) => {
@@ -27,7 +27,7 @@ export function addHtmlFolder(project, { api, promptForm, render, toast, assetSt
       }
       if (!html) throw Error('Choose a folder containing an .html or .htm file.')
       if (count > 2000 || bytes >= 128 * 1024 ** 2)
-        throw Error('Copy this folder into Assets on disk and choose Refresh.')
+        throw Error('Copy this folder into Assets on disk. It will appear automatically.')
       const progress = form.querySelector('output')
       progress.textContent = 'Adding ' + count + (count === 1 ? ' file' : ' files') + ' · ' + size(bytes)
       try {

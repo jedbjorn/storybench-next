@@ -1,14 +1,18 @@
 import { esc, icon } from './ui.js'
 import { mountAssets } from './views.js'
-import { importRequests } from './source-import.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 
-export async function mountBrief(view, { project, api, promptForm, render, toast }, inline = false) {
+export async function mountBrief(
+  view,
+  { project, api, promptForm, render, toast, initialBrief },
+  inline = false
+) {
   const url = 'project-brief/' + project.id
-  view.innerHTML = '<p role="status">Opening the project brief…</p>'
+  if (!initialBrief) view.innerHTML = '<p role="status">Opening the project brief…</p>'
+  const loading = view.firstChild
   try {
-    const { brief } = await api(url)
-    if (!view.isConnected) return
+    const { brief } = initialBrief ?? (await api(url))
+    if (!view.isConnected || loading !== view.firstChild) return
     const hasText = !!brief.trim()
     view.innerHTML = inline
       ? `<div class="bar"><h3>${icon('folder', 18)} Project brief</h3>
@@ -54,6 +58,7 @@ export async function mountBrief(view, { project, api, promptForm, render, toast
           true
         )
   } catch (error) {
+    if (!view.isConnected || loading !== view.firstChild) return
     view.innerHTML =
       '<p class="warning">' +
       esc(error.message) +
@@ -68,9 +73,28 @@ export function mountProject(view, options) {
     return
   }
   const productions = (project.production?.outputs || []).filter(
-    (p) => !p.archived && p.id !== project.id
+    (p) => !p.archived && !p.retired && p.id !== project.id
   )
   const destination = productions.find((p) => p.id === to)
+  const choices = () =>
+    productions
+      .map(
+        (p) =>
+          `<option value="${esc(p.id)}" ${destination === p ? 'selected' : ''}>${p.mode === 'video' ? 'Video' : 'Deck'} · ${esc(p.name)}</option>`
+      )
+      .join('')
+  const picker = document.querySelector('#modal[open] select[data-shared-file]')
+  if (picker) {
+    const selected = picker.value
+    // Keep an open dialog on the chosen production across renames and reordering.
+    // Removing that production must never silently redirect the copy to another.
+    picker.innerHTML = choices()
+    picker.value = selected
+    if (!productions.length) {
+      picker.closest('dialog').close()
+      toast('Create a production in this project first.')
+    } else if (selected && !picker.value) toast('That production is no longer available.')
+  }
   const state = options.assetState
   if (state.target !== options.targetId) {
     const file = options.targetId && project.files.find((f) => f.id === options.targetId)
@@ -78,7 +102,6 @@ export function mountProject(view, options) {
     if (options.targetId && !file) toast('That shared file is no longer available.')
   }
   mountAssets(view, project, state, new Set(), media, poster)
-  void importRequests(view, project, { api, render, toast })
   if (destination) {
     const link = document.createElement('a')
     link.href = '#p/' + destination.id + '/assets'
@@ -123,7 +146,7 @@ export function mountProject(view, options) {
     promptForm(
       'Use shared asset',
       `<p>Copy ${source} into Assets. Edits to the copy stay in that production.</p>
-       <label>Production<select name="production" required>${productions.map((p) => '<option value="' + esc(p.id) + '"' + (destination === p ? ' selected' : '') + '>' + (p.mode === 'video' ? 'Video' : 'Deck') + ' · ' + esc(p.name) + '</option>').join('')}</select></label>`,
+       <label>Production<select name="production" data-shared-file="${esc(file.id)}" required>${choices()}</select></label>`,
       'Copy to production',
       async (values, form) => {
         const id = values.get('production')

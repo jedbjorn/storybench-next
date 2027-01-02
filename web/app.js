@@ -1,8 +1,9 @@
+import { fileVersion, paint, watchChanges } from './changes.js'
 import { quotaDialog } from './quota.js'
 import { projectStorage } from './project-storage.js'
 import { assetDefaults, isHtmlAsset } from './assets.js'
 import { addHtmlFolder } from './html-folder.js'
-import { importFromDisk, importRequests } from './source-import.js'
+import { importFromDisk } from './source-import.js'
 import { updatesDialog } from './updates.js'
 import { agentSettings, mountSettings } from './delegation.js'
 import { mountCost } from './cost.js'
@@ -33,6 +34,7 @@ import {
   preview,
   uploadDialog,
   productionHeading,
+  productionType,
   story,
   editBeat,
   episodeLabel,
@@ -51,12 +53,14 @@ let data,
   teardown,
   syncEditor,
   referenceDrop,
-  refreshOptions,
+  storyOptions,
+  closePicker,
+  viewer,
+  viewContext,
   timer,
   plan,
   assetState = assetDefaults(),
   picked = new Set(),
-  pending = false,
   renderId = 0
 function toast(message) {
   if (modal.open && $('.dialog-error')) {
@@ -101,45 +105,32 @@ window.addEventListener('unhandledrejection', (e) => {
   if (!data) app.textContent = e.reason.message
 })
 const libraryScope = { id: 'library', mode: 'library', name: 'Library' }
+const changes = watchChanges({
+  api,
+  current: () => ({
+    page,
+    project: p,
+    decisions: $('#view [data-posture-revision]'),
+    roster: !viewer && group?.owner.projectOnly && group.owner.id
+  }),
+  activity(next) {
+    chat.syncPreset(next.presetState)
+    syncEditor?.(next.presetState)
+    chat.activity(next.approvals || [], [libraryScope, ...data.projects], next.questions || [])
+    showActivity(next)
+  },
+  canSync,
+  refreshRoster,
+  refresh: (background, signal) => render({ background, signal })
+})
 const chat = createChat({
   api,
   toast,
-  refresh: async (projectId) => {
-    if (projectId !== (page === 'home' ? libraryScope.id : pid)) return
-    if (page === 'home' || p?.projectOnly) {
-      // A project conversation can update its children without changing the
-      // overview's revision. Preserve edits and search results while it runs.
-      if (
-        modal.open ||
-        page === 'direction' ||
-        $('#library input')?.value ||
-        $('.file-search input')?.value ||
-        $('.rail input')?.value
-      )
-        $('#alert').innerHTML =
-          '<button class="btn" data-do="refresh">Agent made changes · Refresh</button>'
-      else await render()
-      return
-    }
-    const previous = p
-    // New proposal files can also advance the production revision. Refresh
-    // that panel independently so refinements reach an open proposal.
-    await refreshOptions?.()
-    const update = (await api('changes')).projects.find((x) => x.id === projectId)
-    if (previous !== p || !update || update.revision === p.revision) return
-    if (
-      modal.open ||
-      page === 'direction' ||
-      (page === 'story' && $('#arc-list:not([hidden]) #arc-preview > *')) ||
-      page === 'review' ||
-      (page === 'release' &&
-        ($('#view [data-dirty]') ||
-          [...document.querySelectorAll('#view video, #view audio')].some((el) => !el.paused))) ||
-      document.querySelector('.file-search input')?.value
-    ) {
-      $('#alert').innerHTML =
-        '<button class="btn" data-do="refresh">Agent made changes · Refresh</button>'
-    } else await render()
+  refresh(id, round) {
+    // The cursor may already have delivered this turn's round while the
+    // creator was viewing its parent. Use the same reader in either order.
+    if (id === pid && storyOptions?.afterChat(round)) changes.invalidate()
+    else changes.wake()
   }
 })
 // A disk scan or an agent can advance the revision while a form is open.
@@ -149,9 +140,43 @@ function independentEdit(op, body, base, fresh) {
     return false
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const file = (project, id) => project.files.find((item) => item.id === id)
-  if (op === 'deliverable') {
+  if (op === 'retire-production' || (op === 'update' && Object.hasOwn(body.patch, 'archived'))) {
+    if (
+      !['folder', 'productionId', 'name', 'archived', 'fixedMode'].every(
+        (key) => base[key] === fresh[key]
+      )
+    )
+      return false
+    if (op === 'update') return Object.keys(body.patch).length === 1
+    // Retirement also schedules the files for deletion. Never carry the
+    // confirmation over to a different file inventory.
+    return (
+      body.retired &&
+      base.files.length === fresh.files.length &&
+      base.files.every((item, index) => same(item, fresh.files[index]))
+    )
+  }
+  if (op === 'deliverable' || op === 'release') {
     const target = file(base, body.fileId)
-    return target && same(target, file(fresh, body.fileId))
+    if (
+      !target ||
+      base.folder !== fresh.folder ||
+      base.productionId !== fresh.productionId ||
+      !same(target, file(fresh, body.fileId))
+    )
+      return false
+    // Publishing can copy captions and thumbnails from separate assets.
+    const inputs = { ...target, ...body.patch }
+    if (inputs.thumbnailIds?.length && !inputs.canvaUrl) {
+      // The package also inherits the design link from the matching option.
+      const designs = (project) =>
+        project.options.filter((option) => inputs.thumbnailIds.includes(option.fileId))
+      if (!same(designs(base), designs(fresh))) return false
+    }
+    const replaced = body.patch?.thumbnailIds ? target.thumbnailIds || [] : []
+    return [...packageIds(inputs), ...replaced, body.patch?.previousId].every(
+      (id) => !id || (file(base, id) && same(file(base, id), file(fresh, id)))
+    )
   }
   const fields = Object.keys(body.patch)
   if (
@@ -171,32 +196,58 @@ function independentEdit(op, body, base, fresh) {
   return true
 }
 
-async function post(op, body = {}) {
+async function post(op, body = {}, uploads = []) {
   const base = p
+  const hash = location.hash
   const url = op + (base ? '/' + base.id : '')
-  try {
-    return await api(url, body)
-  } catch (error) {
-    if (
-      error.status !== 409 ||
-      !['update', 'deliverable'].includes(op) ||
-      !body.patch ||
-      body.revision !== base.revision
+  const expected = base?.revision + uploads.length
+  // Each completed upload accounts for one revision. A gap means another
+  // writer intervened, so verify the package before applying the selection.
+  let conflict
+  if (uploads.length && body.revision !== expected) {
+    conflict = Error(
+      'This release changed. Your uploaded images are in Assets. Reopen Manage thumbnails to review them.'
     )
-      throw error
-    const state = await api('state?project=' + base.id)
-    const fresh = state.projects.find((item) => item.id === base.id)
-    if (p !== base || !independentEdit(op, body, base, fresh)) throw error
-    return api(url, { ...body, revision: fresh.revision })
+  } else {
+    try {
+      return await api(url, body)
+    } catch (error) {
+      if (
+        error.status !== 409 ||
+        !(
+          op === 'release' ||
+          op === 'retire-production' ||
+          (['update', 'deliverable'].includes(op) && body.patch)
+        ) ||
+        body.revision !== expected
+      )
+        throw error
+      conflict = error
+    }
   }
+  const state = await api('state?project=' + base.id)
+  const fresh = state.projects.find((item) => item.id === base.id)
+  if (p !== base || hash !== location.hash) throw conflict
+  // A legacy mixed-mode gallery can override the mode for display only.
+  const original = data.projects.find((item) => item.id === base.id)
+  const inputs = uploads.length
+    ? { ...original, revision: expected, files: [...original.files, ...uploads] }
+    : original
+  if (!independentEdit(op, body, inputs, fresh)) {
+    // A linked asset may have changed without invalidating the gallery.
+    // Keep open edits intact and install its new snapshot when safe.
+    if (fresh?.revision !== original.revision) changes.invalidate()
+    throw conflict
+  }
+  return api(url, { ...body, revision: fresh.revision })
 }
-const media = (f) => '/media/' + p.id + '/' + f.id
-const poster = (f) => '/poster/' + p.id + '/' + f.id
+const media = (f, download = false) =>
+  '/media/' + p.id + '/' + f.id + (download ? '?download' : fileVersion(f))
+const poster = (f) => '/poster/' + p.id + '/' + f.id + fileVersion(f)
 const nav = (to, label, n, active = page === to) =>
   `<a href="#${esc(to)}" aria-label="${esc(label)}" title="${esc(label)}" class="nav ${active ? 'active' : ''}" ${active ? 'aria-current="page"' : ''}>${icon(n, 17)}<span>${esc(label)}</span></a>`
 
-function projectNav() {
-  const { owner, name, active } = group
+function projectNav({ owner, name, active } = group) {
   const base = 'p/' + owner.id
   function productionList(mode, title) {
     const rows = active.filter((row) => row.mode === mode)
@@ -212,7 +263,7 @@ function projectNav() {
               : staged
                 ? staged + ' staged'
                 : ''
-            return `<a href="${row.href}" class="nav ${row.id === pid ? 'active' : ''}" title="${esc(row.name)}${status && ' · ' + status}" ${row.id === pid ? 'aria-current="page"' : ''}>
+            return `<a href="${row.href}" data-key="${esc(row.id)}" class="nav ${row.id === pid ? 'active' : ''}" title="${esc(row.name)}${status && ' · ' + status}" ${row.id === pid ? 'aria-current="page"' : ''}>
           ${icon(modeIcon(row), 16)}<span>${esc(row.name)}</span>
           <small class="agent-activity" data-production="${row.id}" role="img" hidden></small>
           ${status ? `<small class="indicator ${open ? 'open-notes' : ''}" title="${status}" aria-label="${status}">${icon(open ? 'message-square' : 'package', 12)} ${open || staged}</small>` : ''}
@@ -286,14 +337,16 @@ function showActivity({ running = [], questions = [], approvals = [] }) {
     badge.innerHTML = icon(glyph, 15)
   }
 }
-function setupRail() {
-  resetRail()
+function setupRail(background, activity = data) {
+  if (!background) resetRail()
   const search = $('.rail input')
   if (!search) return
-  showActivity(data)
+  showActivity(activity)
   const lists = document.querySelectorAll('.rail [data-mode]')
   const key = (list) => 'storybench.group:' + group.owner.id + list.dataset.mode
   const previous = new Map()
+  if (search.value)
+    for (const list of lists) previous.set(list, localStorage.getItem(key(list)) !== 'closed')
   for (const list of lists)
     list.ontoggle = () => {
       if (!search.value.trim() && list.isConnected)
@@ -313,6 +366,7 @@ function setupRail() {
     if (!term) previous.clear()
     $('.rail nav p').hidden = found
   }
+  if (search.value) search.oninput()
 }
 
 const templateCards = () =>
@@ -383,6 +437,56 @@ function show(html, wide = false) {
 modal.addEventListener('close', () => {
   if (!modal.open) modal.innerHTML = ''
 })
+async function openPreview(file) {
+  if (isHtmlAsset(file)) return previewHtml(p.id, file, { api, show, modal })
+  show(preview(file, media), true)
+  const text = modal.querySelector('.preview pre')
+  if (text) {
+    try {
+      const response = await fetch(media(file))
+      text.textContent = response.ok ? await response.text() : 'File unavailable'
+    } catch {
+      text.textContent = 'File unavailable'
+    }
+  }
+}
+
+// The dialog lives outside the page being patched. Only replace its contents
+// when the displayed file or one of its bundled HTML resources changed.
+function syncPreview(selected) {
+  const id = modal.open && modal.querySelector('[data-preview-file]')?.dataset.previewFile
+  if (!id) return true
+  const current = p.files.find((f) => f.id === id)
+  const next = selected?.files.find((f) => f.id === id && !f.missing)
+  if (next && !selected.retired) {
+    const folder =
+      isHtmlAsset(next) && /^(Assets|Source)\/[^/]+\//.test(next.path)
+        ? next.path.slice(0, next.path.lastIndexOf('/') + 1)
+        : null
+    const members = (project) =>
+      project.files
+        .filter((f) => !f.missing && f.path.startsWith(folder))
+        .map((f) => [f.id, f.path, f.size, f.changedAt])
+    if (
+      current?.path === next.path &&
+      current.changedAt === next.changedAt &&
+      current.size === next.size &&
+      (!folder || JSON.stringify(members(p)) === JSON.stringify(members(selected)))
+    )
+      return true
+  }
+  const player = modal.querySelector('audio, video')
+  if (player && !player.paused) {
+    player.dataset.replacing = ''
+    return false
+  }
+  if (next && !selected.retired) void openPreview(next)
+  else {
+    modal.close()
+    toast('That file is no longer available.')
+  }
+  return true
+}
 function promptForm(title, inside, submit, handler, wide = false) {
   show(
     `<form id="action"><h2>${esc(title)}</h2>${inside}<footer><button type="button" class="btn" data-do="close">Cancel</button><button class="btn primary">${esc(submit)}</button></footer></form>`,
@@ -484,59 +588,144 @@ async function save(patch) {
   }
 }
 function canSync() {
+  // Keep the original revision behind edits so the existing conflict checks
+  // still compare with what the user saw when they began typing.
+  if (document.hidden || storyOptions?.busy()) return false
+  if (modal.open && modal.querySelector('[data-replacing]')?.paused === false) return false
+  if (viewer?.replacing) {
+    // Defer replacing the actual source while it is playing or being annotated.
+    if ($('.rv-compose textarea')?.value || $('.rv-anchor [data-rv=clear]:not([hidden])')) return false
+    if ([...app.querySelectorAll('video, audio')].some((el) => !el.paused)) return false
+  }
   if (
-    modal.open ||
-    $('.rail input')?.value ||
-    $('#view [data-dirty]') ||
-    $('#app input:focus, #app textarea:focus, #app select:focus')
+    modal.open &&
+    !modal.querySelector('.preview, .html-preview, form:not([aria-busy=true]) select[data-shared-file]')
   )
     return false
-  if (page === 'home') return !$('#library input')?.value && !$('#library details[open]')
-  // A disk change can arrive between opening the options list and picking a
-  // story. Keep the focused list open even before it has a preview.
-  if (page === 'story')
-    return !$('#arcs:focus-within, #arc-list:not([hidden]) #arc-preview > *, .production-menu[open]')
-  if (page === 'assets') return !$('.file-search input')?.value
-  if (page === 'review' || page === 'release')
-    return !!$('.ga-bar') && !$('.ga-bar input[type=search]')?.value
-  return ['overview', 'history', 'brief'].includes(page)
+  if ($('#view [data-dirty], #view form[aria-busy=true], #styles[inert]')) return false
+  if ($('#view .source-import input:disabled, .rv-compose[aria-busy=true]')) return false
+  for (const field of document.querySelectorAll('#styles textarea, #policy input'))
+    if (
+      field.type === 'checkbox'
+        ? field.checked !== field.defaultChecked
+        : field.value !== field.defaultValue
+    )
+      return false
+  return true
 }
 
-async function render({ background = false } = {}) {
+async function render({ background = false, signal } = {}) {
   const seq = ++renderId
-  const [path, query] = location.hash.slice(1).split('?')
-  const [route, id, tab, detail] = path.split('/')
-  const state = await api('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
-  const selected = route === 'p' && state.projects.find((item) => item.id === id)
-  const requested = new URLSearchParams(query).get('storyFormat')
-  const initialOptions =
-    selected && !selected.projectOnly && (tab === 'arcs' || !tab || tab === 'story')
-      ? await api(optionsUrl(id, detail, requested)).catch((error) => ({ error }))
-      : undefined
-  if (seq !== renderId || (background && !canSync())) return
-  const previous = {
-    notesOpen: background && $('.story-notes details')?.open,
-    pid,
-    page,
-    top: window.scrollY,
-    briefHeight: $('.story-project')?.getBoundingClientRect().height,
-    optionsHeight: $('#arcs')?.getBoundingClientRect().height
+  if (!background) changes.pause()
+  try {
+    await loadPage(seq, background, signal)
+  } catch (error) {
+    if (seq !== renderId) return
+    if (!background) changes.retry()
+    throw error
   }
-  teardown?.()
-  teardown = null
-  syncEditor = null
-  referenceDrop = null
-  refreshOptions = null
-  data = state
-  const outputs = new Map(data.projects.map((item) => [item.id, item]))
-  for (const { id: primary, production, outputIds } of data.projects) {
+}
+
+function indexProjects(state) {
+  const outputs = new Map(state.projects.map((item) => [item.id, item]))
+  for (const { id: primary, production, outputIds } of state.projects) {
     if (!production || primary !== production.id) continue
     for (const id of outputIds) {
       const item = outputs.get(id)
       if (item?.productionId === production.id) item.production = production
     }
   }
-  data.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  state.projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return outputs
+}
+
+function refreshRoster(state, navigation, picker) {
+  indexProjects(state)
+  const next = projectGroups(state).find((row) => row.owner.id === group.owner.id)
+  if (!next) return
+  if (navigation) {
+    paint($('.rail-scroll'), projectNav(next))
+    setupRail(true, state)
+    if (p.sourceId)
+      paint(
+        $('.production-heading .production-type'),
+        productionType({ ...p, production: next.owner.production }, modes)
+      )
+  }
+  if (picker && closePicker) {
+    closePicker()
+    closePicker = mountProductionPicker($('.story-productions'), next, p)
+    observePosters()
+  }
+}
+
+async function loadPage(seq, background, signal) {
+  const read = (path) => api(path, null, signal)
+  const hash = location.hash
+  const [path, query] = hash.slice(1).split('?')
+  const [route, id, tab, itemId] = path.split('/')
+  let detail = itemId
+  const state = await read('state?project=' + encodeURIComponent(route === 'p' ? id || '' : ''))
+  if (seq !== renderId || hash !== location.hash) return
+  const selected = route === 'p' && state.projects.find((item) => item.id === id)
+  const requested = new URLSearchParams(query).get('storyFormat')
+  let initialOptions =
+    selected && !selected.projectOnly && (tab === 'arcs' || !tab || tab === 'story')
+      ? await read(optionsUrl(id, detail, requested)).catch((error) => ({ error }))
+      : undefined
+  // Read secondary data before touching the DOM. An edit or navigation can
+  // start while any of these requests is in flight.
+  const cleanup = route === 'storage' && (await read('cleanup'))
+  const events = selected && tab === 'history' && (await read('history/' + id))
+  const briefId = page === 'brief' ? selected?.id : page === 'story' && selected?.productionId
+  const brief =
+    background && briefId && state.projects.some((item) => item.id === briefId && item.projectOnly)
+      ? await read('project-brief/' + briefId)
+      : undefined
+  const decisions =
+    background && selected && $('.decisions')
+      ? await read('postures/' + pid + ($('.decision-history[open]') ? '?history=1' : ''))
+      : undefined
+  if (seq !== renderId || hash !== location.hash) return
+  const head = initialOptions?.rounds?.[0]
+  if (background && detail && storyOptions?.follows(head)) {
+    const latest = await read(optionsUrl(id, undefined, initialOptions.storyFormat))
+    if (seq !== renderId || hash !== location.hash) return
+    if (latest.round?.id === head.id && latest.round.parent === detail) {
+      detail = undefined
+      initialOptions = latest
+    }
+  }
+  if (background && viewer) viewer.replacing = !viewer.matches(selected) || selected.retired
+  if (background && !canSync()) return
+  const sharedFile = modal.querySelector('select[data-shared-file]')?.dataset.sharedFile
+  if (background && sharedFile) {
+    const source = selected?.files.find((file) => file.id === sharedFile && !file.missing)
+    if (
+      !source ||
+      selected.retired ||
+      source.path !== p.files.find((file) => file.id === sharedFile)?.path
+    ) {
+      modal.close()
+      toast('That shared file is no longer available at this location.')
+    }
+  }
+  const error = initialOptions?.error
+  if (background && error && (!error.status || error.status >= 500)) throw error
+  if (background && !syncPreview(selected)) return
+  if (detail !== itemId)
+    history.replaceState(null, '', storyRoute(id, undefined, initialOptions.storyFormat))
+  const previous = {
+    pid,
+    page,
+    mode: p?.mode,
+    storyFormat: p?.storyFormat,
+    top: window.scrollY,
+    briefHeight: $('.story-project')?.getBoundingClientRect().height,
+    optionsHeight: $('#arcs')?.getBoundingClientRect().height
+  }
+  data = state
+  const outputs = indexProjects(data)
   if (pid !== id || page !== tab) {
     picked.clear()
     assetState = assetDefaults()
@@ -568,13 +757,24 @@ async function render({ background = false } = {}) {
     if (mode === 'slides' || mode === 'video') p = { ...p, mode }
   }
   if (p && tab === 'arcs') history.replaceState(null, '', location.hash.replace('/arcs', '/story'))
+  if (p && tab === 'assets' && picked.size) {
+    const present = new Set(p.files.filter((file) => !file.missing).map((file) => file.id))
+    for (const id of picked) if (!present.has(id)) picked.delete(id)
+  }
   if (p && tab === 'release') {
     // Switching release tabs should never ZIP hidden cards.
     const retired = sample ? !!sample.retired : detail === 'retired'
     const consumed = sample ? !!sample.consumed : detail === 'consumed'
     const visible = new Set(
       p.files
-        .filter((f) => f.mode === p.mode && !!f.retired === retired && !!f.consumed === consumed)
+        .filter(
+          (f) =>
+            f.kind === 'release' &&
+            !f.missing &&
+            f.mode === p.mode &&
+            !!f.retired === retired &&
+            !!f.consumed === consumed
+        )
         .map((f) => f.id)
     )
     for (const id of picked) if (!visible.has(id)) picked.delete(id)
@@ -610,9 +810,26 @@ async function render({ background = false } = {}) {
     (p ? p.name + ' • ' : '') +
     (p?.production && p.production.name !== p.name ? p.production.name + ' • ' : '') +
     'Storybench'
-  app.innerHTML =
+  const live = background && previous.pid === pid && previous.page === page && previous.mode === p?.mode
+  const scope = page === 'home' ? libraryScope : p?.projectOnly ? { ...p, mode: 'project' } : p
+  const selection = page === 'release' && sample ? new Set([sample.id]) : picked
+  const bindChat = () => {
+    chat.bind(scope, page, data.root, selection, () => viewContext?.())
+    chat.activity(data.approvals || [], [libraryScope, ...data.projects], data.questions || [])
+  }
+  if (live && viewer && !viewer.replacing) {
+    viewer.update(p, sample)
+    bindChat()
+    changes.snapshot(state.cursor)
+    return
+  }
+  const reuse = live && !viewer
+  const savedOptions = reuse && previous.storyFormat === p?.storyFormat && storyOptions?.remember()
+  teardown?.()
+  teardown = syncEditor = referenceDrop = storyOptions = viewer = viewContext = null
+  const shell =
     sidebar() +
-    `<main><div class="inner">${!p || page === 'overview' ? expandSidebar() : ''}<div id="alert"></div>${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
+    `<main><div class="inner">${!p || page === 'overview' ? expandSidebar() : ''}${data.disk.free < Math.min(20 * 1024 ** 3, data.disk.total * 0.08) ? '<p class="warning">Low disk space · ' + size(data.disk.free) + ' available. <a class="textlink" href="#storage">Review storage</a></p>' : ''}` +
     (data.warnings || []).map((w) => '<p class="warning">' + esc(w) + '</p>').join('') +
     (p
       ? project()
@@ -622,13 +839,11 @@ async function render({ background = false } = {}) {
           ? agentSettings(data, id)
           : '<div id="view"></div>') +
     '</div></main>'
+  if (reuse) paint(app, shell, '#view, #library')
+  else app.innerHTML = shell
   if (!app.querySelector('.usage-toggle')) $('.inner').insertAdjacentHTML('afterbegin', usageButton)
-  let viewContext
-  const selection = page === 'release' && sample ? new Set([sample.id]) : picked
-  setupRail()
-  const scope = page === 'home' ? libraryScope : p?.projectOnly ? { ...p, mode: 'project' } : p
-  chat.bind(scope, page, data.root, selection, () => viewContext?.())
-  chat.activity(data.approvals || [], [libraryScope, ...data.projects], data.questions || [])
+  setupRail(reuse)
+  bindChat()
   const view = $('#view')
   if (page === 'agents' && view) {
     syncEditor = mountSettings(view, { api, section: id, edit: tab === 'edit', promptForm, toast })
@@ -648,6 +863,7 @@ async function render({ background = false } = {}) {
       render,
       promptForm,
       show,
+      decisions,
       profile: () => stylePage(data, p)
     })
     if ($('#styles'))
@@ -655,9 +871,8 @@ async function render({ background = false } = {}) {
   } else if (page === 'cost') {
     teardown = mountCost(view, { api })
   } else if (page === 'storage') {
-    plan = await api('cleanup')
-    if (seq !== renderId) return
-    view.innerHTML = storagePage(data, plan)
+    plan = cleanup
+    paint(view, storagePage(data, plan))
     $('#policy').onsubmit = async (e) => {
       e.preventDefault()
       const f = new FormData(e.target)
@@ -676,6 +891,7 @@ async function render({ background = false } = {}) {
       referenceDrop = mountProject(view, {
         project: p,
         assetState,
+        initialBrief: brief,
         page,
         api,
         toast,
@@ -690,16 +906,21 @@ async function render({ background = false } = {}) {
   } else if (p) {
     if (page === 'story') {
       const parent = group.owner.projectOnly ? group.owner : null
-      view.innerHTML = story({ ...p, beats: activeBeats() }, media, poster, parent)
-      if (previous.pid === pid && previous.notesOpen && $('.story-notes details'))
-        $('.story-notes details').open = true
-      let closePicker
+      paint(
+        view,
+        story({ ...p, beats: activeBeats() }, media, poster, parent),
+        '#arcs, .story-project, .story-productions'
+      )
       if (parent) {
-        const brief = view.querySelector('.story-project')
+        const panel = view.querySelector('.story-project')
         if (previous.pid === pid && previous.top && previous.briefHeight)
-          brief.style.minHeight = previous.briefHeight + 'px'
-        void mountBrief(brief, { project: parent, api, promptForm, render, toast }, true).finally(() => {
-          brief.style.minHeight = ''
+          panel.style.minHeight = previous.briefHeight + 'px'
+        void mountBrief(
+          panel,
+          { project: parent, api, promptForm, render, toast, initialBrief: brief },
+          true
+        ).finally(() => {
+          panel.style.minHeight = ''
         })
         closePicker = mountProductionPicker(view.querySelector('.story-productions'), group, p)
       }
@@ -711,6 +932,7 @@ async function render({ background = false } = {}) {
         project: p,
         roundId: detail,
         initialOptions,
+        saved: savedOptions,
         api,
         promptForm,
         toast,
@@ -726,9 +948,11 @@ async function render({ background = false } = {}) {
         }
       })
       viewContext = arcs.context
-      refreshOptions = arcs.refresh
+      storyOptions = arcs
+      chat.context()
       teardown = () => {
         closePicker?.()
+        closePicker = null
         arcs.close()
       }
     } else if (['review', 'release'].includes(page)) {
@@ -741,6 +965,9 @@ async function render({ background = false } = {}) {
         post,
         render,
         promptForm,
+        bindViewer: (current) => {
+          viewer = current
+        },
         bindReview: (read) => {
           viewContext = read
         },
@@ -755,25 +982,28 @@ async function render({ background = false } = {}) {
         poster
       })
     } else if (page === 'history') {
-      const events = await api('history/' + pid)
-      view.innerHTML =
+      paint(
+        view,
         '<h2>Production history</h2><div class="panel timeline">' +
-        events
-          .reverse()
-          .map(
-            (e) =>
-              `<div><small>v${e.revision} · ${when(e.at)}</small><b>${esc(e.actor)}</b><span>${esc(e.summary)}</span></div>`
-          )
-          .join('') +
-        '</div>'
+          events
+            .reverse()
+            .map(
+              (e) =>
+                `<div><small>v${e.revision} · ${when(e.at)}</small><b>${esc(e.actor)}</b><span>${esc(e.summary)}</span></div>`
+            )
+            .join('') +
+          '</div>'
+      )
     } else if (page === 'options') {
-      view.innerHTML = optionsView(p, media)
+      const width = view.querySelector('.comparison')?.dataset.size
+      paint(view, optionsView(p, media))
       for (const size of view.querySelectorAll('[data-width]'))
         size.onclick = () => {
           $('.comparison').dataset.size = size.dataset.width
           for (const other of view.querySelectorAll('[data-width]'))
             other.setAttribute('aria-pressed', String(other === size))
         }
+      if (width) view.querySelector('[data-width="' + width + '"]')?.onclick()
     } else if (page === 'assets') {
       if (detail !== assetState.target) {
         const target = detail && p.files.find((f) => f.id === detail)
@@ -781,15 +1011,15 @@ async function render({ background = false } = {}) {
         if (detail && !target) toast('That file is no longer available.')
       }
       mountAssets(view, p, assetState, picked, media, poster)
-      void importRequests(view, p, { api, render, toast })
     }
   }
   // Measuring the shell while #view is empty clamps a long document to the top.
   if (seq !== renderId) return
   observePosters()
-  $('.rail [aria-current]')?.scrollIntoView({ block: 'nearest' })
+  changes.snapshot(state.cursor)
+  if (!reuse) $('.rail [aria-current]')?.scrollIntoView({ block: 'nearest' })
   const tabs = $('.production-heading + .tabs')
-  if (tabs && tabs.scrollWidth > tabs.clientWidth)
+  if (!reuse && tabs && tabs.scrollWidth > tabs.clientWidth)
     tabs.scrollLeft = tabs.querySelector('.active').offsetLeft - tabs.offsetLeft - 16
   if (previous.pid === pid && previous.page === page && previous.top) window.scrollTo(0, previous.top)
 }
@@ -949,7 +1179,9 @@ document.addEventListener('click', async (e) => {
       const item = id ? data.projects.find((row) => row.id === id) : p
       const retired = action === 'retire-production'
       const change = async () => {
-        await api('retire-production/' + item.id, { revision: item.revision, retired })
+        const body = { revision: item.revision, retired }
+        if (retired && item === p) await post('retire-production', body)
+        else await api('retire-production/' + item.id, body)
         if (p?.id === item.id) location.hash = 'p/' + owner
         else await render()
         toast(
@@ -1009,7 +1241,9 @@ document.addEventListener('click', async (e) => {
     }
     case 'restore': {
       const item = id ? group.archived.find((row) => row.id === id) : p
-      await api('update/' + item.id, { revision: item.revision, patch: { archived: false } })
+      const body = { revision: item.revision, patch: { archived: false } }
+      if (id) await api('update/' + item.id, body)
+      else await post('update', body)
       await render()
       return toast('Production restored')
     }
@@ -1022,7 +1256,7 @@ document.addEventListener('click', async (e) => {
     case 'html-folder':
       return addHtmlFolder(p, { api, promptForm, render, toast, assetState })
     case 'import-source':
-      return importFromDisk(p, { api, promptForm, render, toast, assetState })
+      return importFromDisk(p, b, { api, render, toast, assetState })
     case 'option': {
       const fields = optionEditor(p, id)
       if (!fields) return toast('Add a new PNG, JPEG, WebP or SVG asset first.')
@@ -1052,16 +1286,8 @@ document.addEventListener('click', async (e) => {
         'Remove option',
         () => save({ options: p.options.filter((o) => o.fileId !== id) })
       )
-    case 'preview': {
-      if (isHtmlAsset(file)) return previewHtml(p.id, file, { api, show, modal })
-      show(preview(file, media), true)
-      const el = $('.preview pre')
-      if (el) {
-        const res = await fetch(media(file))
-        el.textContent = res.ok ? await res.text() : 'File unavailable'
-      }
-      break
-    }
+    case 'preview':
+      return openPreview(file)
     case 'rename':
       return promptForm(
         p.projectOnly ? 'Rename project' : 'Rename production',
@@ -1341,55 +1567,4 @@ document.addEventListener('drop', (e) => {
   if (p && !p.projectOnly && !modal.open)
     upload({ review: 'draft', release: 'release' }[page] || 'asset', Array.from(e.dataTransfer.files))
 })
-// A release can be edited in a separate tab. Bring back the updated cards
-// without interrupting an active search, an edit or a playing video.
-window.addEventListener('focus', async () => {
-  if (page !== 'release' || !$('.ga-sections') || modal.open) return
-  const previous = p
-  const state = await api('changes')
-  if (
-    p === previous &&
-    !modal.open &&
-    !$('.ga-bar input[type=search]')?.value &&
-    state.projects.some((item) => item.id === pid && item.revision !== p.revision)
-  )
-    await render()
-})
-// Avoid repainting a playing draft or an in-progress edit when an agent writes.
-setInterval(async () => {
-  if (document.hidden || pending || !data) return
-  pending = true
-  try {
-    const seq = renderId
-    const decisions = $('#view [data-posture-revision]')
-    const next = await api(decisions ? 'changes?project=' + encodeURIComponent(pid) : 'changes')
-    if (seq !== renderId) return
-    chat.syncPreset(next.presetState)
-    syncEditor?.(next.presetState)
-    chat.activity(next.approvals || [], [libraryScope, ...data.projects], next.questions || [])
-    showActivity(next)
-    const current = new Map(data.projects.map((project) => [project.id, project]))
-    if (
-      (decisions?.isConnected && String(next.postureRevision) !== decisions.dataset.postureRevision) ||
-      next.projects.length !== data.projects.length ||
-      next.projects.some(({ id, revision }) => {
-        const project = current.get(id)
-        return !project || revision !== project.revision
-      }) ||
-      JSON.stringify(next.referenceVersions) !== JSON.stringify(data.references.map((r) => r.version)) ||
-      JSON.stringify(next.style) !== JSON.stringify(data.style) ||
-      JSON.stringify(next.policy) !== JSON.stringify(data.policy)
-    ) {
-      if (canSync()) return await render({ background: true })
-      $('#alert').innerHTML =
-        '<button class="btn" data-do="refresh">' +
-        icon('refresh-cw', 16) +
-        ' Library changed · Refresh</button>'
-    } else if ($('#alert')) $('#alert').replaceChildren()
-  } catch {
-    if ($('#alert')) $('#alert').textContent = 'Storybench is offline. Reopen the app to reconnect.'
-  } finally {
-    pending = false
-  }
-}, 6000)
 render()

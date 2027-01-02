@@ -1,0 +1,499 @@
+{
+  "files": {
+    "bin/storybench.js": [
+      "bc565fd8422b9ab12fe727f1716e52a2660ea3759b242c6ce67ccee1a519c22e",
+      "6a975076c53c0f8bb1848e5cd7d3726c1f749a4aa97869ae5d68bc738cf67ba3"
+    ],
+    "lib/agents.js": [
+      "091f399ca16706efe5a7b4edb6e4b5e597b525c6a94b031d33a8c6b129ee5381",
+      "5ff6d33e79a3eeb9ae2691dad8d40f088e6c618fcd1e5a28bbc7373c8b259d84"
+    ],
+    "lib/arc-document.js": [
+      "a71838675a545bff6b5eeb6b86debee1c9166b5ef1b2033f973f0cfc1e7f325c",
+      "08638aa7ca7c7fc9d65ca810fbc398591cfccd0a1e9b1cd41e5c48b209c267a2"
+    ],
+    "lib/arc-flow.js": [
+      "d596ffd0f610fea1083e04615f39399c76edc4c94128ac02339a7d094bba889c",
+      "95506748be93778e1bd28b90d096d3009f5d9d8d1d11a66072a6e0101c9d9d7e"
+    ],
+    "lib/arc-store.js": [
+      "c1a6b43dbac84fad088340025c3b63ed2e5212d123957a9eaaa91f9d8fe7a4c8",
+      "0dcf27a681513b89064aafef0ef43d534ff478f09a1e65fdfe3261cdde3633b7"
+    ],
+    "lib/canva-board.js": [
+      "f1f806486e8eeef5827db77da035a29fc5f6d0674c4edc945b9c9e035dc1f69e",
+      "4c8166c02e7c4ab19dafe500f38d505d4402eeedab8eb889ed9b542c56a00a24"
+    ],
+    "lib/canva-codex.js": [
+      "6ab9f1e3fea9cca8476cc43bef74ea8be205691ad398b8c9e93e98b7a3c19e0c",
+      "ea96b65b54090ed05a1e3d89a4a6f7761a46c275602230fc2af2927d5c620552"
+    ],
+    "lib/canva-page.js": [
+      "61b5b9f8c63ff96f3510ad5b291446b8efbeef71c70ea3bbde8187a043bf7dd9",
+      "2ab074167ea750505240086cc16a44962f93042ee6ae3fe7df8210b3daee6a7e"
+    ],
+    "lib/canva.js": [
+      "1a9f5af79401e7b4bc80931491000265743b97243551a33055cb0cdf21c03224",
+      "1ced2a61e7727a621b22c4ce9b44200c05e43cd8507f95031e87d9aeb1cca4ff"
+    ],
+    "lib/chat-claude.js": [
+      "1659cd4e7f381bcecf4df6bb1bea9e9a948542260b094fbd25190c502f5a4685",
+      "1145ee76d9f25543d3a14b3eae11884b52edcc004f49547c9798e208da7b63ff"
+    ],
+    "lib/chat-clients.js": [
+      "c43306ac76b5d287257b43797f1013a17986169520e13db1cb008c11ab3491cb",
+      "bf94794614397291025ad229543b2e76b026138a9f7739dd87125cfffd63e5c2"
+    ],
+    "lib/chat-codex.js": [
+      "35697a40abbdebc2203085a01f97d81a36223a2eea7786a2bb6894b8a3d2a642",
+      "d93c8a6b623c43afeec2080668b73ad522700a4e68ca3b280bb2fc6e698da7aa"
+    ],
+    "lib/chat-compaction.js": [
+      "1311b775adc58e3efc026071cbc2646833839c8bccc91e7bac9877fff1829ece",
+      "d57193b551c5f0ed1c3daea8e0a837bfc0255964cb28ef7edbe4d9d4e9e010ab"
+    ],
+    "lib/chat-context.js": [
+      "39e2ae6b749cffdf6012be13f65af906fc247d8d7f08f9525736df3cda2c5df7",
+      "c0aa8cfbeb8e6b448af0d23939bc6419ebe72d040717ea04e487b04fe8cf0bc8"
+    ],
+    "lib/chat-learning.js": [
+      "501e0306ca6aad347c6365ce640486fe1452b322f423135dcb99f3253adf04fd",
+      "64f77deb41a4a24070d50d71ca9dd448f2b69708cafee4950b205a177cd8fba7"
+    ],
+    "lib/chat-opencode.js": [
+      "c65e81cd11938457aac4db75cf9c4aa157dbd815c8570bb0b153d3f3bbd6503d",
+      "f39395b4449ec74d3151ca5dd7a5aedbafbac359d8854d1429bcac14e51bd5fb"
+    ],
+    "lib/chat-questions.js": [
+      "06beb1405d5bd0536c360e22680c1b13dfe9aa971a463f1e264603faf0edc44b",
+      "38a8cc6a9fbaf862405aad680ac60eb5e94b9b53d90bbeb2fe4df5a5a73acb28"
+    ],
+    "lib/chat-tool-scope.js": [
+      "874c9d933149ac77c77f95b723d78ad50222a0a1b7e7429aabad044b787e6cfb",
+      "a9bf29d58116cde37f2a4097616b399211ed3e885b00511f2777c5c2d1c553e9"
+    ],
+    "lib/chat-usage.js": [
+      "1b9ddd3fe1e7acd6c1625ad04a781f26ef351179ea3f9dfa575e051e69da3333",
+      "faf1f707ea7ec62b388bd9da425e6554c19aa5f80c9b6bbea094926b0ea01784"
+    ],
+    "lib/chat.js": [
+      "b0fb8df451c09c984628cdc7d0ce27dbe263bdbbc0d06b9ca22e45d53b04f3a4",
+      "221c021d6c68f6e76e39c6fc2ccdebc855227d17ff44ede7a25151e1610d8b4d"
+    ],
+    "lib/costs.js": [
+      "3ad6febeaafaaacb8d1814e766cf8ac319592daeedeef961e543d02f4a60ce23",
+      "a2fdda8f01f402e2d39369084289572a330ca9bb715f170751615d20c9f97357"
+    ],
+    "lib/deck-archive.js": [
+      "c76a62a440818d123e5dfc955a77c427d4b730898db6bf9b1b9efe7a354f8711",
+      "183d6319df2dee0c2d73660008594f59325dd55eb96516c41da48604ff07651c"
+    ],
+    "lib/deck-bridge.js": [
+      "cb86e8f7a5010681d6bca5070c25d65f8f7d55d356fc8741c6974274c59cbcfd",
+      "920edbe7dcfc5ab087dc3921dd0e6b3042ef34a46d4776e3ede20890b52db17c"
+    ],
+    "lib/deck-frame.js": [
+      "35241a4501e1cb55faedf72dea2b9489190bfd31b3fc30a9635a34f1a0b4b7f5",
+      "d70d1afa280e5f6dff782356d0a781dcf555733a45ab103e117a527939de025a"
+    ],
+    "lib/deck-host.js": [
+      "d8adca6e42285cd4d3a164ca12e9df4485b1cb7be4647d6525a8dbb44cc21c00",
+      "0396c13e595bb7d012623ad469e582f5050dfde6f0011566e13efd80a6f1615f"
+    ],
+    "lib/delegation.js": [
+      "b6ff7167f1d20f75b1e9fae8df212c9e1fa5e71b99bf43a6e1b5c2a0ced478c5",
+      "d003d5ec7fb5fee9392b75cae8bee79e3ba913fc724c980adac719289ba691f4"
+    ],
+    "lib/device-load.js": [
+      "aea6333cd5a23b95547aa259b91123492b229c48617f97debde13b65039bfd56",
+      "3f092d0535cee66d6aab79cbc4896242302926e9db51737fa326efa48ec8ef7d"
+    ],
+    "lib/distillation.js": [
+      "2e67deb4375052fee7bf18daad8a52c02add89e98f8d72dd42f8169de7d15424",
+      "9fbc1959b98c3f4400be5e06e25d0b02a84c3176a39ad550ad76c8a60023562c"
+    ],
+    "lib/feedback.js": [
+      "33517d46af1a2e40e3fd456301f65da47300c6c49a8e39ddfd457ae6abe72c83",
+      "73028c0ae05893b72898f2236cde3452e39bda8ccd336ca7142a98adb4a9d141"
+    ],
+    "lib/html-folder.js": [
+      "619085ea1689760e8c74aa28c9338a6d443ac7c8dfa461694350a254f06db89a",
+      "844b8d5be8f5fe45daa85f3366e7b10c221ac710725a2fe53a1bc3c564344e65"
+    ],
+    "lib/html-host.js": [
+      "07d81072e4cf9699ea660b28998264827a0a7aaea91d921f0ff56c34a70ab694",
+      "8701c1a6b4e9a56e1a3e8506aa0555a387e399543578a29b30b7c6e723c8ebc4"
+    ],
+    "lib/inbox.js": [
+      "53a0afa63fc6c28cc6171e189dcf4f8a441e85e9b6ce881f025c2c69f58ce141",
+      "a02cbc2e2dcdb4de414d6a25d8ab259dd2adbf04fd1ffe798c4237720d1e2386"
+    ],
+    "lib/instance.js": [
+      "9052cb7e8a652fe9b0623e040cf70e0c6b0cb51cb2ff44492929381e639fd5f3",
+      "8d2c624c3bf8759a7fc3e1552856f349424109aed660aff521da4d8b43efd9ec"
+    ],
+    "lib/iteration-schema.js": [
+      "ef3bf7717963908d49d27a3d92b9ee1d1322de34819f1cb6611177dd8f06728b",
+      "895f6b73345f59e01756c9d293ca9a496aaebf89b58e25f21909c9cba81ae391"
+    ],
+    "lib/library-index.js": [
+      "bb5ec7717a2d9c74eda441a8a0cb108e96584787e53ffba98ea34a9800bc0953",
+      "f26bd6911d9d8c23fa75438b6952f5f410d9e18e5d9b0735e7bddf4abcb81350"
+    ],
+    "lib/library-summary.js": [
+      "7c1d7c486464d8658f017957643e2cebb5b7a8754c5f4b81e2567888e6eff2a2",
+      "8a75514ad9d58362ee177f561b6a8f575536363b094f7282fdce6f5f1dc96688"
+    ],
+    "lib/manual-video.js": [
+      "f161359a35de3c40313280677d5240f7e33c55ee390d15ca0cec04f5ae006160",
+      "d6b6461e908f33b0132ec8a7bce780c9ee9eafa8bc4ec3b6bdfa74d9ba19ed55"
+    ],
+    "lib/mcp.js": [
+      "30a74c93dac762c425357fe38e011e21ade7908ee555feb05f52afd1b9ba2268",
+      "a9fc3845e133f38fc6edac4bfc7bb5bffd8a6aa8aa716eb5e13f6dadf0cbb20b"
+    ],
+    "lib/md-converter/LICENSE": [
+      "94dc38cedb44da520242b21b3fc93ae98db99c5b85ed309ebd76e8ff9b93c88b",
+      "69ba7e3f2aea3eca8a62fb11d20fd6b4958efc53b6636becacfca605049a92c1"
+    ],
+    "lib/md-converter/README.md": [
+      "e33c9020126e0ef2ed35fc6a18602c828030ff7ae74f8b4179ca3e12bb3cb76a",
+      "93068d65395307f12fe5e46e0da51e94a161fe79541570714d1843a0f518507d"
+    ],
+    "lib/md-converter/frontmatter.js": [
+      "68de42591289cc72fb67719a18cddabcac167f0faabcb08c700e25924dcda402",
+      "007e4d97df323c832509409d1a5b5b2a7535ca2b262629d003e81400ebe96e42"
+    ],
+    "lib/md-converter/parser.js": [
+      "901ec8ae3cfe43826622ba6ef5646f5176ad563264dc0608bd477afa7150383c",
+      "ee19e27a5cdca4e6bedc5d2965982e36c4741f104b5b7886f05c244260f921fe"
+    ],
+    "lib/md-converter/render-html.js": [
+      "d25a7f0bc5c6ad4952cf1cfffeab9152a0b804171bbb118d5e5b1e0f200f6c0c",
+      "141d1b9b79bac5cf45cee05acc38f69e9ddef437459845a3c9d384e91f8d94ad"
+    ],
+    "lib/md-converter/tabs.js": [
+      "1571f5d68049db996f68791f1bdbc48b4454766cf7a72d62fbcad8560283f3e7",
+      "34e84b4c9debfa513cf981e98cee137c8cee4a0fbe56f168df08406a38bb402d"
+    ],
+    "lib/pipeline-cleanup.js": [
+      "d8070a40d37ffb4b6efdfca6c3b3e1892f7d9a0298509625627c31920b6bb2c7",
+      "325313623f989a50fe8f27f3cf452331545e6de9ddd7277684ac6085e3f5eabf"
+    ],
+    "lib/platform.js": [
+      "087b99f4ba3e60163d1330d02fc60865061cd88fa37006e23f1b130f52da4857",
+      "2b2615a35d3e8acdd4f8dee9a89f615ae6d191db68646e3c67b8bb92a60c9503"
+    ],
+    "lib/plugin-setup.js": [
+      "daa7fa6112be24d75561eeb21e1fc6e90b035c345885bcb137e58ba377f8e1e2",
+      "1e8e259f5973b0f6c75a395328c0b29cf260c078859a96baf422d97532f51953"
+    ],
+    "lib/plugin-updates.js": [
+      "44c6710725cdf2d57cecfa37bdd964878845026e2fbc3c8c9f959ca333715fb8",
+      "42bc580329019a99c8d13041f4917be34b75a07d580ef99aae5f5570101f1f99"
+    ],
+    "lib/postures.js": [
+      "566a8805aedc796a5532c744f08a867250bfc747357ed07620cc4f50678d17fe",
+      "4145b598fa23ebee7aa48d3889720e236a88f9ab797d503246b918cbf8afd0d5"
+    ],
+    "lib/production-tools.js": [
+      "d96124bf2753e357454c4a801bb50a8cb9c04074cde0c3939026e76fae2273e9",
+      "4bf9aef4630881ad7817ab2a4c7a3f96ed47537b7363bf72f9666231c5413c8d"
+    ],
+    "lib/project-brief.js": [
+      "3f719969e89adc721d810b85c9150537ab08da4ad71f7d7edba4c273902c3d6a",
+      "eb09f199e3f4cfda46f1d5fecfec8e4db581012b065894007721aa1cedeee10c"
+    ],
+    "lib/project-guidance.js": [
+      "db6a19a1314a42b7a31b94c60fb3709592a532d2b22673ffadd257c8b46b4966",
+      "99f216032a01cbf9dc4edbb7e3facab676eb322e4062160d489f4bb7ed44169e"
+    ],
+    "lib/project-retirement.js": [
+      "ed201fd36811b8478d72797962e3cbb5b443e50f8a2b1c926e4bf68da8452c53",
+      "c4f1d02220ab497279712107ef6e78e8e279fc8eacbcfe40b0b5ef506148b2f9"
+    ],
+    "lib/project-storage.js": [
+      "3dd98262eb9d7986673b105eed8210111268b1deb7ee38bf2c794c1e2e644a49",
+      "27b51a7e89a8172d6efa1375c89530eaeb672950004f2fc055dc7de3253fcb81"
+    ],
+    "lib/provider-quota.js": [
+      "93fbde1835c64bec11d2f4f76722436bcc368a31d7a0191e2faa526cedd32821",
+      "799a9d8a1aa1fe5f014800ea157059f3b371232d34eb284b8f21654737d8ce0c"
+    ],
+    "lib/questions.js": [
+      "c660c941a424ff195bb47aa492c616f0eaa0bf8aa4882194fd65e384f4e0ffb5",
+      "3f5056602aa1fe80363c1e2c43c6a8f0a389a7c8ff2bf4ab2b44681c84dfabe8"
+    ],
+    "lib/rates.js": [
+      "8352c96978a1c05ac5ff80cd6948cf836e81ecd1a6f83127cc69a107cb9454a3",
+      "832c7d4df949af3f5d04efcf1b44a2b4d361b787e32ccc7dc3b6f0eb94f7732f"
+    ],
+    "lib/rates.json": [
+      "f3ee1870b3621eb3546a1cde26c1e3cb373c63168ce4517cd75baccbb9407066",
+      "00f8de2be3a65e354b98b19aab2c620dc74764325cac83ebe6a5afe7c6d591c9"
+    ],
+    "lib/release-admin.js": [
+      "eb06ed849c767c7dabcd46a6f048576f83d4c5d8a69294339921285565f041ce",
+      "a52f2d1807485871797159f62a6d6c60c81c58b1987574922ad63eef76c9a39f"
+    ],
+    "lib/release-cleanup.js": [
+      "1ec387e62ec372bb7f37486616312497f3f7bca55807e8993dbab409f8574d02",
+      "3593ef54fd40d3cd28cae05fd37063c3d929c892b52f64c470ff06c008078ea5"
+    ],
+    "lib/review-frame.js": [
+      "2e6b2621cd9db9500dc795afe2cc2de7300c85f3c0f7360ffddae8cd1dbb976d",
+      "d5f13b0401d0f58840f275da95a93daa105f2f74ea4c88c991e305dc84eb11a9"
+    ],
+    "lib/review-pdf.js": [
+      "42e256ca5353de5e3690825540e396acb062b19dfce902b22fcb5ac60410e968",
+      "36a0eaf64bc8823023f07b8987e0b41bc3e57eacb16ba6ac5ef76dead875806b"
+    ],
+    "lib/server.js": [
+      "5a639d65bc211b8bffec53cb5efcd8a87c9e35ec940787e63c0e792653501f46",
+      "4380d55d0cc073891e84dad60e6772fbf0d7d033bd173be1f24cf0db6d2a74ae"
+    ],
+    "lib/share-blocks.py": [
+      "748d3accecd3c524425e275632cdff37aa38e8557e6ac6c2a701a29cf94c1048",
+      "27aec4098b232ab0de5ecb0be052f4859a234d06453af86f0c6eb93c7e6d0de0"
+    ],
+    "lib/source-import.js": [
+      "2dd3900041d9286b6378fe441526c4c99387640c5ce956af6b18f81ef569407a",
+      "bee3f0a692a8ff76e22fe4bea4818407116cb7d3403d5f51195d01d1abcb2cf1"
+    ],
+    "lib/storage-data.js": [
+      "5b8bae4e8a93e36603fb17c073e3673f399c5065ebdcc9bb792740ed8c1a46cd",
+      "2846971f2867344f0c9803fbbb7ae69d0c84965348c23d06a2274f48b335fb54"
+    ],
+    "lib/storage-deliverables.js": [
+      "8880ba74ba232901f59de6762e57e7a4189a4fb2cc5ddb71529ee1a66a1b2171",
+      "240aecf10ec189766161d3eefebf9f5b29c94da00000f9ccb0f024641476eb87"
+    ],
+    "lib/storage-files.js": [
+      "4aa7c49089abf32501b47c50a4ead8bda24ffa50fc666341cdbe9d88d34b35e5",
+      "5f32062a4034d01a613100ca2e97a014dd84d7aaa1ed6a3ce27079ab91533b11"
+    ],
+    "lib/storage-style.js": [
+      "272d41d1055590144d35465e5a3386020161b3955c8feccfd9180bf80c2f1f41",
+      "df5786418b8505df5759ffb25906a179b58d10eba4019f972849a97b663ead49"
+    ],
+    "lib/store.js": [
+      "31301be1a3c47c196529a3e79235e8f4a1734c51c11216b96ef02c7675cce600",
+      "acacd43c0d11900c6a112090e9425709c2b3f217a73d5543bb8ecfa049eaf37c"
+    ],
+    "lib/updates.js": [
+      "fbcc1e6bcdd3741d7bf3f3af4fa28a9270148839234db2af707bdbb6aa4fd373",
+      "acf5e94430d5a43c741b784bcd840dfa59b9cd198d75ba946130d30754719dcb"
+    ],
+    "lib/video-audio.js": [
+      "38048703d31d279a62f5b20bbfb28d37bf3b79762788a732a21b79a3488c86ca",
+      "758637a6d0b6b66406ca29aefe353362c2e078b15266a823f2f29ad4fd37480f"
+    ],
+    "lib/video-brief.js": [
+      "57dfe380889e6a74d09a8ef82a3d4492d183a0c8e3ed4febad5833b363ece029",
+      "17598429cb9b445b608be37d1f75940ee79f8464c2f10b56f514957e9b4b42da"
+    ],
+    "lib/video-comparison.js": [
+      "c3643453e6b748b116d0673f5006fd2e26ea9a4dc24a3a0c914d5865d76dc8b6",
+      "df2941f8e6b11d075a22145834903629863623cc0c30a7f9690a50f2433267bd"
+    ],
+    "lib/video-exclusions.js": [
+      "b5f48ecb9dc1eb3b7999ea7bf373b7a3c36764579206b8658a5a76b46bb560d5",
+      "6ae3c2b9bef25ad8c7568572e15fc1044d40bc772cbb03da62d86581db702786"
+    ],
+    "lib/video-ingest.js": [
+      "62a78c92df6c5f6f208cb59a0ea48d3c116d4ca8dde40f8157ffbfb582f623b6",
+      "a2c9d1805b7314dd4ef6ee7357a972c0183fce9941cd7fab934e960d1c8475f2"
+    ],
+    "lib/video-input.js": [
+      "bb45d3aaac7e59b58b42cbfb98a8f1a1e6b7f25827fd0a3d101d1143c0423138",
+      "da6e35b54629167c55b95ddc27e2286b2c6f72e1d7c6c0004f85669a692504a4"
+    ],
+    "lib/video-render-cache.js": [
+      "a8f1359e9f60aff0a1aabf0c2b714e743c9b15bb8d8bb92a32a810b9a781e0bc",
+      "c92eb56fa22fef16aa5f403d43b3d070ee93f84d398c5abf893469959cb1e3ba"
+    ],
+    "lib/video-render.js": [
+      "ed86e38e8e39a838d6f42f32ded9a82c1f31bb0c6519c9ba7ca38901825e7f10",
+      "bcb63e6d143ae0d142fad05b234cebab62e4796691b73782153c4e34586f5582"
+    ],
+    "lib/video-review.js": [
+      "fb6e0d862797611589cb40ca85b423b7949b309b9c80307fc4bcee4651dfe5d5",
+      "040a3cb42740b8effc90286a00cb8bb6255b3e4d3c86775ac9b6024fc6a576cc"
+    ],
+    "lib/video-revision.js": [
+      "27be0ece1d019390b4aa6e78e9f3b54f6a450946f8dc87297b47a082cbb43ec2",
+      "d5e337686c3afb8b2094fc0dbf9007297bb38c8dc2323690bb222532937a926d"
+    ],
+    "lib/video-rough-cut.js": [
+      "3b5fe4155f276cf2c618851c598d954a402efffe67eaf3788043eaae5a657ae9",
+      "07b8aacae436925df87e4f57551588e5d6141290ec8246e93faebeab318997c1"
+    ],
+    "lib/video-scout.js": [
+      "1d373d7c1f51ee94f1e3e5e3f3b9e216cf000b40a019d10b0ce74c0732c1d293",
+      "d65aceeef57ae4ad1c2272df8264ee9e010daa22002041fb94ea75467516738f"
+    ],
+    "lib/video-story.js": [
+      "f1c2c1ddd55ff773abbd4a4a5caa0b04619c138c4453e6e461243ede04670372",
+      "cfa51971f5b65f04689da389fc4a06ba563876b5781d11730e9ce877b0346a9e"
+    ],
+    "lib/video-timeline.js": [
+      "63de71b5b7c06d13e4c2eb38f5813456e2aaf0d3ef8b507ff67c273182ff120c",
+      "9f084cb4396a623c1793383321f023bf18d9be1ffdadfe4998b8422baa459ada"
+    ],
+    "lib/video-tools.js": [
+      "e9a7eccd28df2a76b5f2c64daa240f86b616ebfac7ea3a8fb0d2434b04a76c86",
+      "d1ea4d2de1ae3443945ca1eb06124f44deeb72a99084fb8920bba60c343809be"
+    ],
+    "lib/video-transcript.js": [
+      "b23fdd2bfd6d5adb63b6ae37e96fec7bce8c5feb915eb782c479d47c06c11fb0",
+      "89da5cf820cc7de0af03126787ab729cc85b3e0751c6add2f5b712baff6a9981"
+    ],
+    "lib/video-workflow.js": [
+      "c143065ae2e54e4368e4ca679d1799682f00e7d2a28759a5c1a1dbafee841064",
+      "a0d1ff87fdaa5531e822483020721100d05c4033d55393e50cfacc6c4d117d9a"
+    ],
+    "lib/worker-activity.js": [
+      "61d059c5ef967af66d8a3e261a4e35d8ec2fa37f9c6685bcb0dfb30d4ba779ae",
+      "8a5afd938b2cfccb5819cb723d7e0e5f42b78baf26acd16f9a17ded2ecb966c5"
+    ],
+    "lib/worker-tools.js": [
+      "2e0dd63b5c801d75f0b0436350b3eadfe5ef0b296d1378dd1a84a6debf157cee",
+      "4b877d095226549fc9b18496b2fd0fea7956ddd1e47dc324353969d850180b82"
+    ],
+    "lib/workers.js": [
+      "dad9448340988af819cfd8895e528c562c5e3caa3072f472a9671b2157141fb7",
+      "277ce40e2917cdaa84b6b9068234b84c7d7feabf9a848c50d661bf19e8761412"
+    ],
+    "lib/workspace-admin.js": [
+      "1d8578448ff356f3838d89a3db2c692685293b2191ce49d8a512c2138bb2bd8c",
+      "9ebbd0dd78aecfe0d1d074e39b2dda8388b1bb88d1289023a90db272d3d552f9"
+    ],
+    "package-lock.json": [
+      "f2c5df0d8c03fae57aae6b0adc9f56df8b92f8e71494ae7f112938b1843ddac8",
+      "8e1883aaa264c12b598d9ff2bfddc4de8ee075030af6fe33ab478a82a0993c0b"
+    ],
+    "scripts/windows/desktop.js": [
+      "90e48ccfbfe0cdcb92a65eeaaf94dcf1ce064524b0c2d3ebf7c50f265e4df553",
+      "279ebe3c25c94110e48542cc9e3567c446415affefbf0353856c700a6eda1a7a"
+    ],
+    "scripts/windows/update.js": [
+      "c8d859671817f97c372054fec2d90a8ca884447b56ca5e5e5b93ad7602227056",
+      "7397bf32ad58f32647b06a0f6d0545d30ffccb109b261f6db1eb9d1941a73a3b"
+    ],
+    "scripts/windows/production.js": [
+      "fa4ff1d3e40eb5c67bdcf0026efa8067a3c07ef7cc156efbf4ecd131a57e39d8",
+      "1e2242e5fb145398c626e1532a39025f4a7d057913e4f13c6c346de74e0be714"
+    ]
+  },
+  "packages": {
+    "node_modules/@fontsource-variable/inter": "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==",
+    "node_modules/@fontsource-variable/manrope": "sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==",
+    "node_modules/@hono/node-server": "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==",
+    "node_modules/@modelcontextprotocol/sdk": "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==",
+    "node_modules/accepts": "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==",
+    "node_modules/ajv": "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==",
+    "node_modules/ajv-formats": "sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==",
+    "node_modules/argparse": "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==",
+    "node_modules/body-parser": "sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==",
+    "node_modules/body-parser/node_modules/content-type": "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==",
+    "node_modules/buffer-crc32": "sha512-Db1SbgBS/fg/392AblrMJk97KggmvYhr4pB5ZIMTWtaivCPMWLkmb7m21cJvpvgK+J3nsU2CmmixNBZx4vFj/w==",
+    "node_modules/bytes": "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==",
+    "node_modules/call-bind-apply-helpers": "sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==",
+    "node_modules/call-bound": "sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==",
+    "node_modules/content-disposition": "sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==",
+    "node_modules/content-type": "sha512-nTjqfcBFEipKdXCv4YDQWCfmcLZKm81ldF0pAopTvyrFGVbcR6P/VAAd5G7N+0tTr8QqiU0tFadD6FK4NtJwOA==",
+    "node_modules/cookie": "sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==",
+    "node_modules/cookie-signature": "sha512-D76uU73ulSXrD1UXF4KE2TMxVVwhsnCgfAyTg9k8P6KGZjlXKrOLe4dJQKI3Bxi5wjesZoFXJWElNWBjPZMbhg==",
+    "node_modules/cors": "sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==",
+    "node_modules/cross-spawn": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
+    "node_modules/debug": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==",
+    "node_modules/depd": "sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw==",
+    "node_modules/dunder-proto": "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==",
+    "node_modules/ee-first": "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==",
+    "node_modules/encodeurl": "sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==",
+    "node_modules/entities": "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==",
+    "node_modules/es-define-property": "sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==",
+    "node_modules/es-errors": "sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==",
+    "node_modules/es-object-atoms": "sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==",
+    "node_modules/escape-html": "sha512-NiSupZ4OeuGwr68lGIeym/ksIZMJodUGOSCZ/FSnTxcrekbvqrgdUxlJOMpijaKZVjAJrWrGs/6Jy8OMuyj9ow==",
+    "node_modules/etag": "sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==",
+    "node_modules/eventsource": "sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==",
+    "node_modules/eventsource-parser": "sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==",
+    "node_modules/express": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+    "node_modules/express-rate-limit": "sha512-dJhOEVq65pkGdDvM1sw/w8FbZTC+zvbfK53sW/7wXLnIaNw6p9lD9R5jz87T1XAyOKrxU8ICDlibW9VvlZ9p4Q==",
+    "node_modules/express/node_modules/content-type": "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==",
+    "node_modules/fast-deep-equal": "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==",
+    "node_modules/fast-uri": "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==",
+    "node_modules/finalhandler": "sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==",
+    "node_modules/forwarded": "sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==",
+    "node_modules/fresh": "sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==",
+    "node_modules/function-bind": "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==",
+    "node_modules/get-intrinsic": "sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==",
+    "node_modules/get-proto": "sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==",
+    "node_modules/gopd": "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==",
+    "node_modules/has-symbols": "sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==",
+    "node_modules/hasown": "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==",
+    "node_modules/hono": "sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==",
+    "node_modules/http-errors": "sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==",
+    "node_modules/iconv-lite": "sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==",
+    "node_modules/inherits": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==",
+    "node_modules/ip-address": "sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==",
+    "node_modules/ipaddr.js": "sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==",
+    "node_modules/is-promise": "sha512-hvpoI6korhJMnej285dSg6nu1+e6uxs7zG3BYAm5byqDsgJNWwxzM6z6iZiAgQR4TJ30JmBTOwqZUw3WlyH3AQ==",
+    "node_modules/isexe": "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==",
+    "node_modules/jose": "sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==",
+    "node_modules/js-yaml": "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==",
+    "node_modules/json-schema-traverse": "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==",
+    "node_modules/json-schema-typed": "sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==",
+    "node_modules/linkify-it": "sha512-SqbqjP5jI0SBtGjubuimbFrBKMGhYLBRz38M3DnLHmfj+QMveMxqpEOt2KiynK0SK6XBa/ywnr4nEP9HBuAa9g==",
+    "node_modules/lucide": "sha512-vcZX8qHr3ppmi33Nq7ut+YGtsaFhq2fjMldrOkgpfyt5UAU8v/oqcnCWe4z92y9epDa66DiIHwtt/bJ6OfBNxQ==",
+    "node_modules/markdown-it": "sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==",
+    "node_modules/math-intrinsics": "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==",
+    "node_modules/mdurl": "sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg==",
+    "node_modules/media-typer": "sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ==",
+    "node_modules/merge-descriptors": "sha512-Snk314V5ayFLhp3fkUREub6WtjBfPdCPY1Ln8/8munuLuiYhsABgBVWsozAG+MWMbVEvcdcpbi9R7ww22l9Q3g==",
+    "node_modules/mime-db": "sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ==",
+    "node_modules/mime-types": "sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==",
+    "node_modules/ms": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
+    "node_modules/negotiator": "sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==",
+    "node_modules/negotiator/node_modules/content-type": "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==",
+    "node_modules/object-assign": "sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==",
+    "node_modules/object-inspect": "sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ==",
+    "node_modules/on-finished": "sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ==",
+    "node_modules/once": "sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==",
+    "node_modules/parseurl": "sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==",
+    "node_modules/path-key": "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==",
+    "node_modules/path-to-regexp": "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA==",
+    "node_modules/pkce-challenge": "sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==",
+    "node_modules/playwright-core": "sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==",
+    "node_modules/proxy-addr": "sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==",
+    "node_modules/punycode.js": "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==",
+    "node_modules/qs": "sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==",
+    "node_modules/range-parser": "sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw==",
+    "node_modules/raw-body": "sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA==",
+    "node_modules/require-from-string": "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==",
+    "node_modules/router": "sha512-bpowRfGjEPe8t9R6fJIzhwmyCGAXwKvxBUsgJm+bJukwdcWmUXbMo7p22w7aYmQBPQTUMNqMV39YX0kMou3z8w==",
+    "node_modules/safer-buffer": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+    "node_modules/send": "sha512-1gnZf7DFcoIcajTjTwjwuDjzuz4PPcY2StKPlsGAQ1+YH20IRVrBaXSWmdjowTJ6u8Rc01PoYOGHXfP1mYcZNQ==",
+    "node_modules/serve-static": "sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==",
+    "node_modules/setprototypeof": "sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==",
+    "node_modules/shebang-command": "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==",
+    "node_modules/shebang-regex": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==",
+    "node_modules/side-channel": "sha512-6x6dK6zJdpTzF4sQeNYxwtvBzf6Eg4GtlesS94HOvTudUeyK2WXAaIfmDgsyslYrRBeFIlsi54AYsFGUuhmvrQ==",
+    "node_modules/side-channel-list": "sha512-mjn/0bi/oUURjc5Xl7IaWi/OJJJumuoJFQJfDDyO46+hBWsfaVM65TBHq2eoZBhzl9EchxOijpkbRC8SVBQU0w==",
+    "node_modules/side-channel-map": "sha512-VCjCNfgMsby3tTdo02nbjtM/ewra6jPHmpThenkTYh8pG9ucZ/1P8So4u4FGBek/BjpOVsDCMoLA/iuBKIFXRA==",
+    "node_modules/side-channel-weakmap": "sha512-WPS/HvHQTYnHisLo9McqBHOJk2FkHO/tlpvldyrnem4aeQp4hai3gythswg6p01oSoTl58rcpiFAjF2br2Ak2A==",
+    "node_modules/statuses": "sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw==",
+    "node_modules/toidentifier": "sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==",
+    "node_modules/type-is": "sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==",
+    "node_modules/type-is/node_modules/content-type": "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==",
+    "node_modules/uc.micro": "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==",
+    "node_modules/unpipe": "sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==",
+    "node_modules/vary": "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==",
+    "node_modules/which": "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==",
+    "node_modules/wrappy": "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==",
+    "node_modules/yazl": "sha512-BbETDVWG+VcMUle37k5Fqp//7SDOK2/1+T7X8TD96M3D9G8jK5VLUdQVdVjGi8im7FGkazX7kk5hkU8X4L5Bng==",
+    "node_modules/zod": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
+    "node_modules/zod-to-json-schema": "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="
+  }
+}

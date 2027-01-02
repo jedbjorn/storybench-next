@@ -22,7 +22,9 @@ Select *Local models* under **Videos**. Open **Style** to see inherited defaults
 
 Choose **Shared assets → Add files** for a reusable chart or logo. Choose **Use in production**, select *Local models*, and confirm **Copy to production**. The production gets a separate file. You can also start in the production’s **Assets** tab and choose **Use shared assets**.
 
-Add footage directly in the video’s **Assets**. To compare thumbnails, use **Compare images**. The selected image belongs to this production.
+Add footage directly in the video’s **Assets**. To move recordings into `Source`, enter an optional subfolder beside **Import from disk…**, then choose the files to start the transfer. Storybench reports any files it skipped and any originals it had to keep. Cancel the file picker to leave the files in place. The same controls are available in **Shared assets**. [Import from disk](storage.md#import-from-disk)
+
+To compare thumbnails, use **Compare images**. The selected image belongs to this production.
 
 ## 4. Shape the Story
 
@@ -53,6 +55,8 @@ Change a beat in the deck, then choose the *Local models* tile. The original bea
 
 ![Project overview showing one video and one slide deck](project-overview.png)
 
+When a draft arrives or someone edits files on disk, the open page updates automatically if the change affects it. [Automatic page updates](storage.md#automatic-page-updates)
+
 ## Find your next task
 
 Choose **All projects** to return to the library. **All** searches project and production names, files, tags, publishing copy and open feedback. **Continue working** reopens your last production and tab in this browser.
@@ -78,7 +82,7 @@ Ask the library agent “Which Shorts still need my attention?” to check unfin
 
 Open the sidebar using the button at the top left. Choose a production under **Videos** or **Decks**, or type part of its name in **Find production**. The sidebar closes when you select one. The icons beside a production show when its agent is working, needs permission or has a question. Open **Settings** for **Global style**, **Connect agents**, **Storage** and **Updates**.
 
-![Mobile sidebar with the video and companion deck](project-mobile-nav.png)
+![Compact sidebar with the video and companion deck](project-mobile-nav.png)
 
 ## 8. Delegate the filing
 
@@ -94,6 +98,8 @@ Choose **Attach files** or **Attach folder**. Select up to 100 files per batch, 
 
 ![Library agent with a shared project file attached](library-agent.png)
 
-Storybench stages local copies in the library inbox. They remain available to that scope for 24 hours. Storybench removes expired copies on subsequent inbox access. Allow space for both the temporary upload and the imported file. Originals remain in place. If content already exists in the destination's assets or sources, the import reports a duplicate. Review the agent's report and retry only failed items.
+Chat attachments are temporary copies in the library inbox. They remain available to that scope for 24 hours. Storybench removes expired copies on subsequent inbox access. Allow space for both the temporary upload and the imported file. Originals remain in place. If content already exists in the destination's assets or sources, the import reports a duplicate. Review the agent's report and retry only failed items.
+
+For files already on the library computer, give the production agent their absolute paths. Calling `import_source` transfers them directly into `Source` and reports which originals were moved or kept. [Import from disk](storage.md#import-from-disk)
 
 Ask “What is missing from each staged release in this project?” The agent can check formats, tags and missing materials, and prepare titles, descriptions and registered thumbnails. You select the final title and thumbnail, stage drafts, mark releases consumed and publish.

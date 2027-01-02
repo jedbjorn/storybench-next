@@ -22,4 +22,10 @@ Transcription uses the bundled `transcribe.py` with faster-whisper `large-v3-tur
 
 FFmpeg reads a pinned descriptor for the project file using a fixed demuxer. The extracted mono WAV and the bundled script’s temporary output stay in a private temporary directory and are removed after the call. The saved JSON omits the temporary file path and glossary.
 
-Run the local fixture tests with `node --test test/video-ingest.test.js`. With the production model prepared, set `STORYBENCH_TEST_OFFLINE_WHISPER=1` to also run the installed offline stack on a generated tone and verify its no-speech result.
+## Local checks
+
+Run `cargo test --locked -p storybench-video ingest` from the source checkout. The tests use FFmpeg and FFprobe on generated footage and simulate Whisper for transcription and error handling. They do not download a model.
+
+To check the installed model, use `video_ingest` with `transcribe` set to `true` on a short recording with speech. A successful transcription returns `ready`. Repeat the request to check that `reused` is `true`.
+
+For comparison, `node test/rust-launch-baseline.js unit test/video-ingest.test.js` runs the 3.19.0 fixtures from Git history in a disposable profile. The optional 3.19.0 test with a generated tone needs access to a prepared model and uv cache. In a separate 3.19.0 checkout with those tools installed, set `STORYBENCH_TEST_OFFLINE_WHISPER=1` and run `node --test test/video-ingest.test.js` to verify the `no-speech` result.

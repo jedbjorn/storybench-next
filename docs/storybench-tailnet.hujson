@@ -1,0 +1,13 @@
+{
+  "tagOwners": {
+    "tag:sb-server": ["autogroup:admin"],
+    "tag:sb-client": ["autogroup:admin"]
+  },
+  "grants": [
+    {
+      "src": ["tag:sb-client"],
+      "dst": ["tag:sb-server"],
+      "ip": ["tcp:4717"]
+    }
+  ]
+}

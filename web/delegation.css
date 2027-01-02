@@ -100,11 +100,58 @@
 .dg-canva label {
   flex: 1 1 200px;
 }
-.dg-settings #view[aria-busy='true'] {
+.dg-keys {
+  margin-bottom: 32px;
+}
+.dg-keys h2 {
+  margin: 0;
+}
+.dg-keys > p {
+  margin: 10px 0 0;
+}
+.dg-key-list ul {
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+}
+.dg-key-list li,
+.dg-keys form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.dg-key-list li {
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.dg-key-list small {
+  display: block;
+}
+.dg-keys form {
+  margin-top: 14px;
+}
+.dg-keys label {
+  flex: 1 1 160px;
+}
+.dg-keys label:has(input[type='url']) {
+  flex-basis: 210px;
+}
+.dg-keys [role='status']:empty {
+  display: none;
+}
+.dg-keys [data-key-action='retry'] {
+  margin-top: 10px;
+}
+.dg-settings #view[aria-busy='true'],
+.dg-canva[aria-busy='true'] {
   cursor: progress;
   pointer-events: none;
 }
-.dg-settings #view:not(.dg-canva)[aria-busy='true'] {
+.dg-settings #view[aria-busy='true'] {
   opacity: 0.65;
 }
 .dg-settings .bar {

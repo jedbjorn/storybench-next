@@ -1,3 +1,4 @@
+import { fileVersion, paint } from './changes.js'
 import { draftName, isDeck, reviewFiles } from './deck.js'
 import { isHtmlAsset, mountAssetGroups } from './assets.js'
 import { libraryBytes, referenceBytes } from './library.js'
@@ -24,15 +25,17 @@ function thumb(f, media, poster) {
     ? `<img alt="" loading="lazy" src="${isImage(f) ? media(f) : poster(f)}">`
     : icon(/\.pdf$/i.test(f.name) ? 'file-text' : 'file', 27)
 }
+export function productionType(p, modes) {
+  const source = p.production?.outputs.find((row) => row.id === p.sourceId)
+  return `${icon(p.mode === 'video' ? 'clapperboard' : 'presentation', 15)}
+      ${modes[p.mode]}${p.archived ? ' · Archived' : ''}
+      ${source ? `<a href="#p/${source.id}">From ${esc(source.name)} ${icon('arrow-up-right', 13)}</a>` : ''}`
+}
 export function productionHeading(p, modes) {
   const companion = p.mode === 'video' ? 'slide deck' : 'video'
-  const source = p.production?.outputs.find((row) => row.id === p.sourceId)
   const archive = p.archived ? 'Restore production' : 'Archive production'
   return `<header class="heading production-heading">
-    <div><div class="production-type">${icon(p.mode === 'video' ? 'clapperboard' : 'presentation', 15)}
-      ${modes[p.mode]}${p.archived ? ' · Archived' : ''}
-      ${source ? `<a href="#p/${source.id}">From ${esc(source.name)} ${icon('arrow-up-right', 13)}</a>` : ''}
-    </div><h1 title="${esc(p.name)}">${esc(p.name)}</h1></div>
+    <div><div class="production-type">${productionType(p, modes)}</div><h1 title="${esc(p.name)}">${esc(p.name)}</h1></div>
     <details class="production-menu">
       <summary class="icon-btn" title="Production actions" aria-label="Production actions">${icon('ellipsis', 22)}</summary>
       <div>
@@ -81,7 +84,7 @@ export function story(p, media, poster, parent) {
        (
          b,
          i
-       ) => `${b.episode && b.episode !== p.beats[i - 1]?.episode ? '<h3>' + episodeLabel(p, b.episode) + '</h3>' : ''}<article class="panel beat"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
+       ) => `${b.episode && b.episode !== p.beats[i - 1]?.episode ? '<h3>' + episodeLabel(p, b.episode) + '</h3>' : ''}<article class="panel beat" data-key="${esc(b.id)}"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="beat-content"><button class="bare" data-do="beat" data-id="${i}"><strong>${esc(b.title)}</strong>${b.body ? '<div class="prose">' + esc(b.body) + '</div>' : ''}</button>
  ${b.visualIdea ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('spline', 14) + ' Visual idea</button>' : ''}
  ${b.speakerNotes ? '<button class="beat-cue" data-do="beat" data-id="' + i + '">' + icon('mic', 14) + ' Speaker notes</button>' : ''}
  ${b.assets
@@ -151,14 +154,17 @@ export function uploadDialog(kind, { mode }, files) {
  ${files ? '<div class="filelist">' + files.map((f) => '<div>' + esc(f.name) + '</div>').join('') + '</div>' : '<label>Choose files<input type="file" name="files" multiple required></label>'}<small>Work files may expire under your storage settings. Retiring a draft keeps the file. Uploads leave the original where it is. To move large recordings instead, use Import from disk in Assets.</small><output></output>`
 }
 const htmlFolder = `<button class="btn" data-do="html-folder">${icon('folder-up', 16)} Add HTML folder</button>`
-const importSource = `<button class="btn" data-do="import-source" title="Move recordings from elsewhere on this computer into Source">${icon('hard-drive-download', 16)} Import from disk…</button>`
+const importSource = `<div class="source-import">
+  <input name="folder" aria-label="Folder in Source (optional)" placeholder="Source subfolder (optional)" maxlength="200">
+  <button class="btn" data-do="import-source" title="Move originals into Source as soon as you choose them">${icon('hard-drive-download', 16)} Import from disk…</button>
+</div>`
 const htmlLink = (projectId, file, style) =>
   `<a class="${style}" href="/api/html/${projectId}/${file.id}?open" target="_blank" rel="noopener noreferrer">Open in browser ${icon('external-link', 15)}</a>`
 
 export function mountAssets(view, p, state, picked, media, poster) {
   const shared = p.projectOnly
   const files = shared ? p.files.filter((f) => f.kind === 'asset' || f.kind === 'source') : p.files
-  view.innerHTML = `${
+  const html = `${
     shared
       ? `<div class="bar"><h1>Shared assets <small data-file-count>${files.length}</small></h1>
   <div class="actions">${htmlFolder}${importSource}<button class="btn primary" data-shared-upload>${icon('upload', 16)} Add files</button></div></div>
@@ -177,6 +183,10 @@ export function mountAssets(view, p, state, picked, media, poster) {
  <div class="filters asset-types" role="group" aria-label="File type"></div>
  <div class="asset-groups"></div>
  <div class="empty" id="no-files" hidden>${files.length ? '<p>No matching files.</p><button class="textlink" data-clear-filter>Clear filters</button>' : icon('folder-plus', 28) + '<h3>Drop files here</h3><p>Or use Add files to select them from disk.</p>'}</div>`
+  paint(view, html, '.asset-groups, .asset-types')
+  const destination = view.querySelector('.source-import input')
+  destination.value = state.importFolder || ''
+  destination.oninput = () => (state.importFolder = destination.value)
   // Multiple releases can each contain titles.txt or description.txt.
   const folder = (file) => file.path.slice(0, file.path.lastIndexOf('/'))
   const packages = new Map(
@@ -201,12 +211,12 @@ export function mountAssets(view, p, state, picked, media, poster) {
         ? f.path.replace(/^(Assets|Source|Work|Drafts|Release)\//i, '').replaceAll('/', ' / ')
         : f.name
     )
-    return `<article class="card" data-path="${esc(f.path.toLowerCase())}">
+    return `<article class="card" data-key="${esc(f.id)}" data-path="${esc(f.path.toLowerCase())}">
  <div class="cover"><button class="peek" data-do="preview" data-id="${f.id}" aria-label="Preview ${name}">${thumb(f, media, poster)}${html ? ' Preview' : ''}</button>${shared ? '' : `<input type="checkbox" name="pick" value="${f.id}" aria-label="Select ${name}" ${picked.has(f.id) ? 'checked' : ''}>`}</div>
  <div><b title="${esc(f.path)}"><button class="asset-name" data-do="preview" data-id="${f.id}">${name}</button></b><p>${locationLabel(f)} · ${size(f.size)}${['work', 'draft'].includes(f.kind) ? (f.managed ? ' · Managed' : ' · External') : ''}</p>
  ${html ? htmlLink(p.id, f, 'textlink') : ''}
  <div class="tools">${shared ? `<button class="textlink" data-use-shared="${esc(f.id)}">Use in production ${icon('arrow-right', 14)}</button>` : `${canCompare(f) ? btn('option', f.id, 'Compare image', 'columns-2') : ''}${isDeck(f) ? '<a class="icon-btn" href="#p/' + p.id + '/review/' + f.id + '" aria-label="Review presentation" title="Review presentation">' + icon('presentation', 16) + '</a>' : f.kind === 'draft' && f.mode && !f.retired ? btn('release', f.id, 'Copy to Release', 'package-plus') : ''}${btn('pin', f.id, f.pinned ? 'Unpin' : 'Pin to keep', f.pinned ? 'pin-off' : 'pin')}`}${btn('folder', f.id, 'Show folder', 'folder-open')}${btn('path', f.id, 'Copy file path', 'link')}${isText(f) ? btn('copytext', f.id, 'Copy text', 'copy') : ''}
- <a class="icon-btn" href="${media(f)}?download" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
+ <a class="icon-btn" href="${media(f, true)}" download title="Download ${esc(f.name)}">${icon('download', 16)}</a>${f.pinned ? '<small>Pinned</small>' : ''}</div></div></article>`
   })
 }
 export async function previewHtml(projectId, file, { api, show, modal }) {
@@ -215,7 +225,7 @@ export async function previewHtml(projectId, file, { api, show, modal }) {
     <h2 title="${esc(file.path)}">${esc(file.path)}</h2>
     <div class="tools">${btn('folder', file.id, 'Show folder', 'folder-open')}${btn('path', file.id, 'Copy file path', 'link')}
     ${htmlLink(projectId, file, 'btn primary')}</div>
-  </header><div class="html-preview"><p role="status">Opening preview…</p></div>`,
+  </header><div class="html-preview" data-preview-file="${esc(file.id)}"><p role="status">Opening preview…</p></div>`,
     true
   )
   const preview = modal.querySelector('.html-preview')
@@ -235,8 +245,8 @@ export async function previewHtml(projectId, file, { api, show, modal }) {
 
 export function preview(f, media) {
   const src = media(f)
-  return `<h2>${esc(f.name)}</h2><p>${esc(f.path)} · ${size(f.size)}</p><div class="preview">${isText(f) && f.size <= 2 * 1024 ** 2 ? '<pre>Reading…</pre>' : isVideo(f) ? '<video controls src="' + src + '"></video>' : isImage(f) ? '<img alt="" src="' + src + '">' : /\.(wav|mp3|m4a|ogg)$/i.test(f.name) ? '<audio controls src="' + src + '"></audio>' : /\.pdf$/i.test(f.name) ? '<img alt="First page" src="' + src.replace('/media/', '/pdf/') + '/1">' : '<p>Open the file from its folder to view it.</p>'}</div>
- <footer><button class="btn" data-do="folder" data-id="${f.id}">Open folder</button><a class="btn primary" href="${src}?download" download>Download file</a></footer>`
+  return `<h2>${esc(f.name)}</h2><p>${esc(f.path)} · ${size(f.size)}</p><div class="preview" data-preview-file="${esc(f.id)}">${isText(f) && f.size <= 2 * 1024 ** 2 ? '<pre>Reading…</pre>' : isVideo(f) ? '<video controls src="' + src + '"></video>' : isImage(f) ? '<img alt="" src="' + src + '">' : /\.(wav|mp3|m4a|ogg)$/i.test(f.name) ? '<audio controls src="' + src + '"></audio>' : /\.pdf$/i.test(f.name) ? '<img alt="First page" src="' + src.split('?')[0].replace('/media/', '/pdf/') + '/1' + fileVersion(f) + '">' : '<p>Open the file from its folder to view it.</p>'}</div>
+ <footer><button class="btn" data-do="folder" data-id="${f.id}">Open folder</button><a class="btn primary" href="${media(f, true)}" download>Download file</a></footer>`
 }
 export function stylePage(data, p) {
   const saved = p?.style ?? data.style,

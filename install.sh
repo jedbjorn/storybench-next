@@ -22,37 +22,28 @@ for arg in "$@"; do
     *) die "$usage" ;;
   esac
 done
-case "$(uname -s)" in
+system=$(uname -s)
+case "$system" in
   Darwin)
     installer=./scripts/install-macos.sh
-    first=/opt/homebrew
-    second=/usr/local
-    if [[ $(uname -m) == x86_64 ]]; then first=/usr/local; second=/opt/homebrew; fi
-    export PATH="$first/opt/python@3.14/libexec/bin:$first/bin:$second/opt/python@3.14/libexec/bin:$second/bin:$PATH"
-    packages=(node ffmpeg poppler)
-    if [[ $plugins == yes ]]; then packages+=(python@3.14 pillow librsvg imagemagick fontconfig tesseract uv); fi
     ;;
   Linux)
     installer=./scripts/install-arch.sh
-    packages=(nodejs npm ffmpeg poppler xdg-utils python-gobject libnotify chromium)
-    if [[ $plugins == yes ]]; then packages+=(python-pillow librsvg imagemagick fontconfig tesseract tesseract-data-eng uv ttf-dejavu); fi
     ;;
   *) die 'Supported systems are macOS and Arch Linux.' ;;
 esac
 # Some ZIP extractors drop executable bits. Support "bash install.sh" there too.
 if [[ $mode != install ]]; then exec /bin/bash "$installer" "$mode"; fi
 [[ $EUID != 0 ]] || die 'Run this installer as the desktop user.'
-if [[ $deps == yes ]]; then
-  if [[ $installer == *macos* ]]; then
-    command -v brew >/dev/null || die 'Install Homebrew first or provide dependencies and omit --deps.'
-    brew install "${packages[@]}"
-  else
-    [[ -e /etc/arch-release ]] && command -v pacman >/dev/null || die '--deps requires Arch Linux.'
-    sudo pacman -S --needed "${packages[@]}"
-  fi
+set --
+if [[ $system == Darwin && $deps == yes ]]; then set -- "$@" --brew; fi
+if [[ $plugins == yes ]]; then set -- "$@" --plugins; fi
+if [[ $launch == yes ]]; then set -- "$@" --open; fi
+if [[ $system == Linux && $deps == yes ]]; then
+  [[ -e /etc/arch-release ]] && command -v pacman >/dev/null || die '--deps requires Arch Linux.'
+  packages=(python ffmpeg poppler xdg-utils python-gobject libnotify chromium)
+  if [[ ! -f ./storybench ]]; then packages+=(rust nodejs npm); fi
+  if [[ $plugins == yes ]]; then packages+=(python-pillow librsvg imagemagick fontconfig tesseract tesseract-data-eng uv ttf-dejavu); fi
+  sudo pacman -S --needed "${packages[@]}"
 fi
-if [[ $plugins == yes ]]; then
-  node lib/production-tools.js
-fi
-if [[ $launch == yes ]]; then exec /bin/bash "$installer" --open; fi
-exec /bin/bash "$installer"
+exec /bin/bash "$installer" "$@"

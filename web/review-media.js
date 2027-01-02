@@ -1,3 +1,4 @@
+import { fileVersion } from './changes.js'
 import { esc, icon } from './ui.js'
 
 export const isImage = (file) => /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(file.name)
@@ -132,6 +133,10 @@ export function mountVideo({ frame, controls, file, ctx, notes, session, ready, 
   }
   video.src = ctx.media(file)
   return {
+    update(_, nextNotes) {
+      notes = nextNotes
+      refreshMarkers()
+    },
     pause: () => video.pause(),
     step: (dir) => go(video.currentTime + 5 * dir),
     goto: (n) => go(n.time ?? 0),
@@ -147,9 +152,11 @@ export function mountVideo({ frame, controls, file, ctx, notes, session, ready, 
 
 export function mountSlides({ frame, controls, file, files, ctx, session, ready, loading, fail }) {
   const pdf = isPdf(file)
-  const slides = files
-    .filter((f) => isImage(f) && f.kind === file.kind && f.mode === file.mode && !f.missing)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  const images = (rows) =>
+    rows
+      .filter((f) => isImage(f) && f.kind === file.kind && f.mode === file.mode && !f.missing)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  let slides = images(files)
   const base = '/pdf/' + encodeURIComponent(ctx.project.id) + '/' + encodeURIComponent(file.id)
   const abort = new AbortController()
   let count = pdf ? 0 : slides.length
@@ -185,7 +192,7 @@ export function mountSlides({ frame, controls, file, files, ctx, session, ready,
       if (picture === img) fail('Could not read this slide.')
     }
     frame.prepend(img)
-    img.src = pdf ? base + '/' + to : ctx.media(file)
+    img.src = pdf ? base + '/' + to + fileVersion(file) : ctx.media(file)
   }
   const step = (dir) => show(session.slide + dir)
   prev.onclick = () => step(-1)
@@ -211,6 +218,18 @@ export function mountSlides({ frame, controls, file, files, ctx, session, ready,
   } else show(session.slide)
   return {
     step,
+    update(nextFiles) {
+      if (pdf) return
+      slides = images(nextFiles)
+      count = slides.length
+      page.max = count
+      session.slide = slides.findIndex((f) => f.id === file.id) + 1
+      if (document.activeElement !== page) page.value = session.slide
+      total.textContent = 'of ' + count
+      prev.disabled = session.slide <= 1
+      next.disabled = session.slide >= count
+      page.disabled = count < 2
+    },
     goto: (n) => {
       if (pdf && session.slide !== n.slide) show(n.slide)
     },

@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { art, esc, icon, when } from './ui.js'
 import { browse, stages, stagesOf } from './library-browse.js'
 
@@ -157,7 +158,10 @@ export function mountProductionPicker(nav, group, current) {
   const rows = [...group.active]
   if (current.archived) rows.push(current)
   rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  nav.innerHTML = `<div class="bar">
+  const existing = nav.querySelector('.story-tiles')
+  paint(
+    nav,
+    `<div class="bar">
       <h3>Productions <small>${rows.length}</small></h3>
       <button class="icon-btn" data-do="add-production" title="Add production" aria-label="Add production to project">${icon('plus', 16)}</button>
       <a class="textlink" href="#p/${esc(group.owner.id)}">See all</a>
@@ -169,12 +173,13 @@ export function mountProductionPicker(nav, group, current) {
     <div class="story-tiles">${rows
       .map((row) => {
         const label = modeName(row) + ' · ' + row.name + (row.archived ? ' · Archived' : '')
-        return `<a href="#p/${esc(row.id)}/story" ${row.id === current.id ? 'aria-current="page"' : ''}
+        return `<a href="#p/${esc(row.id)}/story" data-key="${esc(row.id)}" ${row.id === current.id ? 'aria-current="page"' : ''}
         aria-label="${esc(label)}" title="${esc(label)} · ${when(row.updatedAt)}">
         <div class="cover">${artwork(row)}<span>${icon(modeIcon(row), 13)} ${modeName(row)}</span></div>
         <b>${esc(row.name)}</b><small>${row.archived ? 'Archived · ' : ''}${when(row.updatedAt)}</small></a>`
       })
       .join('')}</div>`
+  )
   const track = nav.querySelector('.story-tiles')
   const controls = nav.querySelector('.tools')
   const tiles = [...track.children]
@@ -184,7 +189,7 @@ export function mountProductionPicker(nav, group, current) {
     if (left < track.scrollLeft) track.scrollLeft = left
     else if (right > track.scrollLeft) track.scrollLeft = right
   }
-  let initial = true
+  let initial = !existing
   const resize = new ResizeObserver(() => {
     controls.hidden = tiles.length < 2 || track.scrollWidth <= track.clientWidth
     if (initial) reveal(track.querySelector('[aria-current]'))
@@ -258,7 +263,7 @@ function card({ group, item, stats }, scope, query) {
       ? active.filter((row) => row !== item && row.name.toLowerCase().includes(query))
       : []
   const link = project && owner.projectOnly ? '#p/' + owner.id : (item?.href ?? group.href)
-  return `<article class="ga-card card">
+  return `<article class="ga-card card" data-key="${esc(owner.id)}">
     ${retired ? `<div>${content}</div>` : `<a href="${esc(link)}" class="production">${content}</a>`}
     ${siblings
       .slice(0, 3)
@@ -292,7 +297,7 @@ function continueWorking({ name, last }) {
 
 function productionRow(item) {
   const { href, name, archived, id } = item
-  return `<div class="production-row">
+  return `<div class="production-row" data-key="${esc(item.id)}">
     <a href="${href}">
       <div class="cover">${artwork(item)}</div>
       <div><h3 title="${esc(name)}">${esc(name)}</h3><small>${modeName(item)} · ${progress([item])}</small></div>
@@ -305,7 +310,7 @@ function productionRow(item) {
 
 function retiredRow(item) {
   const due = item.retirementDueAt
-  return `<div class="production-row">
+  return `<div class="production-row" data-key="${esc(item.id)}">
     <div><h3>${esc(item.name)}</h3><small>${modeName(item)} · ${due ? 'Deletes ' + when(due) : 'Cleanup paused · Restore and retire again to reschedule'}</small></div>
     <button class="btn" data-do="restore-production" data-id="${item.id}">${icon('rotate-ccw', 15)} Restore</button>
   </div>`
@@ -366,7 +371,7 @@ function fileMatch(item, production) {
       : item.open
         ? item.open + ' open'
         : ''
-  return `<a class="library-match" data-view="${view}" href="#p/${esc(projectId)}/${view}/${esc(targetId)}">
+  return `<a class="library-match" data-key="${esc(projectId)}/${esc(targetId)}" data-view="${view}" href="#p/${esc(projectId)}/${view}/${esc(targetId)}">
     <span class="library-icon">${icon(glyph, 17)}</span>
     <span class="library-label"><strong>${esc(title || name)}</strong>
       <small title="${esc(location)}">${esc(location)}</small></span>
@@ -437,7 +442,7 @@ function browseRow({ item, group, stats, retired, formats: types }) {
     const [tab, key, total] = links[stage]
     return `<a data-stage="${stage}" href="${gallery(tab, key)}">${stages[stage]}${total > 1 ? ' · ' + total : ''}</a>`
   })
-  return `<article class="browse-row" data-production="${esc(item.id)}">
+  return `<article class="browse-row" data-key="${esc(item.id)}" data-production="${esc(item.id)}">
     <div class="browse-title">
       ${
         retired
@@ -470,7 +475,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
       <a href="#home" ${retired ? '' : 'aria-current="page"'}>Active <small>${active.length}</small></a>
       <a href="#home/retired" ${retired ? 'aria-current="page"' : ''}>Retired <small>${groups.length - active.length}</small></a>
     </nav>`
-  if (!visible.length) {
+  if (!visible.length && !el.querySelector('input[type=search]')?.value) {
     const empty = retired
       ? 'No retired projects.'
       : 'No active projects. Restore a retired project or create a new one.'
@@ -478,18 +483,22 @@ export function mountLibrary(el, projects, groups, api, retired) {
     return
   }
   const saved = history.state || {}
+  const previous = el.querySelector('input[type=search]')
+  const visibleCount = el.querySelectorAll('.browse-row, .ga-card').length
   let scope = !retired && Object.hasOwn(scopes, saved.libraryScope) ? saved.libraryScope : 'all'
   const counts = browse(groups, {}).counts
-  el.innerHTML = `${
-    retired
-      ? ''
-      : `<div class="browse-scopes" role="group" aria-label="Search scope">${Object.entries(scopes)
-          .map(
-            ([id, label]) =>
-              `<button data-scope="${id}">${label}${id === 'all' ? '' : ` <small>${counts[id]}</small>`}</button>`
-          )
-          .join('')}</div>`
-  }
+  paint(
+    el,
+    `${
+      retired
+        ? ''
+        : `<div class="browse-scopes" role="group" aria-label="Search scope">${Object.entries(scopes)
+            .map(
+              ([id, label]) =>
+                `<button data-scope="${id}">${label}${id === 'all' ? '' : ` <small>${counts[id]}</small>`}</button>`
+            )
+            .join('')}</div>`
+    }
     <div class="browse-controls">
       <label class="search">${icon('search', 17)}
         <input type="search" maxlength="512" aria-label="Search projects"></label>
@@ -511,10 +520,12 @@ export function mountLibrary(el, projects, groups, api, retired) {
     ${retired ? '<p>Restore a project before its deadline to cancel permanent deletion. If cleanup is paused, restore and retire it again to set a new deadline.</p>' : ''}
     <div class="library-sections">
       <section class="library-projects"><h3 hidden></h3>
-        <div class="cards library"></div>
+        <div class="cards library" data-key="library-cards"></div>
         <button class="btn library-more" hidden></button></section>
       <section class="library-results" aria-live="polite" hidden></section>
-    </div><div class="empty" id="none" hidden><h3></h3><button class="textlink">Clear filters</button></div>`
+    </div><div class="empty" id="none" hidden><h3></h3><button class="textlink">Clear filters</button></div>`,
+    '.library, .browse-list, .library-results'
+  )
   const $ = (sel) => el.querySelector(sel)
   const input = $('input')
   const chips = [...el.querySelectorAll('.browse-chips button')]
@@ -525,18 +536,19 @@ export function mountLibrary(el, projects, groups, api, retired) {
   )
   const title = document.querySelector('.library-heading h1')
   const sort = $('[aria-label="Sort by"]')
-  const grid = $('.library')
+  const grid = $('.library, .browse-list')
   const more = $('.library-more')
   const results = $('.library-results')
   const panel = $('.library-projects')
   const byId = new Map(projects.map((p) => [p.id, p]))
   const listing = () => scope !== 'all' && scope !== 'projects'
   let timer, controller, matches, shown
-  function appendCards(count = pageSize) {
+  function appendCards(count = pageSize, replace = false) {
     const next = matches.slice(shown, shown + count)
     const query = input.value.toLowerCase().trim()
     const html = listing() ? next.map(browseRow) : next.map((row) => card(row, scope, query))
-    grid.insertAdjacentHTML('beforeend', html.join(''))
+    if (replace) paint(grid, (listing() ? listHeader : '') + html.join(''))
+    else grid.insertAdjacentHTML('beforeend', html.join(''))
     observePosters()
     shown += next.length
     const left = matches.length - shown
@@ -556,14 +568,21 @@ export function mountLibrary(el, projects, groups, api, retired) {
       if (signal.aborted) return
       const count = total > items.length ? items.length + ' of ' + total : total
       results.hidden = !items.length
-      results.innerHTML = `<h3>${listing() ? 'Matching files' : 'Files across projects'} <small>${esc(count)}</small></h3>
+      paint(
+        results,
+        `<h3>${listing() ? 'Matching files' : 'Files across projects'} <small>${esc(count)}</small></h3>
         <div class="panel">${items.map((item) => fileMatch(item, byId.get(item.projectId)?.production?.name)).join('')}</div>
         ${total > items.length ? '<p>Refine your search to see other matches.</p>' : ''}`
+      )
       $('#none').hidden = !!matches.length || !!items.length
       panel.querySelector('h3').hidden = !listing() && !items.length
     } catch (error) {
-      if (!signal.aborted)
-        results.innerHTML = `<p class="warning">File search unavailable. ${esc(error.message)}</p>`
+      if (signal.aborted) return
+      // A disconnect after the snapshot can interrupt just the file search.
+      // Cancel this retry too if another query or navigation supersedes it.
+      if (!navigator.onLine)
+        window.addEventListener('online', () => search(query, signal), { once: true, signal })
+      results.innerHTML = `<p class="warning">File search unavailable. ${esc(error.message)}</p>`
     }
   }
 
@@ -612,8 +631,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
     if (resuming) matches = matches.filter((row) => row.group !== recent)
     shown = 0
     grid.className = list ? 'panel browse-list' : 'cards library'
-    grid.innerHTML = list ? listHeader : ''
-    appendCards(size)
+    appendCards(size, true)
     panel.hidden = !matches.length
     panel.querySelector('h3').hidden = global && !query
     // The page heading already names the section.
@@ -634,7 +652,7 @@ export function mountLibrary(el, projects, groups, api, retired) {
       results.replaceChildren()
       return
     }
-    results.innerHTML = '<p>Searching files…</p>'
+    if (!size || !results.firstChild) results.innerHTML = '<p>Searching files…</p>'
     controller = new AbortController()
     timer = setTimeout(() => search(query, controller.signal), 160)
   }
@@ -675,11 +693,11 @@ export function mountLibrary(el, projects, groups, api, retired) {
     input.focus()
     filter()
   }
-  input.value = saved.libraryQuery || ''
+  if (!previous) input.value = saved.libraryQuery || ''
   sort.value = saved.librarySort || 'recent'
   if (!sort.value) sort.value = 'recent'
   el.onchange = remember
   input.oninput = sort.onchange = () => filter()
-  filter(Math.max(pageSize, saved.libraryShown || 0))
+  filter(Math.max(pageSize, visibleCount, saved.libraryShown || 0))
   return cancel
 }

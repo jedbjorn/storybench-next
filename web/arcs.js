@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { chosenIndexes, combineOptions } from './arc-choice.js'
 import { esc, icon, when } from './ui.js'
 
@@ -174,19 +175,21 @@ function download(doc, index, round) {
 
 export function mountArcs(
   host,
-  { project, roundId, initialOptions, api, toast, compose, changed, updated, promptForm }
+  { project, roundId, initialOptions, saved, api, toast, compose, changed, updated, promptForm }
 ) {
   const base = 'arcs/' + encodeURIComponent(project.id)
   const controller = new AbortController()
-  let state
-  let index
-  const picks = new Set()
-  let expanded
-  let comparing = false
+  let state = saved?.state
+  let index = saved?.index
+  const picks = new Set(saved?.picks)
+  let expanded = saved?.expanded
+  let comparing = saved?.comparing ?? false
+  let historyHead = saved?.historyHead
+  let completedRound = saved?.completedRound
   let pending = false
   let loadId = 0
   const format = project.storyFormat
-  let target = format ?? 'long'
+  let target = saved?.target ?? format ?? 'long'
 
   function draw() {
     const { round, rounds, chosen, versions } = state
@@ -217,20 +220,23 @@ export function mountArcs(
       </select>${suggest}</div>`
         : suggest
     if (!round) {
-      host.innerHTML =
+      paint(
+        host,
         switcher +
-        `<section class="arc-empty">
+          `<section class="arc-empty">
         <div><h3>Proposed options</h3>
         <p>Ask your agent for a few ways to structure ${project.mode === 'slides' ? 'your deck from the brief' : 'your video from footage or a transcript'}.</p></div>
         <div class="arc-primary-actions">${proposal}${refresh}</div>
       </section>`
+      )
       changed()
       return
     }
 
-    host.innerHTML =
+    paint(
+      host,
       switcher +
-      `<section class="arc-workspace">
+        `<section class="arc-workspace">
       <header class="arc-header">
         <h3><button type="button" data-arc="toggle" aria-expanded="${expanded}" aria-controls="arc-list">
           ${icon(expanded ? 'chevron-down' : 'chevron-right', 17)} Proposed options
@@ -264,35 +270,25 @@ export function mountArcs(
         </div>
       </div>
     </section>`
+    )
     changed()
   }
 
-  async function load(afterChat = false) {
-    if (pending || (afterChat && document.querySelector('dialog[open]'))) return
+  async function load() {
+    if (pending) return
     const request = ++loadId
     try {
       const cached = initialOptions
       initialOptions = undefined
       if (cached?.error) throw cached.error
       const result =
-        cached ??
-        (await api(
-          optionsUrl(project.id, afterChat ? undefined : roundId, format),
-          null,
-          controller.signal
-        ))
+        cached ?? (await api(optionsUrl(project.id, roundId, format), null, controller.signal))
       if (controller.signal.aborted || request !== loadId) return
-      if (afterChat && document.querySelector('dialog[open]')) return
       if (result.storyFormat && result.storyFormat !== (format ?? 'long'))
         return updated(result.storyFormat)
-      if (afterChat) {
-        if (result.revision === state?.revision && result.both === state.both) return
-        if (roundId && roundId !== result.round?.id) {
-          roundId = undefined
-          window.history.replaceState(null, '', storyRoute(project.id, undefined, format))
-        }
-      }
       if (result.round?.id !== state?.round?.id || !result.round?.documents.length) {
+        historyHead = result.rounds[0]?.id
+        completedRound = undefined
         expanded = !!roundId || (!result.chosen && !result.dismissed)
         index = roundId ? (result.chosen?.round === roundId ? result.chosen.index : 0) : undefined
         comparing = false
@@ -301,7 +297,7 @@ export function mountArcs(
       state = result
       draw()
     } catch (error) {
-      if (controller.signal.aborted || request !== loadId || afterChat) return
+      if (controller.signal.aborted || request !== loadId) return
       host.innerHTML = `<section class="arc-empty">
         <h3>Proposed options unavailable</h3>
         <p role="status">${esc(error.message)}</p>
@@ -451,6 +447,17 @@ export function mountArcs(
     if (prompts[action]) void compose(prompts[action], context())
   }
 
+  function follows(latest) {
+    // Chat and the change feed can finish in either order. Follow only a
+    // new child of this selection that the completed turn actually saved.
+    return (
+      !!roundId &&
+      latest?.parent === roundId &&
+      latest.id === completedRound &&
+      latest.id !== historyHead
+    )
+  }
+
   function context() {
     if (expanded && state?.round?.documents[index])
       return { storyFormat: format, arc: { round: state.round.id, index, revision: state.revision } }
@@ -470,11 +477,18 @@ export function mountArcs(
   }
   host.addEventListener('click', click)
   host.addEventListener('change', selectRound)
-  host.innerHTML = '<p class="arc-loading" role="status">Loading story options…</p>'
+  if (!saved) host.innerHTML = '<p class="arc-loading" role="status">Loading story options…</p>'
   void load()
   return {
     context,
-    refresh: () => load(true),
+    busy: () => pending,
+    follows,
+    afterChat(round) {
+      if (!roundId || !round) return false
+      completedRound = round
+      return follows(state?.rounds[0])
+    },
+    remember: () => ({ state, index, picks, expanded, comparing, target, historyHead, completedRound }),
     close() {
       controller.abort()
       host.removeEventListener('click', click)

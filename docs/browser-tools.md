@@ -10,6 +10,8 @@ Library and project chats expose only `workspace_admin` and `ask_creator` throug
 
 Call `workspace_admin` with an `operation` to see its input schema. Pass `parameters` to run it, using an empty object for defaults. In this tool, `projectId` is the parent and `productionId` identifies the individual video or deck. In older single-production tools, `projectId` still identifies the production.
 
+Use `import_source` in a production chat to import local files immediately. Storybench moves originals into Source when possible and reports skipped files or originals left in place.
+
 | Operation | Purpose |
 | --- | --- |
 | `discover`, `project`, `production` | Page through compact results, then fetch the requested material. |
@@ -84,15 +86,19 @@ The fixture compared the same project-bound Storybench server with and without t
 The video lead gets eight advanced editing operations through `manual_video`, loading schemas individually on demand. A worker’s rules can further constrain a schema, for example to one known transcript. These are MCP catalogue sizes. Clients translate or defer their definitions, so the byte counts are neither provider prompt sizes nor token counts. The same test also sends a synthetic sidebar request, verifies the worker’s actual catalogue, grounds a brief and saves two Markdown pitches for creator review.
 
 ```sh
-node --test test/browser-tools.test.js
+node test/rust-launch-baseline.js unit test/browser-tools.test.js
 ```
 
-The installed-client tests exercise the local wire protocols with mock models. Use absolute CLI executable paths. The browser test also needs local Chromium.
+Use the frozen baseline command to reproduce the catalogue measurement. For native provider and worker checks with synthetic clients, use `node test/client-parity/run.mjs native codex claude worker` after building the debug binary.
+
+The optional installed-client checks launch the compiled Storybench server and use the real CLIs with loopback model fixtures and disposable profiles. Use absolute CLI executable paths. The sidebar check needs local Chromium.
 
 ```sh
+cargo build --offline --locked --release --bin storybench
 export STORYBENCH_TEST_CODEX="/path/to/codex"
 export STORYBENCH_TEST_CLAUDE="/path/to/claude"
-node --test test/chat-codex.test.js test/chat-claude.test.js
 node test/chat.native.js
 node test/workers.native.js
 ```
+
+Set `STORYBENCH_BIN` to an absolute path to select another native build. Set `STORYBENCH_TEST_OUTPUT` to a directory to save browser screenshots.

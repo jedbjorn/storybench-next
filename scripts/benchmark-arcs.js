@@ -1,12 +1,71 @@
 // One independent request per story and model. All inputs are synthetic.
 // The same source IDs let us compare narrative choices separately from prose.
-import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises'
+import { constants, mkdtemp, mkdir, writeFile, readFile, open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
-import { fixture } from './benchmark-edit.js'
-import { sourceThumbnail } from '../lib/review-frame.js'
+import { fixture } from '../test/video-fixture.js'
+
+// Only the generated berries MP4 is sampled. Keep the 3.19.0 frame selection
+// and scaling so a benchmark run presents the same three PNGs to each model.
+async function sourceThumbnail(file, time) {
+  const input = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    return execFileSync(
+      'ffmpeg',
+      [
+        '-v',
+        'error',
+        '-nostdin',
+        '-max_alloc',
+        '268435456',
+        '-max_pixels',
+        '67108864',
+        '-threads',
+        '2',
+        '-protocol_whitelist',
+        'fd',
+        '-codec_whitelist',
+        'h264,hevc,vp8,vp9,av1,libdav1d,mpeg4,mjpeg,png,webp',
+        '-f',
+        'mov',
+        '-enable_drefs',
+        '0',
+        '-use_absolute_path',
+        '0',
+        '-ss',
+        String(time),
+        '-i',
+        'fd:',
+        '-map',
+        '0:v:0',
+        '-frames:v',
+        '1',
+        '-filter_threads',
+        '2',
+        '-vf',
+        "scale='min(iw,384)':'min(ih,384)':force_original_aspect_ratio=decrease,format=rgb24",
+        '-threads',
+        '2',
+        '-f',
+        'image2pipe',
+        '-vcodec',
+        'png',
+        'pipe:1'
+      ],
+      {
+        stdio: [input.fd, 'pipe', 'ignore'],
+        timeout: 20000,
+        killSignal: 'SIGKILL',
+        maxBuffer: 10 * 1024 * 1024,
+        windowsHide: true
+      }
+    )
+  } finally {
+    await input.close()
+  }
+}
 
 const stories = {
   berries: {

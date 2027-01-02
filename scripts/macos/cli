@@ -3,10 +3,16 @@
 set -eu
 # Resolve the install from the launcher. Desktop clients can override HOME.
 entry=$0
-if [[ -L $entry ]]; then entry=$(/usr/bin/readlink "$entry"); fi
-release=$(cd "${entry%/*}/../.." && pwd -P)
-export PATH="$(<"$release/runtime-path"):${PATH:-/usr/bin:/bin}"
-if [[ ${1:-} == --mac-probe ]]; then
-  exec node "$release/lib/instance.js" "$HOME/Storybench"
+if [[ -L "$entry" ]]; then
+  link=$(/usr/bin/readlink "$entry")
+  case "$link" in
+    /*) entry=$link ;;
+    *) entry="${entry%/*}/$link" ;;
+  esac
 fi
-exec node "$release/bin/storybench.js" "$@"
+release=$(cd "${entry%/*}/../.." && pwd -P)
+if [[ -r "$release/runtime-path" ]]; then
+  export PATH="$(<"$release/runtime-path"):${PATH:-/usr/bin:/bin}"
+fi
+export PYTHONDONTWRITEBYTECODE=1
+exec "$release/Storybench Next.app/Contents/MacOS/storybench" "$@"

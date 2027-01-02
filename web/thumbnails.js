@@ -36,7 +36,7 @@ export function canvaLinks(file, project) {
 }
 
 export function manageThumbnails(file, ctx) {
-  const { project, media, promptForm, api, render, toast } = ctx
+  const { project, media, promptForm, api, post, render, toast } = ctx
   const assets = project.files.filter(
     (f) => !f.missing && f.kind === 'asset' && f.path.startsWith('Assets/') && isImage(f)
   )
@@ -44,7 +44,7 @@ export function manageThumbnails(file, ctx) {
   let selected = images.find((f) => f.id === file.thumbnailId)
   let replace = -1
   let revision = project.revision
-  let stale = false
+  const uploads = []
   const previews = []
   const fields = `<div class="ga-picker">
     <section>
@@ -74,22 +74,21 @@ export function manageThumbnails(file, ctx) {
       for (const image of images) {
         if (image.id) continue
         const query = new URLSearchParams({ kind: 'asset', name: image.name })
-        const uploaded = await api('add/' + project.id + '?' + query, image.local)
+        const { revision: next, ...uploaded } = await api('add/' + project.id + '?' + query, image.local)
         image.id = uploaded.id
-        if (uploaded.revision !== revision + 1) {
-          stale = true
-          save.disabled = true
-          throw Error(
-            'The production changed. Your upload is in Assets. Close this dialog and refresh before updating thumbnails.'
-          )
-        }
-        revision = uploaded.revision
+        uploads.push(uploaded)
+        revision = next
+        if (!form.isConnected) return
       }
-      await api('deliverable/' + project.id, {
-        fileId: file.id,
-        revision,
-        patch: { thumbnailIds: images.map((image) => image.id), thumbnailId: selected?.id || null }
-      })
+      await post(
+        'deliverable',
+        {
+          fileId: file.id,
+          revision,
+          patch: { thumbnailIds: images.map((image) => image.id), thumbnailId: selected?.id || null }
+        },
+        uploads
+      )
       await render()
       toast('Thumbnails saved')
     },
@@ -137,7 +136,7 @@ export function manageThumbnails(file, ctx) {
       b.disabled = full || used
       b.setAttribute('aria-pressed', String(used))
     }
-    save.disabled = stale || replace !== -1
+    save.disabled = replace !== -1
   }
   function add(next) {
     const index = replace === -1 ? images.length : replace

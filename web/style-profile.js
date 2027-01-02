@@ -20,7 +20,13 @@ export function mountProfile(form, { data, project, api, save, render, show, toa
         text: owner.style[ref.styleField],
         field: ref.styleField,
         title: ref.title,
-        src: '/reference/' + (owner.id || 'global') + '/' + encodeURIComponent(ref.id)
+        src:
+          '/reference/' +
+          (owner.id || 'global') +
+          '/' +
+          encodeURIComponent(ref.id) +
+          '?v=' +
+          encodeURIComponent(ref.version)
       })
     }
   }
@@ -61,6 +67,9 @@ export function mountProfile(form, { data, project, api, save, render, show, toa
         .map((shot, index) => (shot?.field === field ? card(shot, index) : ''))
         .join('')
     }
+    function dirty() {
+      form.toggleAttribute('data-dirty', remove.length > 0 || shots.some((s) => s?.file || s?.ready))
+    }
     function attach(files) {
       for (const file of files) {
         if (!/\.(png|jpe?g|webp)$/i.test(file.name) || !file.size || file.size > 16 * 1024 ** 2) {
@@ -69,6 +78,7 @@ export function mountProfile(form, { data, project, api, save, render, show, toa
         }
         shots.push({ field, file, title: file.name, src: URL.createObjectURL(file) })
       }
+      dirty()
       draw()
     }
     tile.querySelector('[data-attach]').onclick = () => input.click()
@@ -98,6 +108,7 @@ export function mountProfile(form, { data, project, api, save, render, show, toa
     }
     list.onchange = (event) => {
       shots[event.target.closest('[data-shot]').dataset.shot].ready = event.target.checked
+      dirty()
     }
     list.onclick = (event) => {
       const button = event.target.closest('button')
@@ -108,6 +119,7 @@ export function mountProfile(form, { data, project, api, save, render, show, toa
         if (shot.ref) remove.push({ id: shot.ref.id, version: shot.ref.version })
         else URL.revokeObjectURL(shot.src)
         shots[index] = null
+        dirty()
         draw()
         if (shot.ref) toast('Save style to remove the screenshot. The file stays on disk.')
         return

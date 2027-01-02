@@ -704,7 +704,19 @@ export function createChat({ api, toast, refresh }) {
       notice.hidden = true
     controls()
     if (pinned) feed.scrollTop = feed.scrollHeight
-    if (wasRunning && wasRunning.id !== live?.id) refresh(project.id)
+    if (wasRunning && wasRunning.id !== live?.id) {
+      // The response can already contain the next queued turn. Use only
+      // the proposal produced by the turn that just finished.
+      const completed =
+        result.delta?.id === wasRunning.id
+          ? result.delta
+          : result.turns?.find((turn) => turn.id === wasRunning.id)
+      const worker = completed?.workers?.find((job) => job.arcRound || job.info?.arcRound)
+      refresh(
+        project.id,
+        completed?.arcRound ?? wasRunning.arcRound ?? worker?.arcRound ?? worker?.info?.arcRound
+      )
+    }
     clearTimeout(poll)
     if (live) poll = setTimeout(() => read(live.chat, false), 400)
     context()

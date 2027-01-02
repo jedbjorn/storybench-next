@@ -1,17 +1,17 @@
-# Storybench 3.19.0
+# Storybench 4.0.0
 
 [![Unique cloners in the last 14 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjedbjorn%2Fsubfloor%2Fclone-traffic%2Funique-cloners.json&query=%24%5B%27storybench-next%27%5D.unique_cloners_14d&label=unique%20cloners%20%2814d%29&color=blue&style=flat-square)](https://github.com/jedbjorn/subfloor/blob/clone-traffic/unique-cloners.json)
 [![Windows installer downloads](https://img.shields.io/github/downloads/jedbjorn/storybench-next/Storybench-Setup-x64.exe?displayAssetName=false&label=installer%20downloads&style=flat-square)](https://github.com/jedbjorn/storybench-next/releases)
 
 Organize videos and slide decks in a project. Give your agent a shared creative brief and shape each production’s story independently. Mark a frame or a slide, ask your coding agent for a change and compare the next draft. Storybench keeps the story, assets, drafts and release files in a folder on your computer.
 
-**[Download for Windows x64](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-Setup-x64.exe)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Release notes and checksums](https://github.com/jedbjorn/storybench-next/releases/latest)
+**[Windows x64 installer](docs/desktop.md#windows-x64)** · [macOS or Arch Linux](#install-on-macos-or-arch-linux) · [Product tour](https://designs-os.com/storybench/) · [Releases and checksums](https://github.com/jedbjorn/storybench-next/releases)
 
-**Updating from 2.x or alpha 9?** Choose **Updates → Update now**. Finish any exports first. Earlier builds need a manual install. Reopen Storybench and refresh any old browser tabs. Version 3 starts everyone on **Balanced**. Use a fresh library to try the new project layout. There is no automatic conversion of older mixed-format work.
+The 4.0.0 desktop app and command line use a native Rust service. Storybench opens in your browser and uses a local library by default. **Balanced** is the default delegation preset. [What’s new and how to move an existing library](docs/4.0.md)
 
 ## First five minutes
 
-1. **Install.** On Windows, run the signed installer and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, use the [commands below](#install-on-macos-or-arch-linux).
+1. **Install.** On Windows, use `Storybench-Setup-x64.exe` and check that the publisher is **AnJ Arch-Tech LLC**. Leave the review tools selected for video and PDF work. Select **Install production tools for agents** for video and slide creation. Clear the review tools checkbox to install offline. Open **Storybench Next** from Start. On Mac or Arch, see [install options](#install-on-macos-or-arch-linux).
 2. **Try the sample.** Choose **Try sample deck → Create sample**. On slide 2, choose **Next stage** to reveal the railway. No login, agent or plugin setup is needed.
 3. **Give feedback.** Draw a box on the map and leave a note. If you already use Codex, Claude Code or OpenCode, open **Agent** and ask “Which slide and stage am I looking at?” Your client uses its own account. [Connect an agent](docs/agents.md) when you’re ready.
 4. **Present.** Choose **Rehearse**, then press **N** in the audience window for a second window with your notes and timer. Share just the audience window.
@@ -24,7 +24,9 @@ Organize videos and slide decks in a project. Give your agent a shared creative 
 
 ## Install on macOS or Arch Linux
 
-Use a regular desktop account. With Git installed, run the commands below. You can also [download the release archive](https://github.com/jedbjorn/storybench-next/releases/latest/download/Storybench-source.tar.gz), extract it and run `bash install.sh --deps --plugins` in the extracted folder. On macOS, have Homebrew and Chrome, Brave, Chromium or Edge available. On Arch, start with an up-to-date system. See [desktop installation, removal and updates](docs/desktop.md).
+The macOS package is `Storybench-macOS.dmg`. When it is available, open the image and drag **Storybench Next.app** to Applications. On Arch, build `Storybench-Linux-x64.tar.gz` locally, extract it and run `bash install.sh`. The packages include the native executable and browser assets. [macOS installation](docs/desktop.md#macos) · [Local Arch build](docs/desktop.md#arch-linux)
+
+For a source build, use a regular desktop account with Git, Rust and Cargo, and Node.js 24+ with npm. On macOS, install the Xcode Command Line Tools. `--deps` uses Homebrew on macOS or pacman on Arch. [Source build prerequisites](docs/desktop.md#macos-or-arch-linux)
 
 ```sh
 git clone https://github.com/jedbjorn/storybench-next.git
@@ -32,11 +34,11 @@ cd storybench-next
 ./install.sh --deps --plugins
 ```
 
-This installs dependencies with Homebrew or pacman, checks the video and slide tools, prepares [local Whisper](docs/agents.md#local-transcription) with a 1.6 GB model download and opens Storybench. The video and slide plugins ship with the app. Omit `--plugins` to skip production checks and the model download. Omit `--deps` if you already have the tools.
+Omit `--deps` if you already have the tools. `--plugins` checks the bundled video and slide tools and prepares local Whisper with a 1.6 GB model download. Leave it off for manual review and the sample. [Local transcription](docs/agents.md#local-transcription)
 
-Next time open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The Mac installer places a real app in `/Applications` when writable or in `~/Applications`. It uses a local ad hoc signature and has no Apple notarization. The default library is `~/Storybench`. Use `~/.local/bin/storybench-next --open --root "/path/to/library"` for a different root. Keep personal and work projects in separate roots. Storybench 3 uses the same library as Storybench 2.
+Open **Storybench Next** from Applications. Use the Mac menu bar or Linux tray to reopen the workspace, show files or quit. The default library is `~/Storybench` and the local address is `http://127.0.0.1:4716`. To open a separate library, run `~/.local/bin/storybench-next serve --root DIRECTORY --port PORT --open` on a managed installation, or use `Contents/MacOS/storybench` inside the Mac app. Closing a browser tab leaves Storybench running. Ctrl+C stops a foreground server. [Working with a library](docs/desktop.md#working-with-a-library)
 
-The server listens on [127.0.0.1:4716](http://127.0.0.1:4716/) by default. Change it with `--port`. Ctrl+C stops a foreground server. Closing a tab leaves it running. The app expects one trusted local user. Anyone with local access to that port can read and modify the workspace. Keep it on loopback.
+The ordinary desktop launcher uses loopback. To opt in to sharing with another trusted desktop on your tailnet, run the installed CLI with `server` on the library computer and `client` on the other desktop. The tailnet policy grants access from `tag:sb-client` to `tag:sb-server` on TCP 4717. [Tailscale setup](docs/tailscale.md)
 
 ## Share feedback
 
@@ -98,7 +100,7 @@ Pause a video and draw a box, select an existing comment or step to a specific s
 
 Storybench [delivers worker results and errors](docs/agents.md#what-happens-while-a-worker-runs) to sidebar chat. If a worker goes quiet for five minutes, you can keep waiting or stop it.
 
-Queue follow-ups while an agent works. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. [See how the queue and permissions work](docs/agents.md#follow-ups-questions-and-stop).
+To steer a running turn, press Enter or **Send now**. Choose **Queue message** to hold a follow-up for the next turn. **Stop** pauses unsent messages. Answer questions in the sidebar, inspect worker reports and cancel individual workers. [Live steering and follow-ups](docs/agents.md#steering-follow-ups-questions-and-stop)
 
 ![An in-app question beside the selected slide](docs/question.png)
 
@@ -119,10 +121,10 @@ The live player accepts decks from the [bundled presentation engine](plugins/sto
 
 ## Try a walkthrough
 
-1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly. **Import from disk…** moves recordings into `Source` and removes the originals, so you keep one copy. An agent can ask for the same move with `import_source`. You approve it in Assets.
+1. Choose **Product walkthrough**. Write a brief, arrange a few beats and attach screenshots or recordings in **Assets**. Drag files from your file manager, use **Add files**, or put files in the production folder directly. To move originals into `Source`, enter an optional subfolder and choose **Import from disk…**. The transfer starts as soon as you select the files or an agent calls `import_source`. If Storybench can’t remove an original, it keeps both copies and reports it. [Import from disk](docs/storage.md#import-from-disk)
 2. Set **Global style** for the library and override individual fields in **Style**. Production overrides take precedence over project style, library defaults and the template, in that order. **Hype video** keeps its own pacing, video direction and deliverables unless you override them in the production. Privacy instructions accumulate. Clear an override to inherit again.
 3. Use the **Agent** sidebar, or use **Connect agents** to register the library with Codex, Claude Code or OpenCode. See [agent setup](docs/agents.md) for the bundled plugins, production dependencies, permission scope and disconnection. Agents can use the stdio MCP service while the UI is closed.
-4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. Click **Refresh** when the change appears. You can also upload a draft directly.
+4. Ask your agent to read the story, style and selected assets, use the video pipeline, and register a fresh draft in `Drafts/Video`. **Review** shows the new draft automatically. You can also upload a draft directly.
 5. In **Review**, open a card, pause, click **Mark start**, seek forward, choose **Draw box**, drag over the frame and add a note. Your next agent turn automatically includes an overview of open feedback on active drafts. It can extract the exact marked frame without loading a whole video. When a revision replaces the draft, Storybench retires the old cut and moves open notes to the new one. On the new cut, resolve carried notes or add new ones. The **From** label identifies the cut where you marked the time or box. You can restore retired drafts later.
 6. Choose **Production actions → Create companion slide deck**. Your production notes, beats and attached source files and assets are copied. The project brief stays shared. Edit the new Story and choose **Make draft** to request a live presentation. Each build belongs in a fresh draft folder.
 7. Return to your video in the sidebar. Choose **Copy to Release** or add a finished video directly in **Release**. Copying retires the review draft automatically. Choose **Launch agent** or open the staged video and select **Generate Publish Info**. The agent fills in missing title options, a description and three thumbnails. When Canva is connected, the agent creates thumbnails there and saves the editable design link unless you explicitly ask to skip Canva.
@@ -180,31 +182,51 @@ Use **Retire release** on a staged card or in its preview to take it out of stag
 
 **Storage** controls a separate retention policy that starts off. Preview eligible files before enabling it. Managed work files default to seven days. Only previously superseded legacy drafts use the thirty-day draft setting. New and retired drafts are protected. Files merely discovered on disk are protected. A small set of video pipeline intermediates can be explicitly registered after release acceptance.
 
-Choose **Updates** in the sidebar to check for releases. Save your work and finish exports before choosing **Update now**. On Windows, finish Setup. On macOS and Arch, quit and reopen the desktop app after installation. [Update and recovery guide](docs/desktop.md#in-app-updates).
+Choose **Updates** in the sidebar to check for releases. If **Update now** is available, save your work and finish exports before choosing it. On Windows, finish Setup. On macOS and Arch, quit and reopen the desktop app after installation. The app update leaves your library in place. To use it at another location or on another computer, copy the library and reconnect external agents manually. [App updates](docs/desktop.md#in-app-updates) · [Moving a library](docs/4.0.md#move-a-library)
 
-To uninstall on Windows, quit from the tray and use Windows Settings. On macOS or Arch, quit the app first. Uninstall with the command below. It preserves creative libraries and leaves client registrations for you to remove. Older releases remain until uninstall.
-
-```sh
-./install.sh --uninstall
-```
+To uninstall on Windows, quit from the tray and use Windows Settings. To remove an unmanaged Mac app, quit and move it to Trash. For a managed Mac or Arch installation, quit and use the installer’s `--uninstall` option. Uninstall preserves creative libraries and leaves client registrations for you to remove. [Removal commands](docs/desktop.md#updates-and-removal-on-macos-or-arch)
 
 ## Development and verification
 
+Use a Rust toolchain that builds the locked edition 2024 workspace and Node.js 24+ with npm. npm prepares the web assets and test dependencies. With the Cargo cache populated, build and run the native app from the repository root.
+
 ```sh
-npm ci
-npm start -- --open --root "$HOME/Storybench"
-if [ "$(uname -s)" = Darwin ]; then
-  export PATH="$(brew --prefix python@3.14)/libexec/bin:$(brew --prefix)/bin:$PATH"
-fi
-npm test
-npm run test:browser
+npm ci --ignore-scripts
+cargo build --offline --locked --release --bin storybench
+target/release/storybench serve --root "$HOME/Storybench Development" --port 0 --open
 ```
 
-Tests use the bundled plugins, Chromium, disposable libraries, private browser profiles, synthetic media and an actual MCP subprocess. Media and slide checks need the tools described in [desktop setup](docs/desktop.md). Set `HEADED=1` for a visible run and `CHROMIUM` to change the executable. Screenshots land in `test-results/`. No model credentials are required.
+On Windows the executable is `target\release\storybench.exe`. For a cold Cargo cache, omit `--offline`. `--port 0` picks a free loopback port and prints the URL. `npm start -- ...` forwards to the compiled executable. Set `STORYBENCH_BIN` to an absolute path to select another native build. The `mcp`, `skills` and `frame` commands use the same executable as `serve`. Use `probe --root DIRECTORY --port PORT` to check a local server's identity and `help` to see the CLI options.
 
-For a second Mac pass, install Playwright WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. On a disposable test machine with all three clients installed, `node test/installed-clients.js` exercises real registration in temporary profiles and starts a desktop stdio session.
+Run the workspace tests and native launch checks from a separate terminal. On Linux, use the debug build for the browser suite.
 
-The browser UI in `web/` and stdio server in `lib/mcp.js` share `lib/store.js`. Project manifests use relative paths. Platform opening, client command generation and desktop launchers live in `lib/platform.js`, `lib/agents.js` and `scripts/`. See [building and verifying the Windows installer](docs/windows-release.md) and the [in-app updates](docs/desktop.md#in-app-updates).
+```sh
+npm run check
+npm run test:launch
+STORYBENCH_TEST_BROWSER=1 npm run test:launch
+npm run test:browser
+node --test test/page-changes.browser.js
+```
+
+`npm test` and `npm run check` run the current Rust workspace tests, build the debug CLI and check its native launch. They default to offline Cargo. Set `CARGO_NET_OFFLINE=false` if the cache needs to be populated. `npm run test:launch` uses the release build by default. The native browser suite uses Chromium and requires Node 24.5 or later, FFmpeg with libx264 and libvpx, Poppler, Python 3, OpenSSL and tar. These checks use disposable libraries, profiles and model fixtures. [Native test prerequisites and coverage](test/rust/README.md)
+
+The desktop app runs the Rust executable. The checkout retains the JavaScript backend and historical tests as a reference for verifying the port. Production release scripts `scripts/sign-update.js` and `scripts/sign-plugins.js` also use modules from `lib/`.
+
+`npm run test:legacy` and `npm run test:legacy:browser` run the frozen 3.19.0 JavaScript controls from the archived Git revision. For that browser control, set `HEADED=1` to see the browser, `CHROMIUM` to change the executable or `STORYBENCH_TEST_OUTPUT` to retain screenshots. For a Mac WebKit control pass, install WebKit with `node_modules/.bin/playwright-core install webkit`, then run `STORYBENCH_BROWSER=webkit npm run test:legacy:browser`. This exercises H.264 playback. Chromium still prints the PDF fixtures and handles headless deck captures. [Desktop dependencies](docs/desktop.md)
+
+The live 3.19.0 references use a signed-in Claude CLI. Run `node scripts/benchmark-edit.js --legacy --live` for editing or `node scripts/benchmark-workers.js --live . 150` for workers. [Metered trial setup](docs/efficiency.md#repeat-metered-trials)
+
+The Rust HTTP and stdio MCP commands share the store in `crates/store/`. JSON manifests use relative paths, and SQLite supports locking, library search and a single changes feed per library. `crates/core/` handles paths and platform tools, `crates/chat/` handles agent sessions and workers, and `crates/video/` handles media operations. The browser assets are in `web/`, the external production plugins are in `plugins/`, and the desktop shells and installers are in `scripts/`.
+
+### Desktop release builds
+
+Package `storybench` with `web/`, `examples/`, `plugins/`, `package.json`, `lib/templates.js` and `lib/arc-choice.js`. Include `node_modules/lucide/dist/umd/lucide.min.js`, the Inter and Manrope variable font files under `node_modules/@fontsource-variable/` and the platform installer and updater helpers. Windows and Linux place the resource root beside the executable. macOS uses the app's `Contents/Resources`. `Contents/MacOS` contains the `StorybenchMenu` launcher and `storybench` CLI.
+
+- **Windows.** `scripts/windows/build.ps1` builds the x64 installer. The official version-tag workflow signs the tray, core, uninstaller and Setup with the **AnJ Arch-Tech LLC** publisher. [Build, sign and verify](docs/windows-release.md#signed-release)
+- **macOS.** `scripts/macos/build-app.sh` builds the bundle. On the designated signer, `scripts/macos/sign-release.sh` signs with Developer ID, notarizes and staples the app and disk image. `scripts/macos/verify-release.sh` checks the finished DMG. [Build, sign and verify](docs/macos-release.md#build-the-unsigned-release-input)
+- **Linux.** `scripts/linux/package.sh OUTPUT_DIRECTORY` makes the local x64 archive. [Local packaging and installation](docs/desktop.md#arch-linux)
+
+From the clean release tag checkout, `scripts/sign-update.js` produces `Storybench-update.json` and `Storybench-source.tar.gz` using the verified platform images and installers. The signed update manifest includes the platform asset digests. [In-app updates](docs/desktop.md#in-app-updates)
 
 ### Measuring editing and agent usage
 
@@ -214,13 +236,18 @@ Storybench includes [local video editing and audio analysis](docs/video-editing.
 
 ### CLI integration checks
 
-The standard browser run exercises the sidebar using a scripted agent and a real project MCP subprocess. On a test machine with all three clients installed, the following also checks the real executables against isolated local model fixtures. This does not test your subscription, billing or cloud login.
+The Linux browser harness exercises the sidebar and workers with offline provider fixtures and a real native MCP subprocess. Use the existing debug build or build it with `cargo build --offline --locked --bin storybench`. [Provider test coverage](test/rust/providers/README.md)
+
+```sh
+node test/rust/run.mjs native chat quota workers steer
+```
+
+For separate checks with installed clients, point to their executables on a disposable test desktop. These scripts use temporary profiles and local model fixtures. [Desktop validation](docs/desktop-validation.md)
 
 ```sh
 export STORYBENCH_TEST_CODEX="$(command -v codex)"
 export STORYBENCH_TEST_CLAUDE="$(command -v claude)"
 export STORYBENCH_TEST_OPENCODE="$(command -v opencode)"
-node --test test/chat*.test.js
 node test/chat.native.js
 node test/workers.native.js
 node test/plugins.native.js

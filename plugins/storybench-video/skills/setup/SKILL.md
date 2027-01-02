@@ -14,5 +14,6 @@ glossary, audio track, facecam coordinates, sensitive text and delivery format.
 Respect the effective style. Use `channel.py specimen BRAND.json FRESH_DIR`
 to verify typography and contrast for custom graphics. Leave optional channels
 and downloads off until requested. Keep drafts and source files separate.
-Request recordings with `import_source` and ask the creator to approve the
-move in Assets. Never copy footage into the workspace yourself.
+Use `import_source` with absolute paths to move recordings into Source
+immediately. Report the final paths, skipped entries and any originals left
+in place. Never copy footage into the workspace yourself.

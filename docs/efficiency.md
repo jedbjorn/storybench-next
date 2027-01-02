@@ -2,7 +2,7 @@
 
 The goal is to spend model time on editing decisions, with local tools doing the measurements, assembly and bookkeeping. The sidebar exposes [token counts and a production report](usage.md). The [editing guide](video-editing.md) and [renderer guide](video-render.md) describe the two editing workflows.
 
-## Editing trial
+## Historical editing trial
 
 On December 14–15, 2026, we ran Claude Code 2.1.346 with Opus 5.5 at medium effort against the original checkout at `903b6b4` and the development tools. Each trial started a new session and disposable production. The editor could use Storybench or a shell confined to the synthetic production. The task, source files, model and limits were held fixed. The development build also provided its short in-app editing guidance in the final group. The trials used a CLI harness, without the full desktop conversation or a production plugin checkout.
 
@@ -22,7 +22,7 @@ The scorer decoded each export, identified the five tones and their lengths, che
 
 This small repeated task measures mechanical fidelity and a constrained editorial decision. It cannot establish creative quality, intelligibility, pacing across a long narration, redaction quality, or savings for a different model. Cache state varied between sessions. The list estimates come from the CLI, and do not establish the amount charged or a subscription quota change.
 
-## Waiting for a worker
+## Historical worker trial
 
 A separate test used a real Opus lead, a local simulated worker, and the checkout's sidebar routing instructions. Success required exactly one worker and the correct unique receipt and check count. Each duration had one run per version. The worker did no paid inference.
 
@@ -41,24 +41,45 @@ The worker comparison prompted a change to collect reports inside the original t
 
 The final editing tools also preserve interleaved picture inserts, accept finished PNGs and retain narration under replacement artwork. Local tests check an 83-segment mixed plan and the decoded sound and picture of a shorter export. These additions change the tool descriptions slightly. The measured trials used the earlier schemas.
 
-## Repeat the experiment
+## Run the native checks
 
-Use Linux, Node 24 or later, FFmpeg and ffprobe with H.264 and AAC, and Bubblewrap with user namespaces enabled. Use a disposable checkout of the baseline with its dependencies installed. Run the editing commands from the development checkout. The fixture and scoring commands are local. Only `--live` invokes a model and requires a signed-in Claude CLI. Review the checkout before running it.
+From a checkout with the npm dependencies installed, build the native binary. Set `STORYBENCH_BIN` to use a specific compiled executable. Use Node 24 or later. The editing check requires FFmpeg and ffprobe with H.264 and AAC. The worker check uses the Linux synthetic-client fixtures.
+
+```sh
+cargo build --offline --locked --bin storybench
+node scripts/benchmark-edit.js --offline
+node scripts/benchmark-workers.js --offline
+node scripts/benchmark-library.js --smoke
+```
+
+The edit check sends five fixed ranges through native stdio MCP. It decodes the draft and checks the picture, tones, timing, registration and preservation of the inputs. The worker check runs the native provider protocol fixture and verifies that the lead receives the worker's receipt. Both use disposable libraries, identify the executable by path and SHA-256, and clean up after the run. The [paired library benchmark](library-performance.md) compares native HTTP with the pinned JavaScript control and fails if an edit or rename leaves stale results. Use `benchmark-library.js` for the standard paired run, or pass `productions filesPerProduction samples` to use the original single-production workload shape against native HTTP. `--legacy [counts]` runs the original JavaScript library benchmark.
+
+`--fixture` creates a synthetic production using the native server and retains the directory for manual inspection. `--score` grades a local export, with an optional clean copy to check whether the inputs were preserved.
 
 ```sh
 node scripts/benchmark-edit.js --fixture
-node scripts/benchmark-edit.js --live /path/to/baseline
-node scripts/benchmark-edit.js --live .
 node scripts/benchmark-edit.js --score "/path/to/Berry test" "/path/to/clean/Berry test"
 ```
 
-The current waiting harness pins Opus at medium effort through Main chat and Output QA in a temporary Balanced preset. Its optional checkout argument requires a build that supports the app-wide Main chat role. For the original checkout at `903b6b4`, use the waiting harness from a separate `v2.4.1` source checkout, which uses that baseline’s chat API.
+## Repeat metered trials
+
+Use Linux, FFmpeg, ffprobe and Bubblewrap with user namespaces enabled for the editing trials. `--live .` uses native stdio MCP and the editing prompt pinned by this harness. Supply an older checkout with its dependencies installed for the historical comparison, or use `--legacy --live` to run the pinned 3.19.0 editing harness and backend. Use a signed-in Claude CLI for these metered runs.
+
+```sh
+node scripts/benchmark-edit.js --live .
+node scripts/benchmark-edit.js --live /path/to/baseline
+node scripts/benchmark-edit.js --legacy --live
+```
+
+The metered worker, direction and iteration commands run the callback-based experiments from the frozen 3.19.0 source at `c5abffbb47078b78bdf1b21f54b0803768b90a78`. These require Git, `tar`, the pinned commit and the checkout dependencies. Their timings and usage are historical JavaScript control results. Pass `.` to the waiting harness to select the frozen server. It pins Opus at medium effort through Main chat and Output QA in a temporary Balanced preset. An explicit historical checkout must support the app-wide Main chat role. For `903b6b4`, use the waiting harness from a separate `v2.4.1` checkout that uses the older chat API.
 
 ```sh
 node /path/to/storybench-v2.4.1/scripts/benchmark-workers.js --live /path/to/baseline 150
 node scripts/benchmark-workers.js --live . 150
+node scripts/benchmark-direction.js --live sonnet
+node scripts/benchmark-iteration.js --live --arcs
 ```
 
-Each edit run requests at most 16 turns and a $2 CLI budget. Each waiting run permits at most two lead invocations with 14 turns and a $1 CLI budget apiece. The waiting script also accepts 65 seconds. The CLI can account for a call after it has already run. Neither script is part of the automatic test suite. Each writes a local `report.json` in the temporary library. Keep these private because they contain model responses. For a resumed Claude session sum each invocation's `usage` once and read the last cumulative `modelUsage` for the list estimate.
+Each edit run requests at most 16 turns and a $2 CLI budget. Each waiting run permits at most two lead invocations with 14 turns and a $1 CLI budget apiece. The waiting script also accepts 65 seconds. The CLI can account for a call after it has already run. The metered scripts retain a local `report.json` in the trial directory printed by the harness. Keep these private because they contain model responses. For a resumed Claude session sum each invocation's `usage` once and read the last cumulative `modelUsage` for the list estimate.
 
 For a real production comparison, use a copy of the same starting revision and the same model, effort, privacy rules, brief and source media. Compare the downloaded counts with coverage visible. Review both cuts without version labels, especially the corrected facts, first and last words at joins, captions, masking, transitions, visual interest and ending. A missed correction or exposed private material should block acceptance. If a sequence needs more editorial work, revise those segment IDs and rerender before judging the overall tradeoff.

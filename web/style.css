@@ -1672,18 +1672,16 @@ dialog:has(.ga-usage-fields) {
   text-decoration: underline;
 }
 
-.import-requests {
-  margin: 0 0 16px;
-  display: grid;
-  gap: 12px;
+.source-import {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.import-requests h3 {
-  margin: 0 0 4px;
-}
-.import-requests .actions {
-  justify-content: flex-end;
-  margin-top: 8px;
-}
-.import-paths code {
-  overflow-wrap: anywhere;
+.source-import input[name='folder'] {
+  margin: 0;
+  width: 194px;
+  font-size: 13px;
+  line-height: 1.25;
+  padding: 10px;
 }

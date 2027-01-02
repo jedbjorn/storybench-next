@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { art, esc, icon, size, when } from './ui.js'
 import { draftName, isDeck, reviewFiles } from './deck.js'
 import { mountReview } from './review.js'
@@ -67,7 +68,7 @@ function card(file, ctx, count) {
       : file.consumed
         ? 'Move to staged'
         : 'Mark consumed'
-  return `<article class="ga-card card" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
+  return `<article class="ga-card card" data-key="${id}" data-search="${esc([file.path, file.title, ...tags].join(' ').toLowerCase())}">
     <a class="ga-open" href="#p/${project.id}/${page}/${id}" title="${name}" aria-label="${draft ? 'Review' : 'Preview'} ${name}">
       <div class="ga-cover">
         ${src ? `${icon(isVideo(file) ? 'film' : 'image', 28)}<img alt="" loading="lazy" src="${src}">` : isDeck(file) ? art('presentation') : icon('file', 32)}
@@ -86,7 +87,7 @@ function card(file, ctx, count) {
       <div class="tools">
         ${!draft && !file.retired && !file.consumed ? `<button class="icon-btn" data-state-file="${id}" data-retire title="Retire release" aria-label="Retire release">${icon('archive', 15)}</button>` : ''}
         <button class="icon-btn" data-do="edit-file" data-id="${id}" title="Edit details" aria-label="Edit details">${icon('pencil', 15)}</button>
-        ${!draft ? `<a class="icon-btn" download href="${media(file)}?download" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : file.retired ? '' : isDeck(file) ? `<button class="icon-btn" data-do="publish-deck" data-id="${id}" title="Publish deck" aria-label="Publish deck">${icon('package-plus', 16)}</button>` : `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>`}
+        ${!draft ? `<a class="icon-btn" download href="${media(file, true)}" title="Download ${esc(file.name)}" aria-label="Download ${esc(file.name)}">${icon('download', 16)}</a>` : file.retired ? '' : isDeck(file) ? `<button class="icon-btn" data-do="publish-deck" data-id="${id}" title="Publish deck" aria-label="Publish deck">${icon('package-plus', 16)}</button>` : `<button class="icon-btn" data-do="release" data-id="${id}" title="Copy to Release" aria-label="Copy to Release">${icon('package-plus', 16)}</button>`}
       </div>
     </div>
   </article>`
@@ -145,16 +146,19 @@ function gallery(el, ctx, active, past, retired) {
           ? 'Upload a PDF or numbered slide images, or ask your agent to build a live presentation.'
           : 'Upload an MP4 or WebM, then mark a frame and leave feedback for your agent.'
         : 'Copy a draft from Review or add a finished file here.'
-  el.innerHTML = `<div class="bar ga-bar">
+  paint(
+    el,
+    `<div class="bar ga-bar">
     <nav class="ga-status">${tab(draft ? 'Active' : 'Staged', !old, active.length)}${tab(draft ? 'Retired' : 'Consumed', fileId === archive, past.length, '/' + archive)}${draft ? '' : tab('Retired', retiredTab, retired.length, '/retired')}</nav>
     <div class="actions">
-      ${files.length ? `<label class="search">${icon('search', 15)}<input type="search" aria-label="Find files" placeholder="Find by title or tag"></label>` : ''}
+      ${files.length || el.querySelector('input[type=search]')?.value ? `<label class="search">${icon('search', 15)}<input type="search" aria-label="Find files" placeholder="Find by title or tag"></label>` : ''}
       ${!draft && files.length ? `<button class="btn" data-do="package" ${picked.size ? '' : 'disabled'}>${icon('package', 16)} <span>ZIP selected${picked.size ? ' (' + picked.size + ')' : ''}</span></button>` : ''}
       ${files.length ? upload : ''}
     </div>
   </div>
   ${sections ? `<div class="ga-sections">${sections}</div>` : `<section class="rv-empty"><div>${icon(old ? 'archive' : draft ? (slides ? 'presentation' : 'film') : 'package', 28)}</div><h2>${emptyTitle}</h2><p>${hint}</p>${old ? '' : upload}</section>`}
   <p class="ga-none" hidden>No matching files.</p>`
+  )
   for (const img of el.querySelectorAll('.ga-cover img')) img.onerror = () => img.remove()
   const search = el.querySelector('input[type=search]')
   const key = [project.id, project.mode, page, retiredTab ? 'retired' : old].join('/')
@@ -178,6 +182,7 @@ function gallery(el, ctx, active, past, retired) {
       }
       el.querySelector('.ga-none').hidden = found
     }
+  if (search?.value) search.oninput()
   if (search && lastGallery?.key === key) {
     search.value = lastGallery.query
     search.oninput()
@@ -206,7 +211,6 @@ function viewer(el, ctx, file) {
     document.querySelector('.usage-toggle'),
     document.querySelector('.agent-toggle')
   )
-  head.after(document.querySelector('#alert'))
   for (const sibling of document.querySelectorAll('.rail, .inner > :not(#view)')) sibling.inert = true
   const close = () => {
     location.hash = returnTo
@@ -217,7 +221,7 @@ function viewer(el, ctx, file) {
     if (e.target === backdrop) close()
   }
   const content = el.querySelector('.ga-content')
-  const dispose = mountReview(content, {
+  const review = mountReview(content, {
     ...ctx,
     select: (id) => {
       location.hash = base + '/' + id
@@ -235,15 +239,19 @@ function viewer(el, ctx, file) {
   }
   document.addEventListener('keydown', keys)
   const focus = content.querySelector('.rv-player') || head.querySelector('[data-back]')
-  focus.focus({ preventScroll: true })
-  return () => {
-    document.removeEventListener('keydown', keys)
-    dispose?.()
+  if (!document.querySelector('#agent-pane:focus-within')) focus.focus({ preventScroll: true })
+  return {
+    update: review.update,
+    close() {
+      document.removeEventListener('keydown', keys)
+      review.close()
+    }
   }
 }
 
 export function mountGallery(el, ctx) {
-  const { project, page, fileId, post, render, toast } = ctx
+  const { page, fileId, post, render, toast } = ctx
+  let { project } = ctx
   const draft = page === 'review'
   const releases = draft ? [] : releaseFiles(project)
   const active = draft
@@ -252,35 +260,74 @@ export function mountGallery(el, ctx) {
   const past = draft ? reviewFiles(project, project.mode, true) : releases.filter((f) => f.consumed)
   const retired = releases.filter((f) => f.retired)
   const current = [...active, ...past, ...retired].find((f) => f.id === fileId)
-  let dispose
-  if (current) dispose = draft ? viewer(el, ctx, current) : mountRelease(el, ctx, current)
-  else gallery(el, ctx, active, past, retired)
-  for (const button of el.querySelectorAll('[data-usage]'))
-    button.onclick = () =>
-      recordUse(
-        project.files.find((f) => f.id === button.dataset.usage),
-        ctx,
-        button
-      )
-  for (const button of el.querySelectorAll('[data-state-file]'))
-    button.onclick = async () => {
-      const file = project.files.find((f) => f.id === button.dataset.stateFile)
-      const retirement = draft || file.retired || button.hasAttribute('data-retire')
-      if (!retirement && !file.consumed) return recordUse(file, ctx, button)
-      const patch = retirement ? { retired: !file.retired } : { consumed: false }
-      await post('deliverable', { fileId: file.id, patch, revision: project.revision })
-      ctx.picked.delete(file.id)
-      if (current) history.replaceState(null, '', '#p/' + project.id + '/' + page)
-      await render()
-      toast(
-        draft
-          ? file.retired
-            ? 'Draft restored'
-            : 'Draft retired'
-          : retirement && !file.retired
-            ? 'Release retired · Restore it from Retired'
-            : 'Moved to staged'
-      )
-    }
-  return dispose
+  let review, release
+  if (current) {
+    if (draft) review = viewer(el, ctx, current)
+    else release = mountRelease(el, ctx, current)
+    // An edited dependency changes the live deck even if index.html is identical.
+    const folder = isDeck(current) && current.path.slice(0, -'index.html'.length)
+    const members = (item) =>
+      item.files
+        .filter((f) => !f.missing && f.path.startsWith(folder))
+        .map((f) => [f.id, f.path, f.size, f.changedAt])
+    ctx.bindViewer({
+      matches(next) {
+        const file = next?.files.find((f) => f.id === fileId)
+        return (
+          file &&
+          !file.missing &&
+          file.kind === current.kind &&
+          file.path === current.path &&
+          file.mode === current.mode &&
+          file.changedAt === current.changedAt &&
+          file.size === current.size &&
+          (!draft || !!file.retired === !!current.retired) &&
+          (!folder || JSON.stringify(members(project)) === JSON.stringify(members(next)))
+        )
+      },
+      update(next, file) {
+        ctx.project = project = next
+        if (draft) {
+          el.querySelector('.ga-head b').textContent = next.name
+          review.update(next, file)
+        } else release = mountRelease(el, ctx, file, release)
+        bindActions()
+      }
+    })
+  } else gallery(el, ctx, active, past, retired)
+  function bindActions() {
+    for (const button of el.querySelectorAll('[data-usage]'))
+      button.onclick = () =>
+        recordUse(
+          project.files.find((f) => f.id === button.dataset.usage),
+          ctx,
+          button
+        )
+    for (const button of el.querySelectorAll('[data-state-file]'))
+      button.onclick = async () => {
+        const file = project.files.find((f) => f.id === button.dataset.stateFile)
+        const retirement = draft || file.retired || button.hasAttribute('data-retire')
+        if (!retirement && !file.consumed) return recordUse(file, ctx, button)
+        const patch = retirement ? { retired: !file.retired } : { consumed: false }
+        await post('deliverable', { fileId: file.id, patch, revision: project.revision })
+        ctx.picked.delete(file.id)
+        if (current) history.replaceState(null, '', '#p/' + project.id + '/' + page)
+        await render()
+        toast(
+          draft
+            ? file.retired
+              ? 'Draft restored'
+              : 'Draft retired'
+            : retirement && !file.retired
+              ? 'Release retired · Restore it from Retired'
+              : 'Moved to staged'
+        )
+      }
+  }
+  bindActions()
+  return () => {
+    review?.close()
+    release?.dispose?.()
+    release?.close?.()
+  }
 }

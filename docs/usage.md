@@ -4,7 +4,7 @@ The Agent sidebar shows **Chat usage** across the selected conversation, includi
 
 Input counts include repeated context and cache reads. Uncached input includes cache writes, which also appear as a separate count when the CLI reports them. Reasoning tokens are part of output. A dash means the CLI did not supply the count. A reported zero remains visible. The ≥ symbol marks a subtotal with missing observations. Partial coverage can also indicate a stop, a provider failure, or older chat history with no token records.
 
-Storybench stores these counts with completed chat and worker records in its local `chats.sqlite`. An external MCP lead runs outside the sidebar, so the sidebar can show only its Storybench worker usage. Provider-native background work may fall outside the counts exposed for the lead.
+Storybench stores these counts with completed chat and worker records in its local `chats.sqlite`, keyed to the library path. If you move a library, export any reports you want to take with you before switching paths. An external MCP lead runs outside the sidebar, so the sidebar can show only its Storybench worker usage. Provider-native background work may fall outside the counts exposed for the lead. [Moving a library](4.0.md#move-a-library)
 
 To compare production revisions or editing approaches, use a fresh chat for each run and compare the reported totals and their coverage. For estimated dollars across the whole library, open **Settings → Cost**. See [estimated cost](cost.md).
 

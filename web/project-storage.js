@@ -125,7 +125,7 @@ export async function projectStorage(project, { api, modal, show, promptForm, to
         .join('')}</div>`
       if (!supported) {
         show(
-          `<h2>Duplicate files</h2>${intro}<p>Sharing disk space requires Linux with Btrfs and Python 3. This scan is read-only.</p>${list}`,
+          `<h2>Duplicate files</h2>${intro}<p>Sharing disk space requires Linux with Btrfs. This scan is read-only.</p>${list}`,
           true
         )
         return

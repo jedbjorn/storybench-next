@@ -1,22 +1,18 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { z } from 'zod'
 import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { runtimeEnv } from '../lib/platform.js'
-import { renderVideo } from '../lib/video-render.js'
-import { createVideoTimeline, editVideoTimeline, planTimings } from '../lib/video-timeline.js'
-import { validateVideoTimeline } from '../lib/video-tools.js'
+  fixtureEnv,
+  frozenBenchmark,
+  nativeBinary,
+  nativeIdentity,
+  scratch,
+  withMcp,
+  withServer
+} from './benchmark-runtime.mjs'
 
 const width = 192
 const height = 108
@@ -41,7 +37,6 @@ const digest = (data) => createHash('sha256').update(data).digest('hex')
 function command(program, args, cwd) {
   return execFileSync(program, args, {
     cwd,
-    env: runtimeEnv(),
     maxBuffer: 16 * 1024 * 1024,
     timeout: 120000,
     windowsHide: true
@@ -53,7 +48,7 @@ const ffmpeg = (args, cwd) =>
 
 function createMedia(folder) {
   mkdirSync(join(folder, 'Source'), { recursive: true })
-  mkdirSync(join(folder, 'Assets'))
+  mkdirSync(join(folder, 'Assets'), { recursive: true })
   const duration = seconds(takes * slotFrames)
   const pcm = Buffer.alloc(takes * slotFrames * samplesPerFrame * 2)
   const words = []
@@ -199,6 +194,23 @@ function planOverlap(before, after) {
 function readPlan(file) {
   const stat = statSync(file)
   assert.ok(stat.isFile() && stat.size <= 16 * 1024 * 1024, 'Expected a plan JSON file at most 16 MiB.')
+  const time = z.number().min(0).max(86400)
+  const planTimings = z
+    .array(
+      z
+        .object({
+          src: z
+            .tuple([time, time])
+            .refine(([start, end]) => end > start, 'End must be after start')
+            .optional(),
+          duration: time.positive().optional()
+        })
+        .refine(
+          ({ src, duration }) => Boolean(src) !== Boolean(duration),
+          'Provide either a source range or an insert duration.'
+        )
+    )
+    .max(2000)
   return planTimings.parse(JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')))
 }
 
@@ -208,8 +220,25 @@ async function timed(work) {
   return { seconds: Number(((performance.now() - start) / 1000).toFixed(3)), result }
 }
 
-async function evidence(folder, revision) {
-  const { seconds, result } = await timed(() => validateVideoTimeline(folder, revision, { limit: 50 }))
+async function timelineState(call, change) {
+  const { revision, segmentCount } = await call('video_timeline', { timeline, change })
+  assert.equal(revision, (change.baseRevision ?? 0) + 1)
+  const segments = []
+  while (segments.length < segmentCount) {
+    const page = await call('video_timeline', { timeline, revision, limit: 50, offset: segments.length })
+    assert.equal(page.revision, revision)
+    assert.equal(page.total, segmentCount)
+    assert(page.items.length > 0)
+    segments.push(...page.items)
+  }
+  assert.equal(segments.length, segmentCount)
+  return { revision, segments }
+}
+
+async function evidence(call, { revision }) {
+  const { seconds, result } = await timed(() =>
+    call('video_validate_timeline', { timeline, revision, limit: 50 })
+  )
   const { boundaries, items, transcriptWords, audioAnalysis, boundsValid, sourceDuration, total } =
     result
   assert.ok(boundsValid && audioAnalysis && transcriptWords === takes)
@@ -336,6 +365,10 @@ function decode(folder, render, version) {
   assert.equal(Number(audio.duration_ts), expected.samples)
   assert.equal(render.media.frames, expected.frames)
   assert.equal(video.length, expected.frames)
+  assert.deepEqual(
+    render.proofs.map(({ time }) => time),
+    proofTimes.map((time) => Math.floor(time * fps) / fps)
+  )
   return {
     video,
     audioHash: digest(pcm),
@@ -348,9 +381,11 @@ function renderSettings(version, name, extra = {}) {
   return { timeline, revision: version.revision, name, width, height, fps, proofTimes, ...extra }
 }
 
-async function measuredRender(folder, settings) {
-  const measured = await timed(() => renderVideo(folder, settings))
+async function measuredRender(call, settings) {
+  const measured = await timed(() => call('render_video', settings))
   const result = measured.result
+  assert.equal(result.timeline, timeline)
+  assert.equal(result.revision, settings.revision)
   assert.equal(
     result.reuse?.total,
     result.segments,
@@ -360,25 +395,34 @@ async function measuredRender(folder, settings) {
   return { ...measured, reuse: result.reuse }
 }
 
-async function compare(root, folder, version, name, layouts, expectReused, inheritFrom) {
+async function compare(
+  call,
+  coldCall,
+  folder,
+  coldFolder,
+  version,
+  name,
+  layouts,
+  expectReused,
+  inheritFrom
+) {
   process.stderr.write('Checking ' + name + '\n')
-  const coldFolder = join(root, 'cold-' + name)
-  mkdirSync(coldFolder)
   // Different production roots prevent both the render and audio cache from
   // supplying evidence to the cold run. Only the original inputs are copied.
   cpSync(join(folder, 'Source'), join(coldFolder, 'Source'), { recursive: true })
-  const coldVersion = createVideoTimeline(coldFolder, timeline, {
+  const coldVersion = await timelineState(coldCall, {
+    op: 'create',
     source,
     transcript,
     segments: version.segments
   })
-  const warmEvidence = await evidence(folder, version)
-  const coldEvidence = await evidence(coldFolder, coldVersion)
+  const warmEvidence = await evidence(call, version)
+  const coldEvidence = await evidence(coldCall, coldVersion)
   assert.equal(warmEvidence.reused, true)
   assert.equal(coldEvidence.reused, false)
   assert.deepEqual(warmEvidence.detail, coldEvidence.detail)
 
-  const warm = await measuredRender(folder, {
+  const warm = await measuredRender(call, {
     timeline,
     revision: version.revision,
     name,
@@ -386,7 +430,7 @@ async function compare(root, folder, version, name, layouts, expectReused, inher
     layouts,
     proofTimes
   })
-  const cold = await measuredRender(coldFolder, renderSettings(coldVersion, name, { layouts }))
+  const cold = await measuredRender(coldCall, renderSettings(coldVersion, name, { layouts }))
   assert.equal(warm.reuse.reused, expectReused)
   assert.equal(cold.reuse.reused, 0)
   assert.deepEqual(warm.result.media, cold.result.media)
@@ -423,35 +467,52 @@ async function compare(root, folder, version, name, layouts, expectReused, inher
   }
 }
 
-async function runBenchmark(keep) {
-  const root = mkdtempSync(join(realpathSync(tmpdir()), 'storybench-revisions-'))
-  try {
-    const folder = join(root, 'incremental')
+async function revisions(binary, trial, keep) {
+  const root = join(trial, 'Library')
+  const env = fixtureEnv(join(trial, 'Home'), true)
+  const projects = await withServer(binary, root, env, async (_url, post) => {
+    const fixtures = new Map()
+    for (const name of ['incremental', 'v3', 'corrected', 'redesign']) {
+      const { id, folder } = await post('create', { name, template: 'walkthrough' })
+      fixtures.set(name, { id, folder: join(root, folder) })
+    }
+    return fixtures
+  })
+  const { id, folder } = projects.get('incremental')
+  return withMcp(binary, root, id, env, async (call) => {
+    const measure = (version, name, layouts, expectReused, inheritFrom) => {
+      const cold = projects.get(name)
+      return withMcp(binary, root, cold.id, env, (coldCall) =>
+        compare(call, coldCall, folder, cold.folder, version, name, layouts, expectReused, inheritFrom)
+      )
+    }
     createMedia(folder)
     const initial = initialPlan()
-    const original = createVideoTimeline(folder, timeline, {
+    const original = await timelineState(call, {
+      op: 'create',
       source,
       transcript,
       segments: initial.segments
     })
     process.stderr.write('Rendering the 83-segment starting revision\n')
-    const baselineEvidence = await evidence(folder, original)
+    const baselineEvidence = await evidence(call, original)
     assert.equal(baselineEvidence.reused, false)
     const baseline = await measuredRender(
-      folder,
+      call,
       renderSettings(original, 'v2', { layouts: initial.layouts })
     )
     assert.equal(baseline.reuse.encoded, 83)
     const baselineDecoded = decode(folder, baseline.result, original)
 
-    const revised = editVideoTimeline(folder, timeline, {
+    const revised = await timelineState(call, {
+      op: 'edit',
       baseRevision: original.revision,
       edits: nextEdits(original.segments)
     })
     const shape = planOverlap(original.segments, revised.segments)
     assert.equal(shape.sharedRanges, 40)
     assert.equal(shape.sharedBoundaries, 85)
-    const v3 = await compare(root, folder, revised, 'v3', [], shape.sharedRanges, 'v2')
+    const v3 = await measure(revised, 'v3', [], shape.sharedRanges, 'v2')
     const issue = v3.evidence.items.find(({ id, code }) => id === 'take-5' && code === 'insideWord')
     assert.ok(
       issue?.suggested,
@@ -460,19 +521,12 @@ async function runBenchmark(keep) {
     // Keep this test to one changed encoded part. A half-frame boundary can
     // also affect the rounded lengths of downstream cuts.
     const correctedEnd = seconds(Math.round(issue.suggested.time * fps))
-    const correction = editVideoTimeline(folder, timeline, {
+    const correction = await timelineState(call, {
+      op: 'edit',
       baseRevision: revised.revision,
       edits: [{ op: 'update', id: issue.id, patch: { src: [take(5).src[0], correctedEnd] } }]
     })
-    const fixed = await compare(
-      root,
-      folder,
-      correction,
-      'corrected',
-      [],
-      correction.segments.length - 1,
-      'v3'
-    )
+    const fixed = await measure(correction, 'corrected', [], correction.segments.length - 1, 'v3')
     assert.equal(
       fixed.evidence.items.length,
       0,
@@ -483,7 +537,7 @@ async function runBenchmark(keep) {
       segment: id,
       crop: { x: 24, y: 12, width: 144, height: 84 }
     }))
-    const redesign = await compare(root, folder, correction, 'redesign', layouts, 0, 'corrected')
+    const redesign = await measure(correction, 'redesign', layouts, 0, 'corrected')
     assert.equal(
       redesign.decoded.audioHash,
       fixed.decoded.audioHash,
@@ -495,6 +549,7 @@ async function runBenchmark(keep) {
     assert.ok(changedFrames > 0, 'The redesign should visibly change the decoded picture.')
     const toolchain = command('ffmpeg', ['-version']).toString().split('\n')[0]
     return {
+      ...nativeIdentity(binary),
       toolchain,
       node: process.version,
       canvas: { width, height, fps },
@@ -506,11 +561,19 @@ async function runBenchmark(keep) {
         boundary: { from: issue.time, suggested: issue.suggested.time, to: correctedEnd }
       },
       redesign: { ...redesign.report, changedFrames, audioMatchesCorrection: true },
-      ...(keep && { artifacts: root })
+      ...(keep && { artifacts: trial })
     }
+  })
+}
+
+async function runBenchmark(keep) {
+  const binary = nativeBinary()
+  const trial = scratch('benchmark-revisions')
+  try {
+    return await revisions(binary, trial, keep)
   } finally {
-    if (keep) process.stderr.write('Artifacts: ' + root + '\n')
-    else rmSync(root, { force: true, recursive: true })
+    if (keep) process.stderr.write('Artifacts: ' + trial + '\n')
+    else rmSync(trial, { force: true, recursive: true, maxRetries: 5 })
   }
 }
 
@@ -518,11 +581,14 @@ const args = process.argv.slice(2)
 let report
 if (args.length === 3 && args[0] === '--plans') {
   report = planOverlap(readPlan(args[1]), readPlan(args[2]))
+} else if (args[0] === '--legacy') {
+  await frozenBenchmark(
+    'benchmark-revisions.js',
+    args.slice(1).map((arg, index) => (args[1] === '--plans' && index > 0 ? resolve(arg) : arg))
+  )
 } else if (!args.length || (args.length === 1 && args[0] === '--keep')) {
   report = await runBenchmark(args[0] === '--keep')
 } else {
-  throw Error(
-    'Usage: benchmark-revisions.js [--keep] or benchmark-revisions.js --plans PRIOR.json TARGET.json'
-  )
+  throw Error('Usage: benchmark-revisions.js [--legacy] [--keep | --plans PRIOR.json TARGET.json]')
 }
-console.log(JSON.stringify(report, null, 2))
+if (report) console.log(JSON.stringify(report, null, 2))

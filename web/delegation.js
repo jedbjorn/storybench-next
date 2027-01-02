@@ -25,13 +25,158 @@ export function agentSettings(data, section = 'plugins') {
     .join('')}</nav>
   ${
     section === 'setup'
-      ? `<article id="view" class="dg-canva panel" aria-label="Canva"><p role="status">Checking Canva setup…</p></article>
+      ? `<div id="view">
+    <article class="dg-canva panel" aria-label="Canva"><p role="status">Checking Canva setup…</p></article>
+    <article class="dg-keys panel" aria-labelledby="dg-keys-title">
+      <h2 id="dg-keys-title">OpenCode API keys</h2>
+      <p>Storybench encrypts these optional keys on the server and gives OpenCode a short-lived token for each launch. Your existing sign-ins stay in place. Storybench manages only the keys you enter here.</p>
+      <div class="dg-key-list"></div>
+      <form method="post" autocomplete="off" hidden>
+        <label>OpenCode provider ID<input id="dg-key-provider" placeholder="ollama-cloud" spellcheck="false" autocapitalize="none" required></label>
+        <label>Provider base URL<input id="dg-key-url" type="url" placeholder="https://ollama.com/v1" spellcheck="false" required></label>
+        <label>New API key<input id="dg-key-value" type="password" autocomplete="off" spellcheck="false" required></label>
+        <div class="actions">
+          <button type="button" class="textlink" data-key-action="cancel" hidden>Cancel</button>
+          <button type="submit" class="btn primary">Save key</button>
+        </div>
+      </form>
+      <p role="status">Reading saved keys…</p>
+      <p class="warning" role="alert" hidden></p>
+      <button type="button" class="btn" data-key-action="retry" hidden>Try again</button>
+    </article>
+  </div>
   <h2>Use Storybench from your own client</h2><p>Copy your client’s setup to connect it to this library through MCP. Your agent can use it even with Storybench closed.</p>
   <div class="stack">${data.connections.map((c) => `<article class="panel"><div class="bar"><h2>${esc(c.name)}</h2><button class="btn" data-do="copy" data-id="${esc(c.id)}">${icon('copy', 15)} Copy setup</button></div><p>${esc(c.instructions)}</p><pre>${esc(c.config)}</pre></article>`).join('')}</div>
   <p>Try asking your agent to open your production and summarize outstanding feedback. For the video or slide pipelines, ask it to call pipeline_skill.</p>`
       : '<div id="view"><p role="status">Reading installed clients…</p></div>'
   }
   </div>`
+}
+
+function opencodeKeys(el, { api }) {
+  const form = el.querySelector('form')
+  if (form.onsubmit) return
+  const provider = el.querySelector('#dg-key-provider')
+  const baseUrl = el.querySelector('#dg-key-url')
+  const key = el.querySelector('#dg-key-value')
+  const submit = form.querySelector('[type=submit]')
+  const cancel = form.querySelector('[data-key-action=cancel]')
+  const retry = el.querySelector('[data-key-action=retry]')
+  const list = el.querySelector('.dg-key-list')
+  const status = el.querySelector('[role=status]')
+  const error = el.querySelector('[role=alert]')
+  let keys = []
+  let editingProvider
+  let busy = false
+
+  function edit(entry) {
+    editingProvider = entry?.provider
+    provider.value = entry?.provider ?? ''
+    provider.readOnly = !!entry
+    baseUrl.value = entry?.baseUrl ?? ''
+    key.value = ''
+    cancel.hidden = !entry
+    submit.textContent = entry ? 'Replace key' : 'Save key'
+    error.hidden = true
+    status.textContent = ''
+  }
+
+  function draw() {
+    list.innerHTML = keys.length
+      ? `<ul>${keys
+          .map(
+            ({ provider, baseUrl }, index) => `
+        <li data-key-index="${index}">
+          <div><b>${esc(provider)}</b><small>${esc(baseUrl)}</small></div>
+          <div class="actions">
+            <button type="button" class="btn" data-key-action="replace" aria-label="Replace key for ${esc(provider)}">Replace</button>
+            <button type="button" class="textlink" data-key-action="remove" aria-label="Remove key for ${esc(provider)}">Remove</button>
+          </div>
+        </li>`
+          )
+          .join('')}</ul>`
+      : '<p>No saved keys.</p>'
+  }
+
+  async function load(action, body, trigger, index) {
+    busy = true
+    form.setAttribute('aria-busy', 'true')
+    provider.readOnly = baseUrl.readOnly = key.readOnly = true
+    error.hidden = true
+    status.textContent = { read: 'Reading saved keys…', save: 'Saving key…', remove: 'Removing key…' }[
+      action
+    ]
+    try {
+      const result = await api('opencode/keys', body)
+      if (!el.isConnected) return
+      if (!Array.isArray(result.keys)) throw new Error('Invalid key list')
+      const active = document.activeElement
+      keys = result.keys
+      draw()
+      retry.hidden = true
+      form.hidden = false
+      if (action === 'save' || (action === 'remove' && editingProvider === body.provider)) edit()
+      status.textContent = { read: '', save: 'Key saved.', remove: 'Key removed.' }[action]
+      if (active === trigger) {
+        if (action === 'read') provider.focus({ preventScroll: true })
+        if (action === 'remove') {
+          const next =
+            list.querySelectorAll('[data-key-action=remove]')[Math.min(index, keys.length - 1)]
+          const focus = next ?? provider
+          focus.focus({ preventScroll: true })
+        }
+      }
+    } catch (failure) {
+      if (!el.isConnected) return
+      status.textContent = ''
+      error.textContent = {
+        read: 'Could not load saved keys.',
+        save:
+          failure?.status === 400
+            ? 'Could not save the key. Check the provider ID, base URL and key, then try again.'
+            : 'Could not save the key. Enter the key again to retry.',
+        remove: 'Could not remove the key. Try again.'
+      }[action]
+      error.hidden = false
+      if (action === 'read') retry.hidden = false
+      if (action === 'save' && form.contains(document.activeElement)) key.focus({ preventScroll: true })
+    } finally {
+      provider.readOnly = !!editingProvider
+      baseUrl.readOnly = key.readOnly = false
+      form.removeAttribute('aria-busy')
+      busy = false
+    }
+  }
+
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    if (busy) return
+    const body = { provider: provider.value.trim(), baseUrl: baseUrl.value, key: key.value }
+    key.value = ''
+    load('save', body)
+  }
+  el.onclick = (event) => {
+    const target = event.target.closest('[data-key-action]')
+    if (!target || busy) return
+    const action = target.dataset.keyAction
+    if (action === 'retry') return load('read', undefined, target)
+    if (action === 'cancel') {
+      const index = keys.findIndex((entry) => entry.provider === editingProvider)
+      edit()
+      list.querySelectorAll('[data-key-action=replace]')[index]?.focus({ preventScroll: true })
+      return
+    }
+    const index = Number(target.closest('[data-key-index]').dataset.keyIndex)
+    const entry = keys[index]
+    if (action === 'replace') {
+      edit(entry)
+      key.focus({ preventScroll: true })
+    } else if (action === 'remove') {
+      key.value = ''
+      load('remove', { provider: entry.provider, remove: true }, target, index)
+    }
+  }
+  load('read')
 }
 
 function canvaSetup(el, { api, toast }) {
@@ -456,7 +601,11 @@ function delegationEditor(el, { api, toast, edit = false }) {
 }
 
 export function mountSettings(el, options) {
-  if (options.section === 'setup') return canvaSetup(el, options)
+  if (options.section === 'setup') {
+    canvaSetup(el.querySelector('.dg-canva'), options)
+    opencodeKeys(el.querySelector('.dg-keys'), options)
+    return
+  }
   if (options.section === 'delegation') return delegationEditor(el, options)
   pluginManager(el, options)
 }

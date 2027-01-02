@@ -1,14 +1,18 @@
 // Browser -> Storybench -> installed Codex app-server -> real MCP -> local
 // Responses fixture, using an isolated profile, no account, keys or paid model.
 import { launchBrowser } from './browser-driver.js'
-import { start } from '../lib/server.js'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-const home = await realpath(await mkdtemp(join(tmpdir(), 'Storybench CLI UI ')))
+import {
+  configureCodex,
+  localPage,
+  nativeClientFixture,
+  screenshot,
+  startNativeClientServer
+} from './native-client-fixture.js'
+
+const fixture = await nativeClientFixture(['codex'])
 const requests = []
 let projectId
 const mock = createServer(async (req, res) => {
@@ -58,52 +62,16 @@ const mock = createServer(async (req, res) => {
   event({ type: 'response.completed', response: { id, status: 'completed', output: [item] } })
   res.end()
 })
-mock.listen(0, '127.0.0.1')
-await once(mock, 'listening')
 let app, browser, page
 try {
-  const codex = process.env.STORYBENCH_TEST_CODEX
-  assert.ok(codex, 'Set STORYBENCH_TEST_CODEX to the installed codex executable')
-  const bin = join(home, 'bin')
-  await mkdir(bin)
-  await symlink(resolve(codex), join(bin, 'codex'))
-  await symlink(process.execPath, join(bin, 'node'))
-  await writeFile(
-    join(home, 'config.toml'),
-    `model_provider="local_test"
-check_for_update_on_startup=false
-[model_providers.local_test]
-name="Test"
-wire_api="responses"
-base_url="http://127.0.0.1:${mock.address().port}/v1"
-requires_openai_auth=false
-request_max_retries=0
-stream_max_retries=0
-`
-  )
-  const env = {
-    PATH: bin + ':/usr/bin:/bin',
-    HOME: home,
-    CODEX_HOME: home,
-    NO_PROXY: '127.0.0.1,localhost',
-    HTTPS_PROXY: 'http://127.0.0.1:1',
-    HTTP_PROXY: 'http://127.0.0.1:1'
-  }
-  app = await start(join(home, 'Library'), 0, { home, env })
-  const project = await app.store.createSample()
+  mock.listen(0, '127.0.0.1')
+  await once(mock, 'listening')
+  await configureCodex(fixture.env, 'http://127.0.0.1:' + mock.address().port)
+  app = await startNativeClientServer(fixture)
+  const post = app.request
+  const project = await post('sample', {})
   projectId = project.id
-  await app.store.create({ name: 'Other project', template: 'walkthrough' })
-  const post = async (route, body) => {
-    const response = await fetch(app.url + '/api/' + route, {
-      method: 'POST',
-      headers: { origin: app.url, 'x-storybench': '1', 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000)
-    })
-    const data = await response.json()
-    assert.ok(response.ok, data.error)
-    return data
-  }
+  await post('create', { name: 'Other project', template: 'walkthrough' })
   const { catalogs } = await post('delegation', { action: 'read', refresh: true })
   const models = catalogs.find((catalog) => catalog.id === 'codex').models
   assert.ok(models.length >= 2)
@@ -112,7 +80,7 @@ stream_max_retries=0
   if (models.some(({ id }) => /^gpt-[\d.]+-sol$/.test(id))) assert.match(recommended, /^gpt-[\d.]+-sol$/)
   assert.equal(requests.length, 0)
   browser = await launchBrowser()
-  page = await browser.newPage({ viewport: { width: 1470, height: 930 } })
+  page = await localPage(browser, { width: 1470, height: 930 })
   page.setDefaultTimeout(16000)
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   await page.goto(app.url + '/#p/' + project.id + '/review')
@@ -147,12 +115,7 @@ stream_max_retries=0
     await click('Close settings')
     selections.push({ id, value })
     const n = selections.length
-    if (n === 1) {
-      const output = process.env.STORYBENCH_TEST_OUTPUT || 'test-results'
-      await mkdir(output, { recursive: true })
-      await page.waitForTimeout(1400)
-      await page.screenshot({ path: join(output, 'chat-catalog.png') })
-    }
+    if (n === 1) await screenshot(page, 'chat-catalog.png')
     await page
       .getByLabel('Message agent')
       .fill(n === 1 ? 'Which production am I reviewing?' : 'Check again with this model.')
@@ -197,10 +160,15 @@ stream_max_retries=0
   if (page) console.error((await page.locator('#agent-pane').innerText()).slice(-800))
   throw error
 } finally {
-  await browser?.close()
-  app?.server.closeAllConnections()
-  app?.server.close()
-  mock.closeAllConnections()
-  mock.close()
-  await rm(home, { recursive: true, force: true })
+  try {
+    await browser?.close()
+  } finally {
+    try {
+      await app?.stop()
+    } finally {
+      mock.closeAllConnections()
+      await new Promise((resolve) => mock.close(resolve))
+      await fixture.dispose()
+    }
+  }
 }

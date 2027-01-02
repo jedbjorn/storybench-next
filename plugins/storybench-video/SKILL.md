@@ -49,9 +49,11 @@ Call register_artifact once for Assets/<name>/index.html. The creator can
 preview it in Assets → HTML or open it in a browser. Skip video production
 steps when the request is only for a page.
 
-To bring recordings from elsewhere on the computer into Source, call
-import_source. It only asks: tell the creator to approve it in Assets, where
-Storybench moves each file and deletes the original. Never cp or mv them in.
+To bring recordings into Source, call `import_source` with absolute file or
+folder paths and an optional destination folder under Source. Storybench
+moves the files immediately and keeps a copy in Source if it cannot remove
+an original. Report the final paths, skipped entries and any originals left
+in place. Never use cp or mv to import recordings.
 
 For an open story, use video_ingest for local metadata and transcribe:true
 for missing speech evidence. If delegate_iteration is available, request scope arcs.

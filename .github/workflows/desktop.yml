@@ -9,7 +9,7 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -17,60 +17,71 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.24.0
-      - name: Verify native app, signature, sample and removal
+      - name: Test the Rust workspace
         run: |
           brew install ffmpeg poppler
           npm ci --ignore-scripts
-          node --test test/macos-launcher.test.js test/platform.test.js
+          export STORYBENCH_TEST_NODE="$(node -p 'process.execPath')"
+          cargo test --locked --workspace
+      - name: Verify native app, signature, sample and removal
+        shell: bash
+        run: |
+          trial=$(mktemp -d "$RUNNER_TEMP/storybench-desktop.XXXXXXXX")
+          trap 'rm -rf -- "$trial"' EXIT
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export HOME="$trial/home"
+          mkdir "$HOME"
           bash install.sh --no-open
           bash install.sh --verify
-          node test/sample.browser.js
-          node test/deliverables.browser.js
-          node test/assets.browser.js
-          node test/html.browser.js
-          node test/library.browser.js
-          node test/browse.browser.js
-          node test/production.browser.js
-          node test/project.browser.js
-          node test/hype.browser.js
-          node test/admin.browser.js
-          node test/arcs.browser.js
-          node test/chat.browser.js
-          node test/workers.browser.js
-          node test/steer.browser.js
-          node test/cost.browser.js
-          app="$HOME/.local/share/storybench-next/current"
-          cp -R test "$app/"
-          (cd "$app" && node --test test/workspace-admin.test.js test/inbox.test.js test/release-admin.test.js test/projects.test.js test/outputs.test.js test/postures.test.js test/video-story.test.js test/arc-store.test.js test/native-plugins.test.js test/hype.test.js test/video-visual.test.js test/video-scout.test.js test/arc-workflow.test.js test/chat.test.js test/chat-codex.test.js test/chat-claude.test.js test/chat-opencode.test.js test/chat-steer.test.js test/device-load.test.js test/costs.test.js test/delegation.test.js)
-          test ! -L "$HOME/Applications/Storybench Next.app"
-          if [[ -d "/Applications/Storybench Next.app" ]]; then test ! -L "/Applications/Storybench Next.app"; fi
+          app="$HOME/Applications/Storybench Next.app"
+          test -d "$app"
+          test ! -L "$app"
+          export STORYBENCH_BIN="$app/Contents/MacOS/storybench"
+          export STORYBENCH_TEST_RESOURCES="$app/Contents/Resources"
+          export STORYBENCH_TEST_CACHE="$trial"
+          export STORYBENCH_TEST_BROWSER=1
+          npm start -- help --root "$HOME/Storybench"
+          npm run test:launch
+          mkdir "$HOME/Storybench"
           bash install.sh --uninstall
+          test ! -e "$app"
+          test ! -L "$HOME/.local/bin/storybench-next"
+          test -d "$HOME/Storybench"
   windows:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Test with installed media tools
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.24.0
+      - name: Test Rust units with media tools and verify native payload and tray
         shell: powershell
         run: |
-          ./scripts/windows/build.ps1
-          $p = Start-Process ./dist/Storybench-Setup-x64.exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=media'
-          if ($p.ExitCode) { throw 'Installation failed' }
-          $app = "$env:LOCALAPPDATA\Programs\Storybench Next"
-          $env:Path = "$app\runtime;$app\media\ffmpeg\bin;$app\media\poppler\Library\bin;$env:Path"
-          python -m pip install --only-binary=:all: Pillow==13.0.0
-          if ($LASTEXITCODE) { throw 'Could not install Pillow for the PDF and video fixtures' }
-          $env:TEMP = "$env:LOCALAPPDATA\Temp"
-          $env:TMP = $env:TEMP
-          Copy-Item test "$app\app\test" -Recurse
-          Set-Location "$app\app"
-          node --test "test/*.test.js"
-          $failed = @()
-          if ($LASTEXITCODE) { $failed += 'unit' }
-          foreach ($script in 'browser','deliverables.browser','assets.browser','html.browser','library.browser','browse.browser','production.browser','project.browser','admin.browser','references.browser','deck.browser','clip.browser','sample.browser','chat.browser','delegation.browser','workers.browser','arcs.browser','queue.browser','steer.browser','cost.browser','questions.browser') {
-            node "test/$script.js"
-            if ($LASTEXITCODE) { $failed += $script }
+          $ErrorActionPreference = 'Stop'
+          $trial = Join-Path $env:RUNNER_TEMP ("storybench-desktop-" + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $trial | Out-Null
+          try {
+            $originalPath = $env:Path
+            ./test/windows-rust-media.ps1 -Directory "$trial\media"
+            npm ci --ignore-scripts
+            if ($LASTEXITCODE) { throw 'npm ci failed' }
+            $env:STORYBENCH_TEST_NODE = (Get-Command node.exe).Source
+            cargo test --locked --workspace --lib --bins
+            if ($LASTEXITCODE) { throw 'Rust tests failed' }
+            $work = Join-Path $trial 'build'
+            ./scripts/windows/build.ps1 -Work $work -Cache "$trial/cache"
+            $env:STORYBENCH_TEST_RESOURCES = "$work/stage/app"
+            $env:STORYBENCH_BIN = "$work/stage/app/storybench.exe"
+            $env:STORYBENCH_TEST_CACHE = $trial
+            $env:STORYBENCH_TEST_BROWSER = '1'
+            npm run test:launch
+            if ($LASTEXITCODE) { throw 'Native launch check failed' }
+            $env:Path = $originalPath
+            ./scripts/windows/smoke.ps1 "$work/Storybench-Setup-x64.exe" -Receipt "$work/windows-payload.json" -LogDirectory "$trial/logs"
+          } finally {
+            Remove-Item -LiteralPath $trial -Recurse -Force
           }
-          if ($failed) { throw "Failed suites: $failed" }

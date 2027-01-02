@@ -4,6 +4,8 @@ Choose an ordinary local directory. Separate roots keep work and personal profil
 files and retention settings independent. Use a filesystem with SQLite locking and
 hard links, such as ext4 or Btrfs on Arch. Close all Storybench processes before
 copying or moving a workspace. Back up the entire root including hidden files.
+Storybench 4.0.0 keeps the project and production files on disk. Move a library
+between installations manually. [Moving a library](4.0.md#move-a-library) · [Chat history and client settings](agents.md#sessions-and-permissions)
 
 A project can start empty. Each production you add gets its own folder beside
 the project folder. Here a single project contains a video and a slide deck.
@@ -14,6 +16,7 @@ Creative/
     settings.json             Global style and retention settings, once saved
     lock.db                   SQLite mutex for the app and MCP processes
     index.sqlite              Rebuildable project and production summaries and file search
+    changes.sqlite            Library-wide changes used for automatic page updates
     cleanup.key               Local key created on first scheduled cleanup
   Field guide/
     .storybench.json          Project name, production IDs, shared style and references
@@ -83,7 +86,8 @@ Media stays in its original format. You can open, upload or send files straight
 from your file manager with Storybench closed. Removing the application leaves
 this directory alone. The readable JSON manifests are authoritative. History
 records changes and their authors. Keep separate backups of previous revisions.
-Store and MCP write manifests by atomic replacement under a shared lock.
+The Rust desktop server and stdio MCP service write manifests by atomic
+replacement under the same library lock.
 
 ## Library search
 
@@ -102,6 +106,15 @@ index as private. You can close all Storybench processes and remove
 the manifests directly. Media access, writes and deletion always use the
 production records and filesystem checks.
 
+## Automatic page updates
+
+Storybench uses one changes feed per library to keep open pages current.
+When you, an agent or another program changes a file, Storybench updates the
+open page if its content is affected. For example, a new review draft appears
+in **Review** while you keep your place. If you have an edit in progress,
+the update waits until you finish or cancel it. A background tab catches up
+when you return to it, and an interrupted connection catches up when it recovers.
+
 ## Adding material
 
 Use **Shared assets** to add files to the project. Copy a shared file into a
@@ -109,7 +122,7 @@ production before attaching it to a beat. The production gets its own copy
 in `Assets/` or `Source/`. Later changes to either file stay local to that copy.
 
 Drop files into a project or production directory on disk or upload via the app.
-A refresh discovers local files and folders recursively. A draft or release
+Storybench discovers local files and folders automatically. A draft or release
 placed in the wrong format folder appears in Assets. Other visible folders
 also count as assets. Storybench skips symlinks, hidden paths and nonportable
 paths containing Windows-reserved punctuation or control characters. Keep
@@ -126,24 +139,27 @@ copy of a production per workspace.
 
 ### Import from disk
 
-Recordings are the largest files in a workspace. Keep one copy. Choose
-**Import from disk…** in Assets or Shared assets to pick files in a native
-dialog on this computer. Confirm the list and Storybench moves the files into
-`Source/`, or a folder you name inside it. Each file is staged in the hidden
-`.storybench/import/` folder, listed in the production and only then removed
-from its previous location. On the same drive the move links the same data,
-so nothing is copied. From another drive Storybench copies each file, checks
-its size and SHA-256 and flushes it to disk before deleting the original. If
-anything fails before the production lists the files, every original stays in
-place. Leftover staging from an interrupted import is removed after six hours.
-Duplicate names get a number.
+In **Assets** or **Shared assets**, leave the optional folder blank for
+`Source/` or enter a subfolder such as `recordings/day 1`. Choose **Import
+from disk…**. Selecting files in the desktop dialog starts the transfer
+immediately. Cancel the dialog to leave them in place. **Add files**
+copies files through the browser and leaves the originals where they are.
 
-An agent can only ask. Its `import_source` request appears at the top of
-Assets with the file list, the total size and a reminder that the originals
-will be moved. **Approve and move** runs the same import. **Dismiss** removes
-the request and leaves the files alone. A request expires after 24 hours.
-Approval stops if files were added, removed or resized since the request.
-Background workers can't make requests.
+An agent starts the same transfer as soon as it calls `import_source` with
+absolute file or folder paths and an optional destination inside `Source/`.
+The call works through an external MCP client with the desktop app closed.
+The result reports what was transferred or skipped and any originals that
+were kept. Repeating a file in the same selection imports it once.
+
+Storybench stages each file in the hidden `.storybench/import/` folder,
+lists it in the production and only then removes it from its previous
+location. On the same drive Storybench uses hard links when possible.
+When it needs to copy, Storybench checks each file’s size and SHA-256 and
+flushes the copy to disk before deleting the original. If the batch fails
+before it is registered, Storybench rolls back its new files and keeps the
+originals. A later import can clear staging left by an interrupted transfer
+after six hours. When a destination name already exists, the new file gets
+a number and the earlier file stays in place.
 
 A chosen folder keeps its name and layout. Storybench never removes the folder
 you chose or folders that were already empty. It only removes subfolders that
@@ -153,18 +169,12 @@ files inside the workspace, hidden paths, your whole home folder, links and
 files with other hard links. On macOS and Linux it also refuses files owned by
 another user and folders that other accounts can write to without the sticky
 bit, anywhere above the file. A folder writable by your own private group is
-fine. Windows has no equivalent ownership check. If an
-original can't be deleted, for example on a read-only card, the result says
-so and the workspace copy stays. **Add files** uploads through the browser,
-which can't remove the original. Use it for small files. The native dialog
-reports a file name containing a line break as separate paths, and a dialog
-that fails to open can look like Cancel. On macOS and Linux an original in a
-folder you can't write to is copied and kept, and the result says so.
+fine. Windows has no equivalent ownership check.
 
-Approving a request is a call to the local Storybench API. Like every
-Storybench endpoint, it relies on the loopback API's browser protections. An
-unsandboxed local agent with network access could approve its own request.
-Keep agents sandboxed or in manual permission mode.
+If an original can't be deleted, for example on a read-only card, Storybench
+keeps both copies and reports that it kept the original. The native dialog
+reports a file name containing a line break as separate paths, and a dialog
+that fails to open can look like Cancel.
 
 ## Interactive HTML
 
@@ -172,7 +182,7 @@ Use **Add files** for a self-contained `.html` or `.htm` file. For a page that
 loads other files, choose **Add HTML folder** in Assets or Shared assets.
 Storybench copies visible files and preserves their relative paths. The picker
 accepts up to 2,000 files and a 128 MiB request including upload overhead.
-For larger sites, copy the folder into `Assets/` on disk and choose **Refresh**.
+For larger sites, copy the folder into `Assets/` on disk. The folder appears automatically in the app.
 
 Give each site a separate folder. For example, `Assets/Map/index.html` can
 load `./theme.css`, `./js/map.mjs` and `./data/places.json`. A page in a
@@ -223,8 +233,8 @@ Choose **Find duplicates** to compare same-size files using SHA-256 across
 Source, Assets, Drafts, Release, Work and `.pipeline`. The scan skips empty files,
 links and retired productions. Archived productions are included.
 
-On Linux with Btrfs and `/usr/bin/python3`, check the groups you want and
-choose **Deduplicate selected**. The filesystem verifies matching bytes and
+On Linux with Btrfs, check the groups you want and choose **Deduplicate selected**.
+Storybench calls the filesystem directly to verify matching bytes and
 shares their storage. Each copy keeps its path and file ID. Editing or removing
 one copy leaves the others intact. Files that changed since the scan are
 skipped. A subsequent scan will still find identical files even when their
@@ -373,7 +383,8 @@ Pin anything you need to keep.
   on file sizes. The filesystem may retain blocks in snapshots.
 - Keep backups. Do not edit the manifest, replace files or move directories
   during a sweep. A system interruption may leave some eligible files removed
-  and others pending. Refresh to reconcile disk state before trying again.
+  and others pending. Reopen **Storage** and review a new cleanup preview
+  before trying again.
 
 ## Video pipeline intermediates
 

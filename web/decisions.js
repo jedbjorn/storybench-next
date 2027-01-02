@@ -37,7 +37,7 @@ function editor(item, project) {
     <label>Source <small>Optional</small><input name="source" maxlength="180" placeholder="Creator" value="${item?.learned ? '' : esc(item?.source)}"></label>`
 }
 
-export async function mountDecisions(host, { project, api, promptForm, toast }) {
+export async function mountDecisions(host, { project, api, promptForm, toast, decisions, showHistory }) {
   const url = 'postures/' + project.id
   function draw({ revision, items }, showHistory = false) {
     if (!host.isConnected) return
@@ -137,7 +137,7 @@ export async function mountDecisions(host, { project, api, promptForm, toast }) 
   }
   host.innerHTML = '<p role="status">Loading creative decisions…</p>'
   try {
-    draw(await api(url))
+    draw(decisions ?? (await api(url)), showHistory)
   } catch (error) {
     host.innerHTML = `<p class="warning">${esc(error.message)} <button class="textlink" data-do="refresh">Retry</button></p>`
   }

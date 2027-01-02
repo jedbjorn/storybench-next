@@ -2,24 +2,27 @@
 
 The local benchmark measures how many encoded segments Storybench can carry from one video draft into the next. It also checks whether cached source audio analysis gives the same findings as a fresh decode. The generated inputs reproduce the shape of a production edit without using its footage or transcript.
 
-Run it from the checkout with Node 24 or later, FFmpeg and ffprobe. The renderer needs FFmpeg’s seekable `fd` protocol, libx264, AAC and the aspect-preserving scale filter.
+Run it from a checkout with the npm dependencies installed, Node 24 or later, FFmpeg and ffprobe. The renderer needs FFmpeg’s seekable `fd` protocol, libx264, AAC and the aspect-preserving scale filter. Set `STORYBENCH_BIN` to use a specific compiled executable.
 
 ```sh
+cargo build --offline --locked --bin storybench
 node scripts/benchmark-revisions.js
 ```
 
-The script prints a JSON report. It creates a new temporary directory and removes its generated files on exit. Add `--keep` to retain the source, drafts and review images at the path printed by the script.
+The script creates disposable productions over native HTTP, then edits, validates and renders through native stdio MCP. The JSON report records the native executable path and SHA-256. Add `--keep` to retain the source, drafts and review images in the printed trial directory. The default run removes its generated files on exit.
+
+`node scripts/benchmark-revisions.js --legacy` runs the original JavaScript benchmark from Git commit `c5abffbb47078b78bdf1b21f54b0803768b90a78`. It requires Git and `tar` and accepts `--keep` as before.
 
 ## What it measures
 
 - The starting revision has 44 source ranges and 39 interleaved silent cards. The next revision has 46 source ranges, removes the cards and changes every visual note. Exactly 40 ranges and 85 of the target’s 92 source boundaries match the starting revision. Visual notes describe intent. Changes to framing and artwork are applied through explicit render layouts.
 - One cut in the second revision deliberately ends inside a timed calibration word. The correction snaps the validator’s nearby quiet point to a video frame and checks that the issue clears. The final visual redesign crops every range on the corrected timeline and uses the same soundtrack.
-- Each target gets two renders. The incremental render uses the previous draft’s settings and the project’s existing cache. The fresh render runs in a newly created project folder with copies of the source and transcript and the same target settings. Timing includes the renderer’s normal assembly, verification and extraction of four review images.
+- Each target gets two renders. The incremental render uses the previous draft’s settings and the project’s existing cache. The fresh render uses a separate production with copies of the source and transcript and the same target settings. Native timings include the MCP call, assembly, verification and extraction of four review images.
 - Both outputs are fully decoded. The script compares frame hashes, decoded stereo samples and review PNGs. It also checks the duration, order and frequency of the generated tones against the planned source selections. A tone represents an audible event in the fixture, and its transcript word tests the boundary validator.
 
 The overlap counts describe the plan. Render reuse also depends on the source, the exact range, the rounded frame count, the audio and the composition. The audio cache reuses the measured source signal and recomputes findings for the current cuts. It can still help when a change to the picture requires every segment to be encoded again.
 
-## Local results
+## Historical JavaScript results
 
 One run on December 15, 2026 used Linux, Node 26.15.0 and FFmpeg 9.1. The source was 55.2 seconds. The canvas was 192 × 108 at 25 fps to keep the run practical while exercising all 83 segments in the starting draft. That draft encoded all 83 in 9.794 seconds.
 

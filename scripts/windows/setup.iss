@@ -38,6 +38,7 @@ Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "
 
 [Files]
 #ifndef Probe
+Source: "{#Stage}\..\upgrade-3.19.txt"; Flags: dontcopy
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
 #endif
 
@@ -58,6 +59,64 @@ Type: dirifempty; Name: "{app}\media"
 var
   Downloads: TDownloadWizardPage;
   ProductionFailed: Boolean;
+  UpgradingLegacy: Boolean;
+
+function LegacyInstallation: Boolean;
+var
+  Key, Version, Location: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\DesignsOS.StorybenchNext_is1';
+  Result := RegQueryStringValue(HKCU, Key, 'DisplayVersion', Version) and
+    (Version = '3.19.0') and RegQueryStringValue(HKCU, Key, 'InstallLocation', Location) and
+    (CompareText(AddBackslash(Location), AddBackslash(ExpandConstant('{app}'))) = 0);
+end;
+
+function Attributes(Path: String): Integer;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function OriginalFile(Path, Root, Digest: String): Boolean;
+var
+  Part: String;
+begin
+  Result := False;
+  Part := Path;
+  repeat
+    { Skip missing files, junctions and links, including any parent redirect. }
+    if (Attributes(Part) and $400) <> 0 then exit;
+    if Part = Root then break;
+    Part := ExtractFileDir(Part);
+    if Length(Part) < Length(Root) then exit;
+  until False;
+  Result := FileExists(Path) and (CompareText(GetSHA256OfFile(Path), Digest) = 0);
+end;
+
+procedure RetireLegacyFiles;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  Path, Root, Dir: String;
+begin
+  Root := ExpandConstant('{app}');
+  ExtractTemporaryFile('upgrade-3.19.txt');
+  if not LoadStringsFromFile(ExpandConstant('{tmp}\upgrade-3.19.txt'), Lines) then exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    Path := Root + '\' + Copy(Lines[I], 66, Length(Lines[I]));
+    try
+      if OriginalFile(Path, Root, Copy(Lines[I], 1, 64)) then
+      begin
+        if DeleteFile(Path) then
+        begin
+          Dir := ExtractFileDir(Path);
+          while (Dir <> Root) and RemoveDir(Dir) do Dir := ExtractFileDir(Dir);
+        end
+        else Log('Could not remove obsolete file: ' + Path);
+      end;
+    except
+      Log('Preserving unreadable file: ' + Path + ' (' + GetExceptionMessage + ')');
+    end;
+  end;
+end;
 
 function GetCustomSetupExitCode: Integer;
 begin
@@ -118,6 +177,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
 begin
+  if CurStep = ssInstall then UpgradingLegacy := LegacyInstallation;
+  if (CurStep = ssPostInstall) and UpgradingLegacy then RetireLegacyFiles;
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('media') then
   begin
     ExtractTool('ffmpeg');
@@ -126,8 +187,9 @@ begin
     begin
       WizardForm.StatusLabel.Caption := 'Preparing Python, graphics, OCR and Whisper. This can take several minutes...';
       ProductionFailed := True;
-      if not Exec(ExpandConstant('{app}\runtime\node.exe'),
-        'app\scripts\windows\production.js "' + ExpandConstant('{tmp}') + '"',
+      if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+        '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+          ExpandConstant('{app}\app\scripts\windows\production.ps1') + '" "' + ExpandConstant('{tmp}') + '"',
         ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
         RaiseException('Production tools failed. See ' + ExpandConstant('{app}\media\production\setup.log') + ' and rerun setup.');
       ProductionFailed := False;

@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { fields } from './templates.js'
 import { mountDecisions } from './decisions.js'
 import { esc, icon } from './ui.js'
@@ -12,6 +13,8 @@ const sourcePath = (ref, project) =>
   ref.path || project?.files.find((f) => f.id === ref.fileId)?.path || ''
 const refURL = (ref, project) =>
   '/reference/' + (project?.id || 'global') + '/' + encodeURIComponent(ref.id)
+const previewURL = (ref, project, poster) =>
+  refURL(ref, project) + (poster ? '/poster' : '') + '?v=' + encodeURIComponent(ref.version)
 function sourcePreview(ref, project) {
   const path = sourcePath(ref, project)
   if (ref.url) return `<span class="ref-thumb link">${icon('globe', 27)}</span>`
@@ -19,7 +22,7 @@ function sourcePreview(ref, project) {
     return '<span class="ref-thumb">' + icon('file-question-mark', 25) + '</span>'
   const image = /\.(jpe?g|png|svg|webp|gif)$/i.test(path)
   const poster = /\.(pdf|mp4|mov|m4v|webm)$/i.test(path)
-  const src = refURL(ref, project) + (poster ? '/poster' : '')
+  const src = previewURL(ref, project, poster)
   return `<button class="ref-thumb" data-ref="preview" title="View reference" aria-label="View reference">${image || poster ? '<img loading="lazy" src="' + src + '" alt="">' : icon('file-text', 26)}</button>`
 }
 
@@ -87,7 +90,7 @@ function editor(kind, old, project, files, link = '') {
 
 export function mountStyle(
   view,
-  { data, project, section, base, api, toast, render, promptForm, show, profile }
+  { data, project, section, base, api, toast, render, promptForm, show, profile, decisions }
 ) {
   const { references: refs } = project || data
   const sections = {
@@ -104,13 +107,23 @@ export function mountStyle(
         `<a href="${base}${k === 'profile' ? '' : '/' + k}" aria-label="${label}" class="${current === k ? 'active' : ''}">${label}${k === 'references' && refs.length ? ' <em>' + refs.length + '</em>' : ''}</a>`
     )
     .join('')
-  view.innerHTML = `<div class="bar style-title">${project?.projectOnly ? '<h1>Style &amp; memory</h1>' : project ? '<h2>Production style</h2>' : '<h1>Global style</h1>'}<nav class="style-nav">${nav}</nav></div>
+  const showHistory = !!view.querySelector('.decision-history[open]')
+  const content = `<div class="bar style-title">${project?.projectOnly ? '<h1>Style &amp; memory</h1>' : project ? '<h2>Production style</h2>' : '<h1>Global style</h1>'}<nav class="style-nav">${nav}</nav></div>
  ${project?.fixedMode && project.productionId && current !== 'decisions' ? `<p>This production inherits <a class="textlink" href="#p/${esc(project.productionId)}/direction${current === 'references' ? '/references' : ''}">project ${current === 'references' ? 'references' : 'style'}</a>. Changes here apply to this production only.</p>` : ''}
  ${current === 'profile' ? profile() : current === 'decisions' ? '<section class="decisions"></section>' : collection(refs, project)}`
   if (current === 'decisions') {
-    void mountDecisions(view.querySelector('.decisions'), { project, api, promptForm, toast })
+    view.innerHTML = content
+    void mountDecisions(view.querySelector('.decisions'), {
+      project,
+      api,
+      promptForm,
+      toast,
+      decisions,
+      showHistory
+    })
     return
   }
+  paint(view, content)
   function edit(kind, ref, files, link) {
     if (kind === 'asset' && !project.files.length) return toast('Add files in Assets first.')
     promptForm(
@@ -179,13 +192,13 @@ export function mountStyle(
       )
     if (op === 'preview') {
       const path = sourcePath(ref, project)
-      const src = refURL(ref, project)
+      const src = previewURL(ref, project, /\.pdf$/i.test(path))
       const preview = /\.(mp4|mov|webm|m4v)$/i.test(path)
         ? '<video controls src="' + src + '"></video>'
         : /\.(webp|gif|jpe?g|png|svg)$/i.test(path)
           ? '<img alt="" src="' + src + '">'
           : /\.pdf$/i.test(path)
-            ? '<img alt="First page" src="' + src + '/poster">'
+            ? '<img alt="First page" src="' + src + '">'
             : ''
       return show(
         '<h2>' +
@@ -195,7 +208,7 @@ export function mountStyle(
           '</p><div class="preview">' +
           preview +
           '</div><footer><a class="btn" download href="' +
-          src +
+          refURL(ref, project) +
           '?download">Download file</a></footer>',
         true
       )

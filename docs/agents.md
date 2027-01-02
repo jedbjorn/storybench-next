@@ -8,6 +8,8 @@ For individual decisions, open **Agent → Chat settings** and check **Ask each 
 
 CLI restrictions still apply. New-footage previews for arc proposals and extra design passes have separate approval prompts. Storybench never answers creative questions for you. External worker requests and plugin installation still need your approval. The sidebar can [learn creative preferences](creative-decisions.md#what-the-agent-learns-as-you-work) from feedback without a separate approval step.
 
+An `import_source` call starts the transfer immediately. Give the agent the absolute local file or folder paths and, if needed, a subfolder in `Source`. Storybench moves originals when it can remove them and reports final paths, skips and any originals it had to keep. To keep the originals by choice, use **Add files** or attach copies in chat. [Import from disk](storage.md#import-from-disk)
+
 ## Set up the production tools
 
 The sidebar uses the app’s [native video and slide plugins](native-plugins.md). It loads the step you need through `pipeline_skill`. [Browser tool scope](browser-tools.md) covers the per-session overrides for Codex and Claude Code. Ordinary terminal sessions keep their own configuration. For Canva in production chats, [connect your account](#connect-canva).
@@ -16,7 +18,7 @@ For standalone CLI sessions, open **Connect agents → Plugins**. Review the sel
 
 - **Install both** registers Storybench Video and Storybench Slides. Upgrades retire verified, unchanged legacy copies managed by Storybench. Customized files and independent installations stay in place.
 - **Update** installs the bundled versions for a client. **Reinstall** can restore missing managed files. **Remove** targets managed installations. Finish active work first and review any reported custom edits.
-- Production setup is separate. Use the Windows installer option below or run `bash install.sh --deps --plugins` on macOS or Arch with the prerequisites in [desktop setup](desktop.md).
+- Production setup is separate. Use the Windows installer option below. On Arch or when installing from source on macOS, use `bash install.sh --deps --plugins`. For the macOS disk image, install the production dependencies and run the bundled `production-tools` command. [macOS production setup](macos-release.md) · [Desktop setup](desktop.md)
 
 ### Local transcription
 
@@ -123,11 +125,11 @@ The line above the message tracks the active view. Each message takes a snapshot
 | Compare               | The chosen graphic ID, if any.                                                                                                    |
 | Other production tabs | The current view and production revision.                                                                                         |
 
-The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. If the file changed on disk, refresh and check the new version before resending. Active reviews and edits show a refresh button when the agent changes a production. Other views can refresh automatically.
+The agent can use `project_context` and `pipeline_skill` to read more. On a review turn, `surface_frame` returns the marked PNG on demand. No screenshot is saved. Storybench updates the open page automatically when a relevant file changes. If you have an edit in progress, finish or cancel it to see the update. When a draft has been replaced, check the selected frame or slide before resending. [Automatic page updates](storage.md#automatic-page-updates)
 
 ### Steering, follow-ups, questions and stop
 
-Send a message while the agent works to change direction. Press Enter or **Send now**. The agent gets it at its next step, usually when the current tool finishes, and continues the same turn. The message shows **Sending** until the client confirms that the model has it. It then appears in the reply at that point. If your view changed since the turn began, the new selection goes along. This works in Codex, Claude Code and OpenCode.
+Use live steering to change direction while the agent works. Press Enter or **Send now**. The agent gets the message at its next step, usually when the current tool finishes, and continues the same turn. The message shows **Sending** until the client confirms that the model has it. It then appears in the reply at that point. If your view changed since the turn began, the new selection goes along. This works in Codex, Claude Code and OpenCode.
 
 If the agent is waiting for workers, your message ends the wait and the workers keep running. If the client finishes before it can take the message, Storybench continues the same session with it. If you stop the turn first, the message becomes a paused follow-up. Steering applies to the main chat. To change a worker, tell the main chat. A message that needs different tools, such as asking for story options during an ordinary turn, waits in the queue.
 
@@ -145,7 +147,7 @@ The active preset’s **Main chat** role provides the defaults for new conversat
 
 To choose a different setup for one conversation, click the provider or model beside Send. Under **This chat**, choose **Provider**, **Model** and **Effort**. **Client setting** uses that provider’s default. Select **Follow preset** to clear your choice. Sending saves the selection with the chat on this desktop. Other chats and workers keep their settings. If a selected model becomes unavailable, choose another or follow the preset.
 
-Storybench requires OpenCode 2.x. Older versions show “Update OpenCode to 2.x”. Each turn starts a private OpenCode server on loopback with a random password and never connects to the OpenCode background service. OpenCode keeps its own sign-in and provider credentials. Storybench lists the same models as `opencode models`, for every provider connected in OpenCode, including free OpenCode models. Use `opencode auth login` to connect a provider, then refresh. If OpenCode cannot list models, the availability note shows why.
+Storybench requires OpenCode 2.x. Older versions show “Update OpenCode to 2.x”. Each turn starts a private OpenCode server on loopback with a random password and never connects to the OpenCode background service. OpenCode keeps its own sign-in and provider credentials. Storybench lists models from connected providers, including free OpenCode models and any available through [optional Storybench-managed keys](#manage-opencode-api-keys). For native provider sign-in, use `opencode auth login`, then refresh. If OpenCode cannot list models, the availability note shows why.
 
 You can change models within a provider. Switching providers requires **Start a new chat** because the original session belongs to its provider. You can reopen it from **Chat history**.
 
@@ -161,6 +163,18 @@ Use **Chat settings → Refresh client and models** after changing an account, p
 - Storybench stores visible chat messages and native session IDs separately in `~/.local/state/storybench-next/chats.sqlite`, keyed by library path and production. Keep this data private. Moving the library or losing the CLI session may require a new chat. Deleting a conversation in Storybench leaves the production and the CLI’s own records in place. Uninstall preserves local history.
 - Use **Copy project context** beside the message to hand the current selection to another client. **Agent brief** on Story provides a longer editable project prompt.
 
+## Manage OpenCode API keys
+
+Open **Connect agents → MCP setup → OpenCode API keys**. Enter the **OpenCode provider ID**, its **Provider base URL** and your **New API key**, then choose **Save key**. Use the ID of an existing OpenCode provider that supports an OpenAI-compatible endpoint. For Ollama Cloud, use `ollama-cloud` and `https://ollama.com/v1`. In the chat's provider and model picker, choose OpenCode and `deepseek-v4.1-flash:latest`. [OpenCode provider settings](https://opencode.ai/docs/providers/) · [Ollama Cloud OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility)
+
+Setup is optional and manual. Storybench manages only the keys you enter here. The list shows the provider ID and base URL. For each managed provider, Storybench gives each OpenCode launch a temporary loopback token through its settings overlay. The Rust server uses the saved key only for requests to the endpoint saved with that provider. OpenCode keeps its own sign-ins, provider files and command-line configuration. The form uses the same access as the rest of **MCP setup**. Choose presets, models and tool permissions as usual.
+
+To rotate a key, choose **Replace** next to its provider, enter the new key and choose **Replace key**. Requests that look up the key after a same-endpoint replacement use the replacement, even in a running launch. To switch endpoints, enter the new URL and key together, then start a new turn. After **Remove** or an endpoint change, an existing launch loses access through the old binding. Requests already sent upstream can still finish. A new launch uses the current saved setup or falls back to OpenCode's native setup for that provider.
+
+Managed keys belong to the desktop account that runs Storybench, across all libraries under that account. The same saved keys are available to tagged clients connected to that server. To use managed keys under a different desktop account, enter them there manually. [Tailscale sharing](tailscale.md#where-work-happens)
+
+Storybench uses authenticated encryption for managed keys and newly saved direct Canva state on disk. Storybench decrypts those records on the server when it needs the credentials. On Windows, DPAPI protects the wrapping key under the server's Windows login. On macOS and Linux, the wrapping key lives separately from the encrypted records in the owner-private file `~/.storybench-next-keys/local-v1.key`. A copy of the encrypted records together with that file can expose the credentials.
+
 ## Connect Canva
 
 1. Open **Connect agents → MCP setup** and choose **Connect Canva**. Storybench first checks whether the local Codex account already has an enabled Canva app. If so, it uses that connection for this library. Otherwise, sign in to Canva and review the requested permissions.
@@ -171,11 +185,11 @@ If Canva declines automatic registration, expand **Use a Canva developer app**. 
 
 Connecting and **Check connection** list tools without sending production files. The lead can send content to Canva and use your design permissions. Only request work with approved material. With **Allow all**, Canva artwork uploads run without a separate prompt. Choose **Ask each time** in chat settings to review each operation within 90 seconds. Agents design the layouts. The Storybench Canva bridge supports native edits and excludes document imports and Canva AI generation tools.
 
-When you use Codex, Storybench saves the connection preference and Codex keeps the credentials. The connection follows the active Codex account. For direct Canva sign-in, Storybench stores OAuth tokens and any app credentials in a local file under `~/.local/state/storybench-next/`, keyed by library path. Protect this directory like your other account data. **Disconnect** removes the saved connection for this library, including any direct Canva credentials. Your Codex account stays connected. Designs, saved links and exported files stay in place. To revoke account access, also remove the integration in Canva.
+When you use Codex, Storybench saves the connection preference and Codex keeps the credentials. The connection follows the active Codex account. For direct Canva sign-in, Storybench saves the OAuth tokens and any app credentials with authenticated encryption under `~/.local/state/storybench-next/`, keyed by library path. Existing plaintext records still work when read in their original format. The record is encrypted the next time Storybench writes it, such as on a token refresh or reconnect. **Disconnect** removes the saved connection for this library, including any direct Canva credentials. Your Codex account stays connected. Designs, saved links and exported files stay in place. To revoke account access, also remove the integration in Canva.
 
 ## External agents
 
-A local client can start a stdio MCP process against the same directory as the UI. An external agent can read feedback and register results with Storybench closed.
+A local client can start the native `mcp` command as a stdio process against the same directory as the UI. An external agent can read feedback and register results with Storybench closed.
 
 ### One-time setup
 
@@ -191,8 +205,15 @@ A local client can start a stdio MCP process against the same directory as the U
 
 For desktop apps with a local `mcpServers` configuration, use **Desktop MCP (JSON)** in the panel. Merge the entry into your settings and restart the app. Keep existing servers. The absolute launcher path works without a login shell.
 
-For manual setup, the server command is `storybench-next mcp --root "/path/to/library"`.
-Use the absolute executable path if the client's PATH differs from your shell.
+For manual setup, pass `mcp --root "/path/to/library"` to the installed CLI. Use the absolute path from **MCP setup** so the client can start it without your terminal's PATH.
+
+| Installation | Native MCP command path |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Programs\Storybench Next\app\storybench.exe` |
+| macOS drag install | `Contents/MacOS/storybench` inside `Storybench Next.app` |
+| Managed macOS or Arch Linux | `~/.local/bin/storybench-next` |
+
+If the library or executable path changes, replace the registration in **MCP setup** and restart the client. A 3.x registration that invokes `node` or `bin/storybench.js` should be replaced with the native command shown there. [Moving a library](4.0.md#move-a-library)
 
 | Client      | Check registration                               | Disconnect                                                                        |
 | ----------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -210,9 +231,9 @@ python3 plugins/storybench-video/tools/channel.py check --deep
 python3 plugins/storybench-slides/tools/deck.py check --deep
 ```
 
-Check production dependencies and whether Whisper is cached before requesting an edit. Refresh your client registration if you move the installation or library.
+Check production dependencies and whether Whisper is cached before requesting an edit.
 
-OpenCode users can run `storybench-next skills --root "/path/to/library"`. This copies
+OpenCode users can run the installed CLI with `skills --root "/path/to/library"`. This copies
 two small launchers into the library's `.opencode/skills/` directory and preserves
 custom files. Start OpenCode **in that directory's library root**. To confirm
 `storybench-video` and `storybench-slides` without a model call, run
@@ -283,8 +304,8 @@ For organizing work across a project, use [workspace administration](browser-too
   response's `frameCommand` with that note's ID. Optionally append
   `--output "/path/to/new-file.png"` outside the library. Without a path,
   the command prints the location of a private temporary PNG. Remove it
-  after inspection. The installed equivalent is
-  `storybench-next frame --root LIBRARY --project PROJECT_ID --note NOTE_ID`.
+  after inspection. To run it manually, use the installed CLI with
+  `frame --root LIBRARY --project PROJECT_ID --note NOTE_ID`.
 - In an external session, `create_project` starts a new project with one production.
   For an existing project, use `workspace_overview` with `projectsOnly: true`
   to find its `parentId`. Pass that ID, a name and a mode to `create_production`.
@@ -372,10 +393,12 @@ outside this operation. Registration keeps the file in place and applies the
 work retention policy. The files scope reports its `managed` status. Avoid
 copying intermediates into `Work` or running a second cleanup using the plugin.
 
-For a real local integration check on Arch, run
-`node --test test/agents.test.js`.
-This uses FFmpeg to synthesize footage in a temporary workspace. The video
-plugin creates the project, resolves a paper edit and renders the cut.
+To check the native production pipeline from a checkout, run
+`cargo test --offline --locked -p storybench-video --test production --test render`.
+With FFmpeg and ffprobe installed, these tests use synthetic footage in
+disposable workspaces to exercise drafts, revisions and rendering. For the
+bundled plugin setup checks, use the installed pipeline commands above or
+the native launch test from the checkout. [Development checks](../README.md#development-and-verification)
 
 ### Thumbnail and slide graphic options
 

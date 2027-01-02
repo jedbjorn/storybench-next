@@ -1,3 +1,4 @@
+import { paint } from './changes.js'
 import { esc, icon, size } from './ui.js'
 import { draftName, reviewFiles } from './deck.js'
 import { isImage, isPdf, isVideo, mountSlides } from './review-media.js'
@@ -288,7 +289,7 @@ function thumbnailSection(file, project, media) {
             .map(
               (f) => `<div>
       <button data-thumb="${esc(f.id)}" aria-pressed="${file.thumbnailId === f.id}" title="Use ${esc(f.name)}"><img alt="${esc(f.name)}" src="${media(f)}"></button>
-      <div class="ga-row"><small title="${esc(f.name)}">${esc(f.name)}</small><a class="icon-btn" download href="${media(f)}?download" aria-label="Download ${esc(f.name)}">${icon('download', 16)}</a></div>
+      <div class="ga-row"><small title="${esc(f.name)}">${esc(f.name)}</small><a class="icon-btn" download href="${media(f, true)}" aria-label="Download ${esc(f.name)}">${icon('download', 16)}</a></div>
     </div>`
             )
             .join('')}</div>`
@@ -385,7 +386,7 @@ function bindCopy(el, file, ctx, change) {
   }
 }
 
-export function mountRelease(el, ctx, file) {
+export function mountRelease(el, ctx, file, previous) {
   const { project, media, toast, render } = ctx
   const id = esc(file.id)
   const title = draftName(file)
@@ -398,7 +399,11 @@ export function mountRelease(el, ctx, file) {
   const zip = new URLSearchParams(packageIds(file).map((id) => ['id', id]))
   const action = (op, label, symbol) =>
     `<button class="icon-btn" title="${label}" aria-label="${label}" data-do="${op}" data-id="${id}">${icon(symbol, 16)}</button>`
-  el.innerHTML = `<div class="ga-workspace">
+  previous?.dispose?.()
+  const buttons = [document.querySelector('.usage-toggle'), document.querySelector('.agent-toggle')]
+  paint(
+    el,
+    `<div class="ga-workspace">
     <header class="ga-head">
       <a class="btn" data-back href="#p/${project.id}/release${file.retired ? '/retired' : file.consumed ? '/consumed' : ''}">${icon('arrow-left', 16)} Back to Release</a>
       <b>${esc(project.name)}</b>
@@ -428,7 +433,7 @@ export function mountRelease(el, ctx, file) {
             ${action('pin', file.pinned ? 'Unpin' : 'Pin to keep', file.pinned ? 'pin-off' : 'pin')}
             ${action('folder', 'Show folder', 'folder-open')}${action('path', 'Copy file path', 'link')}
             ${/\.(txt|md|vtt|srt)$/i.test(file.name) ? action('copytext', 'Copy text', 'copy') : ''}
-            <a class="btn" download href="${media(file)}?download">${icon('download', 16)} Download${archive ? ' ZIP' : ''}</a>
+            <a class="btn" download href="${media(file, true)}">${icon('download', 16)} Download${archive ? ' ZIP' : ''}</a>
             ${archive ? '' : `<a class="btn" download href="/api/zip/${project.id}?${esc(zip)}">${icon('package', 16)} Download ZIP</a>`}
           </div>
         </div>
@@ -436,11 +441,15 @@ export function mountRelease(el, ctx, file) {
       </div>
       ${publishing ? thumbnailSection(file, project, media) : ''}
     </div>
-  </div>`
-  const head = el.querySelector('.ga-head')
-  head.append(document.querySelector('.usage-toggle'), document.querySelector('.agent-toggle'))
-  head.after(document.querySelector('#alert'))
+  </div>`,
+    '.ga-preview'
+  )
+  el.querySelector('.ga-head').append(...buttons)
   async function change(patch) {
+    if (!el.querySelector('[data-dirty]')) {
+      await ctx.post('deliverable', { fileId: file.id, patch, revision: project.revision })
+      return render()
+    }
     const save = (revision) => ctx.api('deliverable/' + project.id, { fileId: file.id, patch, revision })
     try {
       await save(project.revision)
@@ -455,12 +464,14 @@ export function mountRelease(el, ctx, file) {
       if (!current || fresh.revision === project.revision) throw error
       const fields = ['path', 'changedAt', 'consumed', ...Object.keys(patch)]
       if (fields.some((key) => JSON.stringify(file[key]) !== JSON.stringify(current[key])))
-        throw Error('This release changed while you were editing. Copy your edits before refreshing.')
+        throw Error(
+          'This release changed while you were editing. Copy your edits before discarding them to see the latest version.'
+        )
       await save(fresh.revision)
     }
     await render()
   }
-  const dispose = publishing && bindCopy(el, file, ctx, change)
+  const dispose = publishing ? bindCopy(el, file, ctx, change) : undefined
   for (const b of el.querySelectorAll('[data-copy]'))
     b.onclick = async () => {
       const key = b.dataset.copy
@@ -474,9 +485,6 @@ export function mountRelease(el, ctx, file) {
       await navigator.clipboard.writeText(text)
       toast('Copied')
     }
-  const close = preview(el.querySelector('.ga-preview'), file, ctx)
-  return () => {
-    if (dispose) dispose()
-    close?.()
-  }
+  const close = previous ? previous.close : preview(el.querySelector('.ga-preview'), file, ctx)
+  return { dispose, close }
 }

@@ -84,9 +84,22 @@ that client.
 
 ## Verify the integration locally
 
-Run `node --test test/plugin-setup.test.js` for the migration and ownership
-checks. Set `STORYBENCH_TEST_CODEX` or `STORYBENCH_TEST_CLAUDE` to an installed
-executable to exercise that CLI in a disposable profile. Set both variables
-and `STORYBENCH_TEST_OPENCODE` to run `node test/plugins.native.js` for browser
-onboarding and OpenCode skill discovery. These fixtures use temporary profiles
-and require no model calls.
+Run `cargo test --offline --locked --bin storybench plugins::tests`
+for native migration and ownership checks. Build the release executable and
+set the three CLI paths to run browser onboarding, preset selection and
+OpenCode skill discovery through the native server.
+
+```sh
+cargo build --offline --locked --release --bin storybench
+export STORYBENCH_TEST_CODEX="/path/to/codex"
+export STORYBENCH_TEST_CLAUDE="/path/to/claude"
+export STORYBENCH_TEST_OPENCODE="/path/to/opencode"
+node test/plugins.native.js
+```
+
+For an installed build, set `STORYBENCH_BIN` to its absolute executable path
+and run `node test/installed-clients.js` with the same three CLI paths or with
+all three CLIs on your path. Add
+`--server-only` to run the installed server and desktop stdio MCP checks
+without the three CLIs. These checks use disposable profiles and require no
+model calls. Set `STORYBENCH_TEST_OUTPUT` to save browser screenshots.

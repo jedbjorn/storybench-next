@@ -18,7 +18,7 @@ Storybench looks up the exact provider and model for each request.
 
 1. [LiteLLM’s public price list](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) covers OpenAI and Anthropic models.
 2. [models.dev](https://models.dev) fills in models that LiteLLM lacks.
-3. A dated copy in `lib/rates.json` works offline. It also holds the Ollama Cloud rate for DeepSeek V4.1 Flash, which doubles from 12:00 to 18:00 UTC on weekdays.
+3. Storybench bundles a [dated copy of the rates](../crates/chat/src/rates.json) for offline use. It also holds the Ollama Cloud rate for DeepSeek V4.1 Flash, which doubles from 12:00 to 18:00 UTC on weekdays.
 
 Opening the page checks for new rates at most once a day. A run with an unknown model can trigger another check, at most hourly. Storybench downloads the public lists and sends nothing about you, your library or your usage.
 

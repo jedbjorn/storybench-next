@@ -1,3 +1,4 @@
+import { paint as updateRows } from './changes.js'
 import { esc, icon } from './ui.js'
 
 const groups = {
@@ -69,18 +70,18 @@ export function mountAssetGroups(view, files, state, card) {
       if (query) matches.push([state.type, []])
       else state.type = ''
     }
-    tabs.innerHTML = tab('', total) + matches.map(([name, rows]) => tab(name, rows.length)).join('')
+    updateRows(tabs, tab('', total) + matches.map(([name, rows]) => tab(name, rows.length)).join(''))
     tabs.hidden = !total && !state.type
     const visible = matches.filter(([name]) => !state.type || name === state.type)
     count.textContent = state.type ? visible[0][1].length : total
     view.querySelector('#no-files').hidden = Number(count.textContent) > 0
     const limit = state.type ? state.limit : 4
-    grid.innerHTML = visible
+    const html = visible
       .map(([name, rows]) => {
         if (!rows.length) return ''
         const compact = ['Audio', 'Text', 'JSON', 'Other'].includes(name)
         const remaining = rows.length - limit
-        return `<section class="asset-section" data-group="${name}">
+        return `<section class="asset-section" data-key="${name}" data-group="${name}">
         <header><h3>${icon(groups[name][0], 18)} ${name} <small>${rows.length}</small></h3>
         ${remaining > 0 && !state.type ? `<button class="textlink" data-all="${name}">Show all ${rows.length} ${icon('arrow-right', 14)}</button>` : ''}</header>
         <div class="cards files${compact ? ' asset-list' : ''}">${rows.slice(0, limit).map(card).join('')}</div>
@@ -88,6 +89,7 @@ export function mountAssetGroups(view, files, state, card) {
       </section>`
       })
       .join('')
+    updateRows(grid, html)
   }
   function focusType(type) {
     state.type = type

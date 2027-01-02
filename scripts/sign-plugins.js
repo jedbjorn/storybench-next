@@ -21,12 +21,16 @@ const [version] = tags
 const app = 'v' + pkg.version
 const changed = git('diff', '--name-only', '--no-renames', app, 'HEAD')
   .split('\n')
-  .filter((file) => file && !/^(plugins|test|docs)\//.test(file))
+  .filter((file) => file && !/^(plugins|test|tests|docs)\//.test(file))
 if (changed.length)
   throw Error('Release the app instead. Changed since ' + app + ': ' + changed.join(', '))
 
+const paths = execFileSync('git', ['ls-tree', '-rz', '--name-only', 'HEAD', 'plugins/'], {
+  encoding: 'utf8',
+  maxBuffer: 64_000_000
+})
 const files = {}
-for (const path of git('ls-tree', '-r', '--name-only', 'HEAD', 'plugins/').split('\n')) {
+for (const path of paths.split('\0').filter(Boolean)) {
   const body = execFileSync('git', ['show', 'HEAD:' + path], { maxBuffer: 64_000_000 })
   files[path.slice('plugins/'.length)] = body.toString('base64')
 }

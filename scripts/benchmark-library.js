@@ -1,64 +1,75 @@
-// node scripts/benchmark-library.js [productions=30] [filesPerProduction=150] [samples=7]
-// Run on the same host and filesystem when comparing revisions. This measures
-// loopback HTTP through the final response byte, excluding client JSON parsing.
+// Paired measurements are the default. Positional counts select the original
+// single-production fixture shape, exercised through the native HTTP API.
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import {
+  fixtureEnv,
+  frozenBenchmark,
+  nativeBinary,
+  nativeIdentity,
+  scratch,
+  withServer
+} from './benchmark-runtime.mjs'
+import { benchmark, checkCursorPoll, options } from './benchmark-rust-library.mjs'
 
-const [count = 30, files = 150, samples = 7] = process.argv.slice(2).map(Number)
-assert(
-  process.argv.length <= 5 && [count, files, samples].every((n) => Number.isSafeInteger(n) && n > 0),
-  'Usage: node scripts/benchmark-library.js [productions] [filesPerProduction] [samples]'
-)
-const home = mkdtempSync(join(tmpdir(), 'storybench-benchmark-'))
-const library = join(home, 'Library')
 const media = Buffer.alloc(4096, 65)
 const clock = () => performance.now()
 const ms = (n) => n.toFixed(2) + ' ms'
+const changesRoute = (cursor) => '/api/changes?since=' + cursor
 
-async function fixture() {
-  const { Store } = await import('../lib/store.js')
-  const staging = new Store(join(home, 'Staging'))
+async function fixture(binary, staging, library, env, count, files) {
   const kinds = ['Source', 'Drafts/Video', 'Assets', 'Work', 'Release/Video']
   const extensions = ['mp4', 'webm', 'jpg', 'json', 'txt']
-  for (let i = 1; i <= count; i++) {
-    const project = await staging.create({ name: 'Episode ' + i, template: 'walkthrough' })
-    for (let j = 0; j < files; j++) {
-      const k = j % kinds.length
-      const name = (j ? 'Scene-' + j : 'Lighthouse-' + i) + '.' + extensions[k]
-      writeFileSync(join(staging.root, project.folder, kinds[k], name), j ? 'scene ' + j : media)
+  const projects = await withServer(binary, staging, env, async (url, post) => {
+    for (let i = 1; i <= count; i++) {
+      const project = await post('create', { name: 'Episode ' + i, template: 'walkthrough' })
+      for (let j = 0; j < files; j++) {
+        const k = j % kinds.length
+        const name = (j ? 'Scene-' + j : 'Lighthouse-' + i) + '.' + extensions[k]
+        writeFileSync(join(staging, project.folder, kinds[k], name), j ? 'scene ' + j : media)
+      }
     }
-  }
+    const { projects, warnings } = JSON.parse((await get(url, '/api/state')).bytes)
+    assert.deepEqual(warnings, [])
+    assert.equal(projects.length, count)
+    return projects
+  })
   // Keep the manifests and on-disk file identities. Leave all caches and
   // workspace-level metadata behind so startup includes building the index.
-  const { projects, warnings } = await staging.list()
-  assert.deepEqual(warnings, [])
-  assert.equal(projects.length, count)
   mkdirSync(library)
   for (const project of projects) {
     assert.equal(project.files.length, files)
-    renameSync(join(staging.root, project.folder), join(library, project.folder))
+    renameSync(join(staging, project.folder), join(library, project.folder))
   }
   const project = projects.find((p) => p.name === 'Episode ' + count)
   return { project, file: project.files.find((f) => f.name.startsWith('Lighthouse-')) }
 }
 
-async function measure(url, project, file) {
+async function get(url, route) {
+  const begin = clock()
+  const response = await fetch(url + route, { signal: AbortSignal.timeout(10000) })
+  const bytes = Buffer.from(await response.arrayBuffer())
+  const elapsed = clock() - begin
+  assert.equal(response.status, 200, route + ' returned HTTP ' + response.status)
+  return { elapsed, size: bytes.length, bytes }
+}
+
+async function measure(url, library, project, file, count, files, samples) {
   const homeRoute = '/api/state?project='
   const detail = homeRoute + project.id
-  const changes = '/api/changes'
   const search = '/api/search?q=lighthouse'
   const download = '/media/' + project.id + '/' + file.id
-  async function get(route) {
-    const begin = clock()
-    const response = await fetch(url + route)
-    const bytes = Buffer.from(await response.arrayBuffer())
-    const elapsed = clock() - begin
-    if (route === search && response.status === 404) return null
-    assert.equal(response.status, 200, route + ' returned HTTP ' + response.status)
-    return { elapsed, size: bytes.length, bytes }
+  const read = (route) => get(url, route)
+  const home = await read(homeRoute)
+  const { cursor } = JSON.parse(home.bytes)
+  assert(Number.isSafeInteger(cursor) && cursor >= 0, 'Invalid state cursor')
+  const changes = changesRoute(cursor)
+  const expected = {
+    id: project.id,
+    parentId: project.productionId ?? '',
+    revision: project.revision + 1
   }
   const rows = new Map()
   for (const [label, route] of [
@@ -68,11 +79,7 @@ async function measure(url, project, file) {
     ['Media', download],
     ['Search', search]
   ]) {
-    const first = await get(route)
-    if (!first) {
-      console.log(label + ' unavailable (HTTP 404)')
-      continue
-    }
+    const first = route === homeRoute ? home : await read(route)
     if (route === download) assert.deepEqual(first.bytes, media)
     else {
       const data = JSON.parse(first.bytes)
@@ -80,7 +87,9 @@ async function measure(url, project, file) {
       if (route === detail) {
         const selected = data.projects.find((p) => p.id === project.id)
         assert.equal(selected.files.length, files)
+        assert.equal(selected.revision, project.revision)
       }
+      if (route === changes) checkCursorPoll(data, cursor)
       if (route === search) {
         assert.equal(data.total, count)
         assert.equal(data.items.length, Math.min(30, count))
@@ -89,7 +98,7 @@ async function measure(url, project, file) {
     rows.set(label, { route, first, times: [] })
   }
   for (let i = 0; i < samples; i++) {
-    for (const { route, times } of rows.values()) times.push((await get(route)).elapsed)
+    for (const { route, times } of rows.values()) times.push((await read(route)).elapsed)
   }
   console.log('GET            First ms   Median ms      Max ms       Bytes')
   for (const [label, { first, times }] of rows) {
@@ -100,41 +109,71 @@ async function measure(url, project, file) {
     console.log(label.padEnd(11) + [...fields, String(first.size)].map((s) => s.padStart(12)).join(''))
   }
 
-  const previous = JSON.parse(rows.get('Changes').first.bytes).projects
-  const before = new Map(previous.map((p) => [p.id, p.revision]))
-  writeFileSync(join(library, project.folder, file.path), 'changed outside Storybench')
+  const edited = Buffer.from('changed outside Storybench')
+  writeFileSync(join(library, project.folder, file.path), edited)
   const start = clock()
   let polls = 0
   do {
-    const response = await get(changes)
+    const response = await read(changes)
     if (!polls++) console.log('First changes request after external edit ' + ms(response.elapsed))
-    const changed = JSON.parse(response.bytes).projects.filter((p) => before.get(p.id) !== p.revision)
-    if (changed.length) {
-      assert.deepEqual(
-        changed.map((p) => p.id),
-        [project.id]
-      )
+    const feed = JSON.parse(response.bytes)
+    if (checkCursorPoll(feed, cursor, expected)) {
+      assert(clock() - start <= 10000, 'Edit detected after the 10 s polling window')
       console.log('Edit detected in ' + ms(clock() - start) + ' after ' + polls + ' poll(s)')
+      const state = JSON.parse((await read(detail)).bytes)
+      const selected = state.projects.find((p) => p.id === project.id)
+      assert.equal(selected.revision, project.revision + 1)
+      assert.equal(selected.files.find(({ id }) => id === file.id).size, edited.length)
+      assert.deepEqual((await read(download)).bytes, edited)
+      const replay = JSON.parse((await read(changes)).bytes)
+      assert(checkCursorPoll(replay, cursor, expected), 'Change missing on replay')
+      assert.deepEqual(replay.changes, feed.changes)
+      checkCursorPoll(JSON.parse((await read(changesRoute(replay.cursor))).bytes), replay.cursor)
       return
     }
     await delay(100)
   } while (clock() - start < 10000)
-  console.log('Edit not observed in the 10 s polling window')
+  throw Error('Edit not observed in the 10 s polling window')
 }
 
-let server
-try {
-  process.env.HOME = process.env.USERPROFILE = home
-  const { start } = await import('../lib/server.js')
-  console.log('Node ' + process.version + ' on ' + process.platform + ' ' + process.arch)
-  console.log(count + ' productions × ' + files + ' files, ' + samples + ' warm samples per route')
-  const { project, file } = await fixture()
-  const begin = clock()
-  const instance = await start(library, 0, { home, env: { HOME: home, PATH: home } })
-  server = instance.server
-  console.log('Cold server startup, existing manifests, no index ' + ms(clock() - begin))
-  await measure(instance.url, project, file)
-} finally {
-  if (server) await new Promise((resolve) => server.close(resolve))
-  rmSync(home, { recursive: true, force: true })
+async function positional(args) {
+  const [count = 30, files = 150, samples = 7] = args.map(Number)
+  assert(
+    args.length <= 3 && [count, files, samples].every((n) => Number.isSafeInteger(n) && n > 0),
+    'Usage: benchmark-library.js [--paired | --legacy | [productions] [filesPerProduction] [samples]]'
+  )
+  const binary = nativeBinary()
+  const trial = scratch('benchmark-library')
+  try {
+    const library = join(trial, 'Library')
+    const env = fixtureEnv(join(trial, 'Home'))
+    console.log(JSON.stringify(nativeIdentity(binary)))
+    console.log('Node ' + process.version + ' on ' + process.platform + ' ' + process.arch)
+    console.log(count + ' productions × ' + files + ' files, ' + samples + ' warm samples per route')
+    const { project, file } = await fixture(binary, join(trial, 'Staging'), library, env, count, files)
+    const begin = clock()
+    await withServer(binary, library, env, (url) => {
+      console.log('Cold server startup, existing manifests, no index ' + ms(clock() - begin))
+      return measure(url, library, project, file, count, files, samples)
+    })
+  } finally {
+    rmSync(trial, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+if (import.meta.main) {
+  const [mode, ...rest] = process.argv.slice(2)
+  if (mode === '--legacy') await frozenBenchmark('benchmark-library.js', rest)
+  else if (mode === '--help')
+    console.log(
+      'Use --paired [options], --legacy [counts], or [productions] [filesPerProduction] [samples].'
+    )
+  else if (!mode || mode === '--paired' || /^--/.test(mode)) {
+    const config = options(mode && mode !== '--paired' ? [mode, ...rest] : rest)
+    if (!config.legacyOnly) {
+      process.env.STORYBENCH_BIN = nativeBinary()
+      console.error('Native executable ' + process.env.STORYBENCH_BIN)
+    }
+    console.log(JSON.stringify(await benchmark(config)))
+  } else await positional([mode, ...rest])
 }

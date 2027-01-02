@@ -1,0 +1,24 @@
+[package]
+name = "storybench-store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+storybench-core.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+chrono.workspace = true
+getrandom = "0.4"
+hmac.workspace = true
+indexmap.workspace = true
+libc.workspace = true
+parking_lot.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+uuid.workspace = true
